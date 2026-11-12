@@ -111,7 +111,6 @@ export function NavMenu({ groups, value, onChange, mobileExtra, ...rest }: NavMe
                 onClick={() => setAberto(open ? null : g.id)} onKeyDown={(e) => noGatilho(e, i, g)}>
                 <Icon name={g.icon} size={18} />
                 <span>{g.label}</span>
-                {ativo ? <span className="ma-nav__current">· {ativo.label}</span> : null}
                 <Badge n={total} tone={perigo ? 'danger' : 'warning'} />
                 <Icon name="chevron-down" size={16} className="ma-nav__chev" />
               </button>

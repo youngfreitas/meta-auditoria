@@ -332,7 +332,7 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 }
 
 /* Menu principal: grupos em menus suspensos (lg+) ou painel com hambúrguer */
-.ma-nav { position: relative; min-width: 0; overflow: visible; flex: 1; display: flex; justify-content: center; }
+.ma-nav { position: relative; min-width: 0; overflow: visible; flex: 1; display: flex; justify-content: flex-start; padding-left: var(--ma-space-2); }
 .ma-nav__bar { display: none; list-style: none; margin: 0; padding: 0; gap: var(--ma-space-1); align-items: center; }
 .ma-nav__group { position: relative; }
 .ma-nav__trigger {
@@ -345,8 +345,6 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 .ma-nav__trigger:hover, .ma-nav__trigger.is-open { background: var(--ma-surface-sunken); color: var(--ma-ink); }
 .ma-nav__trigger.is-active { background: var(--ma-accent-soft); color: var(--ma-accent-ink); }
 .ma-nav__trigger:focus-visible, .ma-nav__burger:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ma-surface), 0 0 0 4px var(--ma-focus-ring); }
-.ma-nav__current { display: none; font-weight: 500; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 1536px) { .ma-nav__current { display: inline; } }
 .ma-nav__chev { transition: transform 160ms ease; }
 .ma-nav__trigger.is-open .ma-nav__chev { transform: rotate(180deg); }
 .ma-nav__menu { left: 0; right: auto; width: 272px; }
@@ -380,3 +378,8 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 
 .ma-tabs-scroll { overflow-x: auto; max-width: 100%; scrollbar-width: thin; }
 .ma-tabs-scroll .ma-tabs { min-width: max-content; }
+
+@media (max-width: 420px) {
+  .ma-nav__burger { padding: 0 var(--ma-space-3); }
+  .ma-nav__burger > span:not(.ma-nav__dot) { display: none; }
+}

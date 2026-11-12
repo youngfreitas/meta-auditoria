@@ -75,7 +75,7 @@ export function Header({
     <header className="sticky top-0 z-40 bg-surface-glass backdrop-blur-md border-b border-line" style={{ WebkitBackdropFilter: 'blur(16px)' }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
         <div className="flex items-center justify-between gap-3 h-16">
-          <div className="flex items-center min-w-0 shrink-0">
+          <div className="flex items-center shrink-0">
             <img src="/brand/horizontal-cor.svg" alt="Meta Auditoria" className="h-8 w-auto dark:hidden" />
             <img src="/brand/horizontal-negativo.svg" alt="Meta Auditoria" className="h-8 w-auto hidden dark:block" />
           </div>
