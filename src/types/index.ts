@@ -1,0 +1,300 @@
+export type CompetenciaEstado = 'em_preparacao' | 'aberta' | 'encerrada';
+export type UserPerfil = 'operador';
+
+export interface User {
+  id: string;
+  nome: string;
+  email: string; // Login de acesso ao sistema
+  cargo: string; // Cargo/função do operador (podem existir vários operadores com o mesmo cargo)
+  perfil: UserPerfil;
+  senha?: string; // Senha de acesso própria do operador
+  unidades_autorizadas?: string; // JSON array
+}
+
+export interface ContractLot {
+  id: string;
+  contract_id: string;
+  numero: string;
+  area: string;
+}
+
+export type ContractTipo = 'contrato_gestao' | 'convenio' | 'termo_parceria' | 'contrato_servico';
+export type StatusVigencia = 'vigente' | 'em_renovacao' | 'encerrado';
+
+export interface MetaModeloItem {
+  id: string;
+  modelo_id?: string;
+  contrato_id?: string;
+  cargo_id?: string | null;
+  cargo_nome?: string;
+  tipo_equipe?: string | null;
+  codigo_atividade: string;
+  descricao_atividade: string;
+  natureza: 'individual' | 'equipe';
+  periodicidade: 'semanal' | 'mensal';
+  quantidade_referencia: number | null;
+  is_total_resumo: number;
+  ordem: number;
+}
+
+export interface TermoReferencia {
+  id: string;
+  contract_id: string;
+  numero_tr: string;
+  data_aprovacao?: string;
+  responsavel_elaboracao?: string;
+  objeto_detalhado?: string;
+  justificativa_interesse_publico?: string;
+  diretrizes_atendimento?: string;
+  criterios_avaliacao?: string;
+  matriz_riscos?: string;
+  link_documento?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type AditivoTipo =
+  | 'prorrogacao_vigencia'
+  | 'acrescimo_valor'
+  | 'supressao_valor'
+  | 'alteracao_qualitativa'
+  | 'reequilibrio'
+  | 'misto';
+
+export interface TermoAditivo {
+  id: string;
+  contract_id: string;
+  numero: string;
+  tipo: AditivoTipo;
+  data_assinatura: string;
+  vigencia_inicio?: string;
+  vigencia_fim?: string;
+  valor_acrescimo?: number;
+  valor_supressao?: number;
+  novo_valor_global?: number;
+  novo_valor_mensal?: number;
+  parecer_juridico?: string;
+  publicacao_diario?: string;
+  objeto_justificativa: string;
+  created_at?: string;
+}
+
+export type ApostilamentoTipo =
+  | 'reajuste_indice'
+  | 'repactuacao'
+  | 'dotacao_orcamentaria'
+  | 'atualizacao_cadastral'
+  | 'outro';
+
+export interface TermoApostilamento {
+  id: string;
+  contract_id: string;
+  numero: string;
+  tipo: ApostilamentoTipo;
+  data_emissao: string;
+  indice_reajuste?: string;
+  percentual_reajuste?: number;
+  impacto_financeiro_mensal?: number;
+  dotacao_orcamentaria?: string;
+  descricao: string;
+  responsavel_registro?: string;
+  created_at?: string;
+}
+
+export interface Contract {
+  id: string;
+  numero_processo: string;
+  titulo: string;
+  tipo?: ContractTipo;
+  entidade?: string;
+  cnpj?: string;
+  gestor_responsavel?: string;
+  vigencia_inicio: string;
+  vigencia_fim: string;
+  status_vigencia?: StatusVigencia;
+  valor_global?: number;
+  valor_mensal?: number;
+  documento_referencia?: string;
+  plano_trabalho?: string;
+  lots?: ContractLot[];
+  competencias?: Competencia[];
+  meta_itens?: MetaModeloItem[];
+  termo_referencia?: TermoReferencia | null;
+  aditivos?: TermoAditivo[];
+  apostilamentos?: TermoApostilamento[];
+}
+
+export interface Competencia {
+  id: string;
+  nome: string;
+  ano: number;
+  mes: number;
+  estado: CompetenciaEstado;
+  contrato_id: string;
+  contrato_titulo?: string;
+  contrato_processo?: string;
+  meta_versao_id: string;
+  encerrada_em?: string | null;
+  encerrada_por?: string | null;
+  total_profissionais?: number;
+  total_vinculos?: number;
+}
+
+export interface Unit {
+  id: string;
+  nome: string;
+  cnes?: string | null;
+  tipo_servico: string;
+  situacao: 'ativo' | 'inativo';
+  lote_id: string;
+  lote_numero?: string;
+  lote_area?: string;
+}
+
+export interface Team {
+  id: string;
+  unit_id: string;
+  unidade_nome?: string;
+  nome: string;
+  codigo_local?: string | null;
+  ine?: string | null;
+  tipo: string;
+}
+
+export interface Cargo {
+  id: string;
+  nome: string;
+  cbo?: string | null;
+  is_acs: number;
+}
+
+export interface Professional {
+  id: string;
+  nome_completo: string;
+  situacao: 'ativo' | 'inativo';
+  vinculos_count?: number;
+}
+
+export interface AtividadeCalculada {
+  id: string;
+  competencia_id: string;
+  vinculo_id?: string | null;
+  team_id?: string | null;
+  meta_modelo_item_id: string;
+  descricao_atividade: string;
+  periodicidade: 'semanal' | 'mensal';
+  quantidade_referencia: number | null;
+  meta_mensal: number;
+  meta_mensal_ajustada_motivo?: string | null;
+  is_total_resumo: number;
+  ordem: number;
+  // Projections:
+  metaS1: number;
+  producaoS1: number | null;
+  metaS2: number;
+  producaoS2: number | null;
+  metaS3: number;
+  producaoS3: number | null;
+  metaS4: number;
+  producaoS4: number | null;
+  producaoMensal: number;
+  faltaCumprir: number;
+  cumprimentoPercentual: number | null;
+  excedente: number;
+}
+
+export interface ProfissionalQuadro {
+  vinculo_id: string;
+  professional_id: string;
+  nome_completo: string;
+  equipe_id?: string | null;
+  equipe_nome?: string | null;
+  equipe_ine?: string | null;
+  carga_horaria: number;
+  version: number;
+  is_acs: boolean;
+  acs_populacao: number | null; // null = não informado, 0 = 0
+  atividades: AtividadeCalculada[];
+}
+
+export interface CargoQuadro {
+  cargo_id: string;
+  cargo_nome: string;
+  cargo_cbo?: string | null;
+  is_acs: boolean;
+  profissionais: ProfissionalQuadro[];
+}
+
+export interface UnidadeQuadro extends Unit {
+  cargos: CargoQuadro[];
+  metas_equipe: AtividadeCalculada[];
+}
+
+export interface AuditLog {
+  id: string;
+  created_at: string;
+  user_id: string;
+  user_nome: string;
+  acao: string;
+  entidade: string;
+  entidade_id: string;
+  valor_anterior?: string | null;
+  valor_novo?: string | null;
+  justificativa?: string | null;
+}
+
+export interface DashboardStats {
+  profissionais_distintos: number;
+  vinculos_ativos: number;
+  metas_com_quota: number;
+  metas_atingidas: number;
+  metas_em_andamento: number;
+  metas_sem_quota: number;
+  taxa_atingimento: number;
+  total_lancamentos_pendentes: number;
+  total_produzido: number;
+  total_falta_cumprir: number;
+  atividades: {
+    descricao_atividade: string;
+    total_profissionais_com_atividade: number;
+    meta_total_mensal: number;
+  }[];
+}
+
+export type InconsistenciaSeveridade = 'critica' | 'alta' | 'media' | 'informativa';
+export type InconsistenciaCategoria = 'vinculos' | 'metas' | 'equipes' | 'cargos' | 'contratos';
+
+export interface Inconsistencia {
+  id: string;
+  categoria: InconsistenciaCategoria;
+  severidade: InconsistenciaSeveridade;
+  titulo: string;
+  descricao: string;
+  impacto_fluxo: string; // Explica exatamente como este problema atrapalha o fluxo do projeto
+  entidade_tipo: 'vinculo' | 'meta' | 'equipe' | 'cargo' | 'contrato' | 'profissional';
+  entidade_id: string;
+  entidade_nome: string;
+  unidade_nome?: string;
+  acao_sugerida: string;
+  link_acao?: {
+    tab: 'acompanhamento' | 'cadastros' | 'contratos' | 'import_export';
+    subtab?: string;
+    filtro?: string;
+  };
+}
+
+export interface InconsistenciasResumo {
+  total: number;
+  criticas: number;
+  altas: number;
+  medias: number;
+  informativas: number;
+  por_categoria: {
+    vinculos: number;
+    metas: number;
+    equipes: number;
+    cargos: number;
+    contratos: number;
+  };
+  itens: Inconsistencia[];
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sistema de Gestão e Metas de Saúde - Ubatuba",
+  "description": "Sistema de acompanhamento da produção e metas da rede de saúde municipal de Ubatuba com redistribuição semanal de saldo, gestão de competências, contratos e acompanhamento por equipe e profissional.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
