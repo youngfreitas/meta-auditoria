@@ -27,12 +27,12 @@ export function SessoesView() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body text-ink-muted">{lista.length} sessão(ões) ativa(s). A sessão expira após 12 h sem uso.</p>
+        <p className="text-body text-ink-muted">{lista.length} acesso(s) em andamento. O acesso expira após 12 h sem uso.</p>
         <Button variant="secondary" onClick={carregar}>Atualizar</Button>
       </div>
       {erro ? <p role="alert" className="text-body text-danger">{erro}</p> : null}
-      {carregando ? <p className="text-body text-ink-muted">Carregando sessões…</p> : lista.length === 0 ? (
-        <p className="text-body text-ink-muted">Nenhuma sessão ativa.</p>
+      {carregando ? <p className="text-body text-ink-muted">Carregando acessos…</p> : lista.length === 0 ? (
+        <p className="text-body text-ink-muted">Nenhum acesso em andamento.</p>
       ) : (
         <Table>
           <thead>
@@ -42,7 +42,7 @@ export function SessoesView() {
             {lista.map((s) => (
               <tr key={s.id}>
                 <Td>
-                  <div className="text-body-strong text-ink">{s.user_nome} {s.atual ? <Badge tone="brand" icon={false}>Esta sessão</Badge> : null}</div>
+                  <div className="text-body-strong text-ink">{s.user_nome} {s.atual ? <Badge tone="brand" icon={false}>Você</Badge> : null}</div>
                   <div className="text-caption text-ink-muted font-mono">{s.login} · {s.perfil === 'dev' ? 'Dev' : 'Padrão'}</div>
                 </Td>
                 <Td className="font-mono text-caption">{s.ip || '—'}</Td>
@@ -56,8 +56,8 @@ export function SessoesView() {
         </Table>
       )}
       {alvo ? (
-        <ConfirmDialog title="Encerrar sessão" message={`${alvo.user_nome} será desconectado(a) imediatamente.`}
-          confirmLabel="Encerrar sessão" busy={ocupado} onConfirm={encerrar} onCancel={() => setAlvo(null)} />
+        <ConfirmDialog title="Desconectar usuário" message={`${alvo.user_nome} será desconectado(a) imediatamente.`}
+          confirmLabel="Desconectar" busy={ocupado} onConfirm={encerrar} onCancel={() => setAlvo(null)} />
       ) : null}
     </div>
   );

@@ -413,3 +413,18 @@ export interface InconsistenciasResumo {
   };
   itens: Inconsistencia[];
 }
+
+export interface VisaoCompetencia {
+  id: string; nome: string; ano: number; mes: number; estado: string;
+  profissionais: number; vinculos: number; metas: number; atingidas: number;
+  meta_total: number; produzido: number; falta: number; pct: number; lancamentos_pendentes: number;
+  por_unidade: { unidade: string; profissionais: number; meta_total: number; produzido: number; pct: number }[];
+  por_atividade: { atividade: string; meta_total: number; produzido: number; pct: number }[];
+}
+
+export interface VisaoContrato {
+  id: string; titulo: string; numero_processo: string; tipo?: string; entidade?: string;
+  vigencia_inicio: string; vigencia_fim: string; status_vigencia?: string; valor_global?: number; valor_mensal?: number;
+  aditivos: number; apostilamentos: number; enquadrados: number; unidades: number;
+  competencias: VisaoCompetencia[];
+}

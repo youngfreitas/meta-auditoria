@@ -5,6 +5,7 @@ import {
   Competencia,
   Contract,
   DashboardStats,
+  VisaoContrato,
   Enquadramento,
   ImpactoExclusao,
   ProfissionalEnquadrado,
@@ -23,6 +24,25 @@ import {
 /** Identidade do autor: ignorada. O servidor sempre usa o usuário da sessão. */
 type Autor = { id?: string; nome?: string; perfil?: string } | null | undefined;
 type SemAutor<T> = Omit<T, 'user_id' | 'user_nome'> & { user_id?: string; user_nome?: string };
+
+/** Baixa um arquivo gerado pelo servidor; mostra a mensagem real do servidor se algo falhar. */
+export async function baixarArquivo(url: string, nomePadrao: string): Promise<string> {
+  const res = await fetch(url, { credentials: 'same-origin' });
+  if (!res.ok) {
+    if (res.status === 401) window.dispatchEvent(new Event('auth:expirada'));
+    let msg = 'Não foi possível gerar o arquivo. Tente novamente.';
+    try { const j = await res.json(); if (j?.error) msg = j.error; } catch {}
+    throw new ApiError(msg, res.status);
+  }
+  const cd = res.headers.get('content-disposition') || '';
+  const nome = decodeURIComponent(/filename="?([^";]+)"?/i.exec(cd)?.[1] || nomePadrao);
+  const blob = await res.blob();
+  const link = document.createElement('a');
+  const obj = URL.createObjectURL(blob);
+  link.href = obj; link.download = nome; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(obj), 2000);
+  return nome;
+}
 
 export const EVENTO_SESSAO_EXPIRADA = 'auth:expirada';
 
@@ -114,6 +134,7 @@ export const admin = {
   desbloquear: (id: string) => request(`/api/admin/usuarios/${id}/desbloquear`, { method: 'POST' }),
   redefinirSenha: (id: string) =>
     request<{ senha_temporaria: string }>(`/api/admin/usuarios/${id}/redefinir-senha`, { method: 'POST' }),
+  getTabelasBanco: () => request<{ nome: string; linhas: number; colunas: number }[]>('/api/admin/dados/tabelas'),
   getSessoes: () => request<Sessao[]>('/api/admin/sessoes'),
   encerrarSessao: (id: string) => request(`/api/admin/sessoes/${id}`, { method: 'DELETE' }),
   getAuditoria: (f: AuditFiltro = {}) => request<AuditoriaPagina>(`/api/admin/auditoria${qs({ ...f })}`),
@@ -126,6 +147,8 @@ export const api = {
     request(`/api/inconsistencias${qs({ competencia_id: competenciaId })}`, { erro: 'Erro ao carregar diagnóstico de inconsistências' }),
 
   // Competências
+  getVisaoGeral: (): Promise<VisaoContrato[]> => request('/api/visao-geral', { erro: 'Erro ao carregar a visão geral' }),
+
   getCompetencias: (): Promise<Competencia[]> => request('/api/competencias'),
 
   createCompetencia: (data: SemAutor<{ id: string; nome: string; ano: number; mes: number; contrato_id: string; meta_versao_id?: string }>) =>

@@ -292,7 +292,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
               )}
             </h2>
             <p className="text-xs text-ink-muted">
-              {competencia.nome} • Contrato 69/2025 • Rede Municipal de Saúde de Ubatuba
+              {competencia.nome} • {competencia.contrato_titulo || 'Contrato'} • Rede Municipal de Saúde de Ubatuba
             </p>
           </div>
 
@@ -813,7 +813,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                       <div className="flex items-center gap-1.5">
                                         <span>{atv.descricao_atividade}</span>
                                         {isSummary && (
-                                          <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-line text-ink-muted">
+                                          <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-sunken text-ink border border-line">
                                             Resumo
                                           </span>
                                         )}
