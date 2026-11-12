@@ -1,14 +1,58 @@
 export type CompetenciaEstado = 'em_preparacao' | 'aberta' | 'encerrada';
-export type UserPerfil = 'operador';
+export type UserPerfil = 'dev' | 'padrao';
 
 export interface User {
   id: string;
   nome: string;
   email: string; // Login de acesso ao sistema
-  cargo: string; // Cargo/função do operador (podem existir vários operadores com o mesmo cargo)
+  cargo: string;
   perfil: UserPerfil;
-  senha?: string; // Senha de acesso própria do operador
+  ativo: number; // 0 = bloqueado pelo dev
+  trocar_senha: number; // 1 = precisa definir nova senha antes de usar o sistema
+  ultimo_login?: string | null;
   unidades_autorizadas?: string; // JSON array
+}
+
+/** Usuário na listagem administrativa (/api/admin/usuarios). */
+export interface UsuarioAdmin extends User {
+  bloqueado: boolean; // bloqueio temporário por tentativas falhas
+  bloqueado_ate?: string | null;
+  criado_em?: string;
+  sessoes_ativas: number;
+}
+
+export interface Sessao {
+  id: string;
+  user_id: string;
+  user_nome: string;
+  login: string;
+  perfil: UserPerfil;
+  criada_em: string;
+  ultimo_acesso: string;
+  expira_em: string;
+  ip?: string | null;
+  user_agent?: string | null;
+  atual: boolean;
+}
+
+export interface AuditFiltro {
+  usuario?: string;
+  acao?: string;
+  entidade?: string;
+  de?: string;
+  ate?: string;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AuditoriaPagina {
+  itens: AuditLog[];
+  total: number;
+  page: number;
+  pageSize: number;
+  acoes: string[];
+  entidades: string[];
 }
 
 export interface ContractLot {
@@ -235,6 +279,8 @@ export interface AuditLog {
   created_at: string;
   user_id: string;
   user_nome: string;
+  user_perfil?: string | null;
+  ip?: string | null;
   acao: string;
   entidade: string;
   entidade_id: string;

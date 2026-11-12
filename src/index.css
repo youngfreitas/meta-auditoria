@@ -1,3 +1,94 @@
+@import "./styles/fonts.css";
 @import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/components.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens do design system Meta Auditoria -> utilitários semânticos do Tailwind.
+   Como as variáveis mudam com o tema, não são necessários pares `dark:` nas telas. */
+@theme inline {
+  --color-bg: var(--ma-bg);
+  --color-bg-wash: var(--ma-bg-wash);
+  --color-surface: var(--ma-surface);
+  --color-surface-glass: var(--ma-surface-glass);
+  --color-surface-sunken: var(--ma-surface-sunken);
+  --color-surface-inverse: var(--ma-surface-inverse);
+  --color-dock: var(--ma-dock);
+  --color-dock-ink: var(--ma-dock-ink);
+  --color-line: var(--ma-line);
+  --color-control-border: var(--ma-control-border);
+  --color-ink: var(--ma-ink);
+  --color-ink-muted: var(--ma-ink-muted);
+  --color-ink-subtle: var(--ma-ink-subtle);
+  --color-ink-inverse: var(--ma-ink-inverse);
+  --color-primary: var(--ma-primary);
+  --color-primary-hover: var(--ma-primary-hover);
+  --color-primary-pressed: var(--ma-primary-pressed);
+  --color-on-primary: var(--ma-on-primary);
+  --color-accent-soft: var(--ma-accent-soft);
+  --color-accent-ink: var(--ma-accent-ink);
+  --color-focus-ring: var(--ma-focus-ring);
+  --color-success: var(--ma-success);
+  --color-success-soft: var(--ma-success-soft);
+  --color-warning: var(--ma-warning);
+  --color-warning-soft: var(--ma-warning-soft);
+  --color-danger: var(--ma-danger);
+  --color-danger-soft: var(--ma-danger-soft);
+  --color-chart-strong: var(--ma-chart-strong);
+  --color-chart-soft: var(--ma-chart-soft);
+  --color-chart-grid: var(--ma-chart-grid);
+  --color-chart-area: var(--ma-chart-area);
+
+  --font-sans: var(--ma-font-sans);
+  --font-display: var(--ma-font-display);
+
+  --radius-xs: var(--ma-radius-xs);
+  --radius-sm: var(--ma-radius-sm);
+  --radius-md: var(--ma-radius-md);
+  --radius-lg: var(--ma-radius-lg);
+  --radius-xl: var(--ma-radius-xl);
+  --radius-full: var(--ma-radius-full);
+
+  --shadow-sm: var(--ma-shadow-sm);
+  --shadow-md: var(--ma-shadow-md);
+  --shadow-lg: var(--ma-shadow-lg);
+  --shadow-brand: var(--ma-shadow-brand);
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--ma-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ma-ink);
+  background: var(--ma-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Estilos de texto do design system */
+@utility text-display-xl { font-family: var(--ma-font-display); font-size: 56px; line-height: 60px; font-weight: 700; letter-spacing: -0.02em; }
+@utility text-display-lg { font-family: var(--ma-font-display); font-size: 40px; line-height: 46px; font-weight: 700; letter-spacing: -0.015em; }
+@utility text-heading-1 { font-family: var(--ma-font-display); font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em; }
+@utility text-heading-2 { font-family: var(--ma-font-display); font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
+@utility text-heading-3 { font-family: var(--ma-font-display); font-size: 20px; line-height: 28px; font-weight: 600; }
+@utility text-title { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.005em; }
+@utility text-body-lg { font-size: 16px; line-height: 24px; font-weight: 400; }
+@utility text-body { font-size: 14px; line-height: 20px; font-weight: 400; }
+@utility text-body-strong { font-size: 14px; line-height: 20px; font-weight: 600; }
+@utility text-label { font-size: 13px; line-height: 18px; font-weight: 500; }
+@utility text-caption { font-size: 12px; line-height: 16px; font-weight: 400; }
+@utility text-overline { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+@utility text-metric-xl { font-size: 48px; line-height: 52px; font-weight: 600; letter-spacing: -0.02em; }
+@utility text-metric { font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+@utility text-numeric { font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Foco visível padrão para elementos nativos */
+@utility focus-ring {
+  &:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ma-surface), 0 0 0 4px var(--ma-focus-ring); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

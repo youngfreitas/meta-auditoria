@@ -1,363 +1,194 @@
 import {
+  AuditFiltro,
+  AuditoriaPagina,
+  Cargo,
   Competencia,
   Contract,
-  Unit,
-  Team,
-  Cargo,
-  Professional,
-  UnidadeQuadro,
   DashboardStats,
-  AuditLog,
-  User,
   InconsistenciasResumo,
+  Professional,
+  Sessao,
+  Team,
+  Unit,
+  UnidadeQuadro,
+  User,
+  UsuarioAdmin,
 } from '../types';
 
-export const api = {
-  // Users & Operators
-  getUsers: async (): Promise<User[]> => {
-    const res = await fetch('/api/users');
-    return res.json();
-  },
+/** Identidade do autor: ignorada. O servidor sempre usa o usuário da sessão. */
+type Autor = { id?: string; nome?: string; perfil?: string } | null | undefined;
+type SemAutor<T> = Omit<T, 'user_id' | 'user_nome'> & { user_id?: string; user_nome?: string };
 
-  getOperadores: async (): Promise<User[]> => {
-    const res = await fetch('/api/operadores');
-    return res.json();
-  },
+export const EVENTO_SESSAO_EXPIRADA = 'auth:expirada';
 
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+// Campos de identidade nunca saem do navegador (defesa em profundidade).
+const CAMPOS_IDENTIDADE = ['user_id', 'user_nome', 'user_perfil', 'authorized_units'];
+
+function limparIdentidade<T>(body: T): T {
+  if (body && typeof body === 'object' && !Array.isArray(body)) {
+    const copia: any = { ...(body as any) };
+    for (const c of CAMPOS_IDENTIDADE) delete copia[c];
+    return copia;
+  }
+  return body;
+}
+
+async function request<T = any>(
+  url: string,
+  opts: { method?: string; body?: unknown; erro?: string; semAvisoDeSessao?: boolean } = {}
+): Promise<T> {
+  const method = opts.method || 'GET';
+  const res = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: method === 'GET' ? undefined : JSON.stringify(limparIdentidade(opts.body ?? {})),
+  });
+  if (!res.ok) {
+    if (res.status === 401 && !opts.semAvisoDeSessao) {
+      window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA));
+    }
+    let msg = opts.erro || 'Erro na requisição';
+    try {
+      const err = await res.json();
+      if (err?.error) msg = err.error;
+    } catch {}
+    throw new ApiError(msg, res.status);
+  }
+  const tipo = res.headers.get('content-type') || '';
+  return (tipo.includes('application/json') ? res.json() : res.blob()) as Promise<T>;
+}
+
+const qs = (params: Record<string, unknown>) => {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+  });
+  const s = q.toString();
+  return s ? `?${s}` : '';
+};
+
+export const auth = {
+  me: async (): Promise<User | null> => {
+    try {
+      const data = await request<{ user: User }>('/api/auth/me', { semAvisoDeSessao: true });
+      return data.user;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return null;
+      throw e;
+    }
+  },
   login: async (login: string, senha: string): Promise<User> => {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ login, senha }),
+    const data = await request<{ user: User }>('/api/auth/login', {
+      method: 'POST', body: { login, senha }, semAvisoDeSessao: true, erro: 'Falha na autenticação',
     });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Falha na autenticação');
-    }
-    const data = await res.json();
     return data.user;
   },
+  logout: () => request('/api/auth/logout', { method: 'POST', semAvisoDeSessao: true }),
+  trocarSenha: (senha_atual: string, nova_senha: string) =>
+    request('/api/auth/trocar-senha', { method: 'POST', body: { senha_atual, nova_senha } }),
+};
 
-  createOrUpdateOperador: async (
-    operador: { id?: string; nome: string; email: string; cargo: string; senha?: string; unidades_autorizadas?: string },
-    currentUser?: { id: string; nome: string }
-  ): Promise<User> => {
-    const res = await fetch('/api/operadores', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...operador,
-        user_id: currentUser?.id,
-        user_nome: currentUser?.nome,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar operador');
-    }
-    const data = await res.json();
-    return data.user;
-  },
+export interface NovoUsuario { nome: string; email: string; cargo: string; unidades_autorizadas?: string }
 
-  deleteOperador: async (id: string, currentUser?: { id: string; nome: string }) => {
-    const res = await fetch(`/api/operadores/${id}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        user_id: currentUser?.id,
-        user_nome: currentUser?.nome,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao excluir operador');
-    }
-    return res.json();
-  },
+export const admin = {
+  getUsuarios: () => request<UsuarioAdmin[]>('/api/admin/usuarios'),
+  criarUsuario: (u: NovoUsuario) =>
+    request<{ user: User; senha_temporaria: string }>('/api/admin/usuarios', { method: 'POST', body: u }),
+  atualizarUsuario: (id: string, u: Partial<NovoUsuario>) =>
+    request<{ user: User }>(`/api/admin/usuarios/${id}`, { method: 'PUT', body: u }),
+  excluirUsuario: (id: string) => request(`/api/admin/usuarios/${id}`, { method: 'DELETE' }),
+  bloquear: (id: string, justificativa?: string) =>
+    request(`/api/admin/usuarios/${id}/bloquear`, { method: 'POST', body: { justificativa } }),
+  desbloquear: (id: string) => request(`/api/admin/usuarios/${id}/desbloquear`, { method: 'POST' }),
+  redefinirSenha: (id: string) =>
+    request<{ senha_temporaria: string }>(`/api/admin/usuarios/${id}/redefinir-senha`, { method: 'POST' }),
+  getSessoes: () => request<Sessao[]>('/api/admin/sessoes'),
+  encerrarSessao: (id: string) => request(`/api/admin/sessoes/${id}`, { method: 'DELETE' }),
+  getAuditoria: (f: AuditFiltro = {}) => request<AuditoriaPagina>(`/api/admin/auditoria${qs({ ...f })}`),
+  exportarAuditoria: (f: AuditFiltro = {}) =>
+    request<Blob>(`/api/admin/auditoria/export${qs({ ...f, page: undefined, pageSize: undefined })}`),
+};
 
-  getInconsistencias: async (competenciaId?: string): Promise<InconsistenciasResumo> => {
-    const query = competenciaId ? `?competencia_id=${encodeURIComponent(competenciaId)}` : '';
-    const res = await fetch(`/api/inconsistencias${query}`);
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao carregar diagnóstico de inconsistências');
-    }
-    return res.json();
-  },
+export const api = {
+  getInconsistencias: (competenciaId?: string): Promise<InconsistenciasResumo> =>
+    request(`/api/inconsistencias${qs({ competencia_id: competenciaId })}`, { erro: 'Erro ao carregar diagnóstico de inconsistências' }),
 
   // Competências
-  getCompetencias: async (): Promise<Competencia[]> => {
-    const res = await fetch('/api/competencias');
-    return res.json();
-  },
+  getCompetencias: (): Promise<Competencia[]> => request('/api/competencias'),
 
-  createCompetencia: async (data: {
-    id: string;
-    nome: string;
-    ano: number;
-    mes: number;
-    contrato_id: string;
-    meta_versao_id?: string;
-    user_id: string;
-    user_nome: string;
-  }) => {
-    const res = await fetch('/api/competencias', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao criar competência');
-    }
-    return res.json();
-  },
+  createCompetencia: (data: SemAutor<{ id: string; nome: string; ano: number; mes: number; contrato_id: string; meta_versao_id?: string }>) =>
+    request('/api/competencias', { method: 'POST', body: data, erro: 'Erro ao criar competência' }),
 
-  updateCompetenciaStatus: async (
-    id: string,
-    novo_estado: string,
-    user: { id: string; nome: string; perfil: string },
-    justificativa?: string
-  ) => {
-    const res = await fetch(`/api/competencias/${id}/status`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        novo_estado,
-        justificativa,
-        user_id: user.id,
-        user_nome: user.nome,
-        user_perfil: user.perfil,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao alterar estado da competência');
-    }
-    return res.json();
-  },
+  updateCompetenciaStatus: (id: string, novo_estado: string, _user?: Autor, justificativa?: string) =>
+    request(`/api/competencias/${id}/status`, { method: 'PUT', body: { novo_estado, justificativa }, erro: 'Erro ao alterar estado da competência' }),
 
-  copiarCompetencia: async (
-    targetId: string,
-    sourceId: string,
-    user: { id: string; nome: string }
-  ) => {
-    const res = await fetch(`/api/competencias/${targetId}/copiar`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        source_competencia_id: sourceId,
-        user_id: user.id,
-        user_nome: user.nome,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao copiar configuração');
-    }
-    return res.json();
-  },
+  copiarCompetencia: (targetId: string, sourceId: string, _user?: Autor) =>
+    request(`/api/competencias/${targetId}/copiar`, { method: 'POST', body: { source_competencia_id: sourceId }, erro: 'Erro ao copiar configuração' }),
 
   // Cadastros e Contratos
-  getContratos: async (): Promise<Contract[]> => {
-    const res = await fetch('/api/contratos');
-    return res.json();
-  },
+  getContratos: (): Promise<Contract[]> => request('/api/contratos'),
 
-  createOrUpdateContrato: async (contract: Partial<Contract> & { user_id: string; user_nome: string }) => {
-    const res = await fetch('/api/contratos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(contract),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar contrato');
-    }
-    return res.json();
-  },
+  createOrUpdateContrato: (contract: SemAutor<Partial<Contract>>) =>
+    request('/api/contratos', { method: 'POST', body: contract, erro: 'Erro ao salvar contrato' }),
 
-  deleteContrato: async (id: string, user: { id: string; nome: string }) => {
-    const res = await fetch(`/api/contratos/${id}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: user.id, user_nome: user.nome }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao excluir contrato');
-    }
-    return res.json();
-  },
+  deleteContrato: (id: string, _user?: Autor) =>
+    request(`/api/contratos/${id}`, { method: 'DELETE', erro: 'Erro ao excluir contrato' }),
 
-  getContratoMetas: async (contratoId: string) => {
-    const res = await fetch(`/api/contratos/${contratoId}/metas`);
-    return res.json();
-  },
+  getContratoMetas: (contratoId: string) => request(`/api/contratos/${contratoId}/metas`),
 
-  createContratoMeta: async (contratoId: string, meta: any) => {
-    const res = await fetch(`/api/contratos/${contratoId}/metas`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(meta),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar meta do plano');
-    }
-    return res.json();
-  },
+  createContratoMeta: (contratoId: string, meta: any) =>
+    request(`/api/contratos/${contratoId}/metas`, { method: 'POST', body: meta, erro: 'Erro ao salvar meta do plano' }),
 
-  deleteContratoMeta: async (contratoId: string, metaId: string, user: { id: string; nome: string }) => {
-    const res = await fetch(`/api/contratos/${contratoId}/metas/${metaId}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: user.id, user_nome: user.nome }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao remover meta do plano');
-    }
-    return res.json();
-  },
+  deleteContratoMeta: (contratoId: string, metaId: string, _user?: Autor) =>
+    request(`/api/contratos/${contratoId}/metas/${metaId}`, { method: 'DELETE', erro: 'Erro ao remover meta do plano' }),
 
   // Termo de Referência (TR)
-  saveTermoReferencia: async (contratoId: string, data: any) => {
-    const res = await fetch(`/api/contratos/${contratoId}/termo-referencia`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar Termo de Referência');
-    }
-    return res.json();
-  },
+  saveTermoReferencia: (contratoId: string, data: any) =>
+    request(`/api/contratos/${contratoId}/termo-referencia`, { method: 'PUT', body: data, erro: 'Erro ao salvar Termo de Referência' }),
 
   // Termos Aditivos
-  createAditivo: async (contratoId: string, data: any) => {
-    const res = await fetch(`/api/contratos/${contratoId}/aditivos`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar Termo Aditivo');
-    }
-    return res.json();
-  },
+  createAditivo: (contratoId: string, data: any) =>
+    request(`/api/contratos/${contratoId}/aditivos`, { method: 'POST', body: data, erro: 'Erro ao salvar Termo Aditivo' }),
 
-  deleteAditivo: async (contratoId: string, aditivoId: string, user: { id: string; nome: string }) => {
-    const res = await fetch(`/api/contratos/${contratoId}/aditivos/${aditivoId}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: user.id, user_nome: user.nome }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao excluir Termo Aditivo');
-    }
-    return res.json();
-  },
+  deleteAditivo: (contratoId: string, aditivoId: string, _user?: Autor) =>
+    request(`/api/contratos/${contratoId}/aditivos/${aditivoId}`, { method: 'DELETE', erro: 'Erro ao excluir Termo Aditivo' }),
 
   // Termos de Apostilamento
-  createApostilamento: async (contratoId: string, data: any) => {
-    const res = await fetch(`/api/contratos/${contratoId}/apostilamentos`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar Apostilamento');
-    }
-    return res.json();
-  },
+  createApostilamento: (contratoId: string, data: any) =>
+    request(`/api/contratos/${contratoId}/apostilamentos`, { method: 'POST', body: data, erro: 'Erro ao salvar Apostilamento' }),
 
-  deleteApostilamento: async (contratoId: string, apostilamentoId: string, user: { id: string; nome: string }) => {
-    const res = await fetch(`/api/contratos/${contratoId}/apostilamentos/${apostilamentoId}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: user.id, user_nome: user.nome }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao excluir Apostilamento');
-    }
-    return res.json();
-  },
+  deleteApostilamento: (contratoId: string, apostilamentoId: string, _user?: Autor) =>
+    request(`/api/contratos/${contratoId}/apostilamentos/${apostilamentoId}`, { method: 'DELETE', erro: 'Erro ao excluir Apostilamento' }),
 
-  getUnidades: async (): Promise<Unit[]> => {
-    const res = await fetch('/api/unidades');
-    return res.json();
-  },
+  getUnidades: (): Promise<Unit[]> => request('/api/unidades'),
 
-  createOrUpdateUnidade: async (unit: Partial<Unit> & { user_id: string; user_nome: string }) => {
-    const res = await fetch('/api/unidades', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(unit),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar unidade');
-    }
-    return res.json();
-  },
+  createOrUpdateUnidade: (unit: SemAutor<Partial<Unit>>) =>
+    request('/api/unidades', { method: 'POST', body: unit, erro: 'Erro ao salvar unidade' }),
 
-  getEquipes: async (): Promise<Team[]> => {
-    const res = await fetch('/api/equipes');
-    return res.json();
-  },
+  getEquipes: (): Promise<Team[]> => request('/api/equipes'),
 
-  createOrUpdateEquipe: async (team: Partial<Team> & { user_id: string; user_nome: string }) => {
-    const res = await fetch('/api/equipes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(team),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar equipe');
-    }
-    return res.json();
-  },
+  createOrUpdateEquipe: (team: SemAutor<Partial<Team>>) =>
+    request('/api/equipes', { method: 'POST', body: team, erro: 'Erro ao salvar equipe' }),
 
-  getCargos: async (): Promise<Cargo[]> => {
-    const res = await fetch('/api/cargos');
-    return res.json();
-  },
+  getCargos: (): Promise<Cargo[]> => request('/api/cargos'),
 
-  getProfissionais: async (): Promise<Professional[]> => {
-    const res = await fetch('/api/profissionais');
-    return res.json();
-  },
+  getProfissionais: (): Promise<Professional[]> => request('/api/profissionais'),
 
-  createOrUpdateProfissional: async (prof: { id?: string; nome_completo: string; situacao?: string; user_id: string; user_nome: string }) => {
-    const res = await fetch('/api/profissionais', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(prof),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar profissional');
-    }
-    return res.json();
-  },
+  createOrUpdateProfissional: (prof: SemAutor<{ id?: string; nome_completo: string; situacao?: string }>) =>
+    request('/api/profissionais', { method: 'POST', body: prof, erro: 'Erro ao salvar profissional' }),
 
   // Vínculos Mensais (Unidade / Equipe / Cargo / Competência)
-  getVinculos: async (params?: { competencia_id?: string; professional_id?: string }) => {
-    const query = new URLSearchParams();
-    if (params?.competencia_id) query.append('competencia_id', params.competencia_id);
-    if (params?.professional_id) query.append('professional_id', params.professional_id);
-    const res = await fetch(`/api/vinculos?${query.toString()}`);
-    return res.json();
-  },
+  getVinculos: (params?: { competencia_id?: string; professional_id?: string }) =>
+    request(`/api/vinculos${qs({ ...params })}`),
 
-  createVinculo: async (data: {
+  createVinculo: (data: SemAutor<{
     competencia_id: string;
     professional_id: string;
     unit_id: string;
@@ -365,142 +196,34 @@ export const api = {
     cargo_id: string;
     carga_horaria?: number;
     acs_populacao?: number | null;
-    user_id: string;
-    user_nome: string;
-  }) => {
-    const res = await fetch('/api/vinculos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao vincular profissional');
-    }
-    return res.json();
-  },
+  }>) => request('/api/vinculos', { method: 'POST', body: data, erro: 'Erro ao vincular profissional' }),
 
-  deleteVinculo: async (vinculoId: string, user: { id: string; nome: string }) => {
-    const res = await fetch(`/api/vinculos/${vinculoId}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: user.id, user_nome: user.nome }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao remover vínculo');
-    }
-    return res.json();
-  },
+  deleteVinculo: (vinculoId: string, _user?: Autor) =>
+    request(`/api/vinculos/${vinculoId}`, { method: 'DELETE', erro: 'Erro ao remover vínculo' }),
 
   // Monitoring Grid Dataset
-  getQuadro: async (
+  getQuadro: (
     competenciaId: string,
-    filters?: {
-      unidade_id?: string;
-      lote_id?: string;
-      cargo_id?: string;
-      equipe_id?: string;
-      search?: string;
-      user_perfil?: string;
-      authorized_units?: string;
-    }
-  ): Promise<{ competencia: Competencia; unidades: UnidadeQuadro[] }> => {
-    const query = new URLSearchParams();
-    if (filters) {
-      Object.entries(filters).forEach(([k, v]) => {
-        if (v) query.append(k, v);
-      });
-    }
-    const res = await fetch(`/api/competencias/${competenciaId}/quadro?${query.toString()}`);
-    if (!res.ok) {
-      throw new Error('Erro ao carregar quadro de acompanhamento');
-    }
-    return res.json();
-  },
+    filters?: { unidade_id?: string; lote_id?: string; cargo_id?: string; equipe_id?: string; search?: string }
+  ): Promise<{ competencia: Competencia; unidades: UnidadeQuadro[] }> =>
+    request(`/api/competencias/${competenciaId}/quadro${qs({ ...filters })}`, { erro: 'Erro ao carregar quadro de acompanhamento' }),
 
   // Batch save weekly production
-  saveProducaoBatch: async (
+  saveProducaoBatch: (
     competenciaId: string,
     updates: { vinculo_meta_id: string; semana: number; quantidade: number | null }[],
-    user: { id: string; nome: string }
-  ) => {
-    const res = await fetch('/api/producao/batch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        competencia_id: competenciaId,
-        updates,
-        user_id: user.id,
-        user_nome: user.nome,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar produção');
-    }
-    return res.json();
-  },
+    _user?: Autor
+  ) => request('/api/producao/batch', { method: 'POST', body: { competencia_id: competenciaId, updates }, erro: 'Erro ao salvar produção' }),
 
   // Save ACS População vinculada
-  saveAcsPopulacao: async (
-    vinculoId: string,
-    competenciaId: string,
-    populacao: number | null,
-    user: { id: string; nome: string }
-  ) => {
-    const res = await fetch('/api/acs/populacao', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        vinculo_id: vinculoId,
-        competencia_id: competenciaId,
-        populacao,
-        user_id: user.id,
-        user_nome: user.nome,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao salvar população do ACS');
-    }
-    return res.json();
-  },
+  saveAcsPopulacao: (vinculoId: string, competenciaId: string, populacao: number | null, _user?: Autor) =>
+    request('/api/acs/populacao', { method: 'POST', body: { vinculo_id: vinculoId, competencia_id: competenciaId, populacao }, erro: 'Erro ao salvar população do ACS' }),
 
   // Ajustar Meta Mensal
-  ajustarMeta: async (
-    vinculoMetaId: string,
-    novaMeta: number,
-    motivo: string,
-    user: { id: string; nome: string }
-  ) => {
-    const res = await fetch('/api/vinculos/meta', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        vinculo_meta_id: vinculoMetaId,
-        nova_meta: novaMeta,
-        motivo,
-        user_id: user.id,
-        user_nome: user.nome,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Erro ao ajustar meta');
-    }
-    return res.json();
-  },
+  ajustarMeta: (vinculoMetaId: string, novaMeta: number, motivo: string, _user?: Autor) =>
+    request('/api/vinculos/meta', { method: 'PUT', body: { vinculo_meta_id: vinculoMetaId, nova_meta: novaMeta, motivo }, erro: 'Erro ao ajustar meta' }),
 
   // Dashboard Stats
-  getDashboardStats: async (competenciaId: string): Promise<DashboardStats> => {
-    const res = await fetch(`/api/dashboard/stats?competencia_id=${competenciaId}`);
-    return res.json();
-  },
-
-  // Audit Logs
-  getAuditLogs: async (): Promise<AuditLog[]> => {
-    const res = await fetch('/api/auditoria');
-    return res.json();
-  },
+  getDashboardStats: (competenciaId: string): Promise<DashboardStats> =>
+    request(`/api/dashboard/stats${qs({ competencia_id: competenciaId })}`),
 };

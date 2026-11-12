@@ -139,6 +139,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     user_id VARCHAR(64) NOT NULL,
     user_nome VARCHAR(150) NOT NULL,
+    user_perfil VARCHAR(20),
+    ip VARCHAR(64),
     acao VARCHAR(100) NOT NULL,
     entidade VARCHAR(100) NOT NULL,
     entidade_id VARCHAR(100) NOT NULL,
@@ -150,9 +152,28 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(64) PRIMARY KEY,
     nome VARCHAR(150) NOT NULL,
-    email VARCHAR(150) UNIQUE NOT NULL,
-    perfil VARCHAR(50) NOT NULL CHECK (perfil IN ('administrador', 'gestor', 'responsavel_unidade', 'consulta')),
+    email VARCHAR(150) UNIQUE NOT NULL, -- login
+    cargo VARCHAR(150) NOT NULL DEFAULT 'Operador do Sistema',
+    perfil VARCHAR(20) NOT NULL DEFAULT 'padrao' CHECK (perfil IN ('dev', 'padrao')),
+    senha_hash VARCHAR(100) NOT NULL, -- bcrypt
+    ativo SMALLINT NOT NULL DEFAULT 1,
+    trocar_senha SMALLINT NOT NULL DEFAULT 0,
+    tentativas_falhas INTEGER NOT NULL DEFAULT 0,
+    bloqueado_ate TIMESTAMP,
+    ultimo_login TIMESTAMP,
+    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     unidades_autorizadas JSONB
+);
+
+CREATE TABLE IF NOT EXISTS sessoes (
+    id VARCHAR(64) PRIMARY KEY, -- sha256 do token
+    user_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    criada_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expira_em TIMESTAMP NOT NULL,
+    ultimo_acesso TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ip VARCHAR(64),
+    user_agent VARCHAR(300),
+    revogada_em TIMESTAMP
 );
 
 -- Índices otimizados para busca e relatórios
@@ -160,3 +181,6 @@ CREATE INDEX IF NOT EXISTS idx_vinculos_comp ON vinculos_mensais(competencia_id)
 CREATE INDEX IF NOT EXISTS idx_producoes_vm ON producoes_semanais(vinculo_meta_id);
 CREATE INDEX IF NOT EXISTS idx_metas_vinculo ON vinculo_metas(vinculo_id);
 CREATE INDEX IF NOT EXISTS idx_audit_ent ON audit_logs(entidade, entidade_id);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessoes_user ON sessoes(user_id);

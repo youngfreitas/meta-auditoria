@@ -1,6 +1,8 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import { calculateMonthlyTarget } from '../domain/redistribution';
 
 // Ensure data folder exists
@@ -234,16 +236,6 @@ export function initDatabase() {
       justificativa TEXT
     );
 
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      nome TEXT NOT NULL,
-      email TEXT NOT NULL UNIQUE,
-      cargo TEXT NOT NULL DEFAULT 'Operador do Sistema',
-      perfil TEXT NOT NULL DEFAULT 'operador',
-      senha TEXT NOT NULL DEFAULT '123456',
-      unidades_autorizadas TEXT -- JSON array of unit_ids
-    );
-
     CREATE INDEX IF NOT EXISTS idx_vinculos_competencia ON vinculos_mensais(competencia_id);
     CREATE INDEX IF NOT EXISTS idx_producoes_meta ON producoes_semanais(vinculo_meta_id);
     CREATE INDEX IF NOT EXISTS idx_metas_vinculo ON vinculo_metas(vinculo_id);
@@ -251,36 +243,28 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_audit_entidade ON audit_logs(entidade, entidade_id);
   `);
 
-  // Ensure users table supports single 'operador' perfil with cargo and individual senha
-  try {
-    // Check if table needs upgrade from old check constraint
-    const tableInfo = db.prepare("PRAGMA table_info(users)").all() as any[];
-    const hasCargo = tableInfo.some((col) => col.name === 'cargo');
-    const hasSenha = tableInfo.some((col) => col.name === 'senha');
-    if (!hasCargo || !hasSenha) {
-      db.pragma('foreign_keys = OFF');
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS users_temp (
-          id TEXT PRIMARY KEY,
-          nome TEXT NOT NULL,
-          email TEXT NOT NULL UNIQUE,
-          cargo TEXT NOT NULL DEFAULT 'Operador do Sistema',
-          perfil TEXT NOT NULL DEFAULT 'operador',
-          senha TEXT NOT NULL DEFAULT '123456',
-          unidades_autorizadas TEXT
-        );
-        INSERT OR IGNORE INTO users_temp (id, nome, email, cargo, perfil, senha, unidades_autorizadas)
-        SELECT id, nome, email, 'Operador do Sistema', 'operador', '123456', unidades_autorizadas FROM users;
-        DROP TABLE users;
-        ALTER TABLE users_temp RENAME TO users;
-      `);
-      db.pragma('foreign_keys = ON');
-    }
-    // Enforce perfil = 'operador' on all existing users
-    db.prepare("UPDATE users SET perfil = 'operador' WHERE perfil != 'operador'").run();
-  } catch (e) {
-    console.error('Erro na migração da tabela users:', e);
-  }
+  // Autenticação: usuários (dev | padrao), sessões no servidor e trilha de auditoria ampliada.
+  migrateUsers();
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sessoes (
+      id TEXT PRIMARY KEY, -- sha256 do token (o token em si nunca é gravado)
+      user_id TEXT NOT NULL,
+      criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      expira_em TEXT NOT NULL,
+      ultimo_acesso TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      ip TEXT,
+      user_agent TEXT,
+      revogada_em TEXT,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessoes_user ON sessoes(user_id);
+  `);
+  try { db.exec(`ALTER TABLE audit_logs ADD COLUMN ip TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE audit_logs ADD COLUMN user_perfil TEXT`); } catch {}
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_logs(user_id);
+  `);
 
   // Schema enhancements for Contratos & Convênios
   try { db.exec(`ALTER TABLE contracts ADD COLUMN tipo TEXT DEFAULT 'contrato_gestao'`); } catch {}
@@ -378,35 +362,6 @@ export function initDatabase() {
   // Conforme diretriz institucional: NUNCA inventar metas arbitrárias para cargos sem respaldo contratual.
 
   try {
-    // Ensure initial operators exist with custom cargos, logins, and passwords
-    const operatorCount = db.prepare("SELECT COUNT(*) as c FROM users").get() as { c: number };
-    if (operatorCount.c <= 4) {
-      const defaultOperators = [
-        { id: 'usr-admin', nome: 'Carlos Eduardo Silveira', email: 'admin', cargo: 'Coordenador Geral', senha: 'admin' },
-        { id: 'usr-med-fernanda', nome: 'Dra. Fernanda Lins Albuquerque', email: 'fernanda.lins', cargo: 'Médica Especialista', senha: '123' },
-        { id: 'usr-med-carlos', nome: 'Dr. Carlos Eduardo Meirelles', email: 'carlos.meirelles', cargo: 'Médico da ESF', senha: '123' },
-        { id: 'usr-enf-juliana', nome: 'Enfª Juliana Prado Silveira', email: 'juliana.prado', cargo: 'Enfermeira de Família', senha: '123' },
-        { id: 'usr-dent-marina', nome: 'Dra. Marina Castro Bueno', email: 'marina.castro', cargo: 'Cirurgiã Dentista', senha: '123' },
-        { id: 'usr-acs-luciana', nome: 'Luciana Aparecida dos Santos', email: 'luciana.santos', cargo: 'Agente Comunitário de Saúde', senha: '123' },
-        { id: 'usr-acs-marcos', nome: 'Marcos Vinicius de Oliveira', email: 'marcos.oliveira', cargo: 'Agente Comunitário de Saúde', senha: '123' },
-        { id: 'usr-gestor', nome: 'Mariana Alencar Ribeiro', email: 'gestor', cargo: 'Gestor do Contrato', senha: '123' },
-        { id: 'usr-auditor', nome: 'Roberto Albuquerque', email: 'auditor', cargo: 'Auditor Interno de Saúde', senha: '123' },
-      ];
-
-      for (const op of defaultOperators) {
-        db.prepare(`
-          INSERT INTO users (id, nome, email, cargo, perfil, senha, unidades_autorizadas)
-          VALUES (?, ?, ?, ?, 'operador', ?, '[]')
-          ON CONFLICT(id) DO UPDATE SET
-            nome = excluded.nome,
-            email = excluded.email,
-            cargo = excluded.cargo,
-            perfil = 'operador',
-            senha = excluded.senha
-        `).run(op.id, op.nome, op.email, op.cargo, op.senha);
-      }
-    }
-
     // If Fevereiro/2026 has 0 vínculos, copy vínculos and metas from Janeiro/2026
     const fevVinculos = db.prepare("SELECT COUNT(*) as c FROM vinculos_mensais WHERE competencia_id = '2026-02'").get() as { c: number };
     if (fevVinculos.c === 0) {
@@ -608,29 +563,6 @@ function seedInitialData() {
       );
     }
 
-    // 6. Users - perfil único de 'operador', múltiplos usuários por cargo com login e senha individuais
-    const usersList = [
-      { id: 'usr-admin', nome: 'Carlos Eduardo Silveira', email: 'admin', cargo: 'Coordenador Geral', senha: 'admin', unidades: '[]' },
-      { id: 'usr-med-fernanda', nome: 'Dra. Fernanda Lins Albuquerque', email: 'fernanda.lins', cargo: 'Médica Especialista', senha: '123', unidades: '[]' },
-      { id: 'usr-med-carlos', nome: 'Dr. Carlos Eduardo Meirelles', email: 'carlos.meirelles', cargo: 'Médico da ESF', senha: '123', unidades: '[]' },
-      { id: 'usr-enf-juliana', nome: 'Enfª Juliana Prado Silveira', email: 'juliana.prado', cargo: 'Enfermeira de Família', senha: '123', unidades: '[]' },
-      { id: 'usr-dent-marina', nome: 'Dra. Marina Castro Bueno', email: 'marina.castro', cargo: 'Cirurgiã Dentista', senha: '123', unidades: '[]' },
-      { id: 'usr-acs-luciana', nome: 'Luciana Aparecida dos Santos', email: 'luciana.santos', cargo: 'Agente Comunitário de Saúde', senha: '123', unidades: '[]' },
-      { id: 'usr-acs-marcos', nome: 'Marcos Vinicius de Oliveira', email: 'marcos.oliveira', cargo: 'Agente Comunitário de Saúde', senha: '123', unidades: '[]' },
-      { id: 'usr-gestor', nome: 'Mariana Alencar Ribeiro', email: 'gestor', cargo: 'Gestor do Contrato', senha: '123', unidades: '[]' },
-      { id: 'usr-auditor', nome: 'Roberto Albuquerque', email: 'auditor', cargo: 'Auditor Interno de Saúde', senha: '123', unidades: '[]' },
-    ];
-    for (const u of usersList) {
-      db.prepare(`INSERT INTO users (id, nome, email, cargo, perfil, senha, unidades_autorizadas) VALUES (?, ?, ?, ?, 'operador', ?, ?)`).run(
-        u.id,
-        u.nome,
-        u.email,
-        u.cargo,
-        u.senha,
-        u.unidades
-      );
-    }
-
     // 7. Initial Competências: Janeiro/2026 and Fevereiro/2026
     db.prepare(`
       INSERT INTO competencias (id, nome, ano, mes, estado, contrato_id, meta_versao_id)
@@ -790,7 +722,7 @@ function seedInitialData() {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       'log-init',
-      'usr-admin',
+      'sistema',
       'Coordenação SMS Ubatuba',
       'INICIALIZACAO',
       'SISTEMA',
@@ -802,4 +734,57 @@ function seedInitialData() {
   });
 
   tx();
+}
+
+const DEMO_USER_ID = /^usr-(admin|gestor|auditor|med-.+|enf-.+|dent-.+|acs-.+)$/;
+
+const USERS_DDL = (name: string) => `
+  CREATE TABLE ${name} (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE, -- login
+    cargo TEXT NOT NULL DEFAULT 'Operador do Sistema',
+    perfil TEXT NOT NULL DEFAULT 'padrao' CHECK (perfil IN ('dev', 'padrao')),
+    senha_hash TEXT NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1,
+    trocar_senha INTEGER NOT NULL DEFAULT 0,
+    tentativas_falhas INTEGER NOT NULL DEFAULT 0,
+    bloqueado_ate TEXT,
+    ultimo_login TEXT,
+    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    unidades_autorizadas TEXT -- JSON array of unit_ids
+  )`;
+
+/**
+ * Migração idempotente da tabela users: senha em texto puro -> senha_hash (bcrypt),
+ * perfis dev|padrao. Usuários demo são removidos; usuários reais antigos viram "padrao"
+ * com troca de senha obrigatória.
+ */
+function migrateUsers() {
+  const cols = db.prepare('PRAGMA table_info(users)').all() as any[];
+  if (cols.length === 0) {
+    db.exec(USERS_DDL('users'));
+    return;
+  }
+  if (cols.some((c) => c.name === 'senha_hash')) return;
+
+  const old = db.prepare('SELECT * FROM users').all() as any[];
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec(USERS_DDL('users_novo'));
+      const ins = db.prepare(`
+        INSERT OR IGNORE INTO users_novo (id, nome, email, cargo, perfil, senha_hash, trocar_senha, unidades_autorizadas)
+        VALUES (?, ?, ?, ?, 'padrao', ?, 1, ?)
+      `);
+      for (const u of old) {
+        if (DEMO_USER_ID.test(u.id)) continue;
+        ins.run(u.id, u.nome, String(u.email).toLowerCase(), u.cargo || 'Operador do Sistema',
+          bcrypt.hashSync(String(u.senha || crypto.randomUUID()), 12), u.unidades_autorizadas || '[]');
+      }
+      db.exec('DROP TABLE users; ALTER TABLE users_novo RENAME TO users;');
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
 }

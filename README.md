@@ -127,3 +127,18 @@ Os testes automatizados cobrem todos os 20 critérios de aceite:
 10. `População vazia (null) e zero (0) preservadas distintamente` -> OK
 11. `Cópia de competência não copia produção nem saldos pendentes` -> OK
 12. `Profissionais com múltiplos vínculos identificados sem replicação indevida` -> OK
+
+
+## Meta Auditoria: login, perfis e design system
+
+**Login.** O acesso exige usuário e senha; a sessão fica no servidor (cookie `ma_sessao`, httpOnly, 12 h deslizantes) e o token é gravado apenas como hash. Após 5 falhas a conta bloqueia por 15 min.
+
+**Perfis.**
+- `dev`: tudo, mais a aba **Administração** (usuários, bloqueio/desbloqueio, redefinição de senha, sessões ativas, auditoria e logs com filtros e exportação XLSX). As rotas `/api/admin/*` exigem `dev` no servidor.
+- `padrao`: todas as demais telas.
+
+**Variáveis de ambiente** (veja `.env.example`): `DEV_LOGIN`, `DEV_NOME`, `DEV_PASSWORD`. O dev é criado na primeira execução se não houver nenhum; sem `DEV_PASSWORD` uma senha aleatória é impressa uma vez no console e a troca é obrigatória no primeiro acesso. Usuários criados pela interface são sempre `padrao`.
+
+**Design system.** Tokens em `src/styles/tokens.css` (tema claro em `:root`, escuro em `.dark`), mapeados para utilitários Tailwind em `src/index.css` (`bg-surface`, `text-ink`, `text-heading-1`…). Componentes em `src/ui/`; fontes em `public/fonts`, logos em `public/brand`.
+
+**Testes.** `npm run lint` e `npx tsx --test src/server/auth.test.ts src/domain/*.test.ts`.
