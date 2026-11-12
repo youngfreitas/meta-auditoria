@@ -280,18 +280,18 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Filter & Status Header */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      <div className="bg-surface rounded-lg p-4 sm:p-5 border border-line shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-lg font-bold text-ink flex items-center gap-2">
               <span>Acompanhamento da Produção Mensal</span>
               {isEncerrada && (
-                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-surface-sunken text-ink-muted font-medium">
                   <Lock className="w-3.5 h-3.5" /> Modo Somente Leitura
                 </span>
               )}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-ink-muted">
               {competencia.nome} • Contrato 69/2025 • Rede Municipal de Saúde de Ubatuba
             </p>
           </div>
@@ -299,7 +299,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           {/* Save Status & Action Buttons */}
           <div className="flex items-center gap-2 self-start sm:self-auto">
             {savingStatus && (
-              <span className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 animate-pulse">
+              <span className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-accent-soft text-accent-ink border border-accent-ink/30 animate-pulse">
                 <RefreshCw className="w-3 h-3 animate-spin" />
                 {savingStatus}
               </span>
@@ -307,7 +307,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
             {!isReadOnly && (
               <button
                 onClick={handleOpenVincularModal}
-                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition"
+                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-primary shadow-sm transition"
               >
                 <Link2 className="w-3.5 h-3.5" />
                 <span>+ Vincular Profissional</span>
@@ -315,7 +315,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
             )}
             <button
               onClick={fetchQuadro}
-              className="flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
+              className="flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-sm bg-surface-sunken hover:bg-line text-ink transition"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Atualizar
@@ -327,14 +327,14 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Lote */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
               Lote / Área
             </label>
             <select
               aria-label="Filtrar por Lote ou Área"
               value={selectedLote}
               onChange={(e) => setSelectedLote(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none dark:text-slate-100"
+              className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-md text-xs font-medium focus:ring-2 focus:ring-focus-ring focus:outline-none"
             >
               <option value="">Todos os Lotes</option>
               {availableLots.map((l) => (
@@ -347,14 +347,14 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
           {/* Unidade */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
               Unidade de Saúde
             </label>
             <select
               aria-label="Filtrar por Unidade de Saúde"
               value={selectedUnidade}
               onChange={(e) => setSelectedUnidade(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none dark:text-slate-100"
+              className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-md text-xs font-medium focus:ring-2 focus:ring-focus-ring focus:outline-none"
             >
               <option value="">Todas as Unidades</option>
               {unidades.map((u) => (
@@ -367,14 +367,14 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
           {/* Cargo */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
               Cargo / CBO
             </label>
             <select
               aria-label="Filtrar por Cargo ou CBO"
               value={selectedCargo}
               onChange={(e) => setSelectedCargo(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none dark:text-slate-100"
+              className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-md text-xs font-medium focus:ring-2 focus:ring-focus-ring focus:outline-none"
             >
               <option value="">Todos os Cargos</option>
               {availableCargos.map((c) => (
@@ -387,17 +387,17 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
           {/* Busca por texto */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
               Buscar Profissional / Equipe
             </label>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-ink-subtle" />
               <input
                 type="text"
                 placeholder="Ex: Luciana, Carlos, ESF..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none dark:text-slate-100"
+                className="w-full pl-8 pr-3 py-2 bg-surface-sunken border border-line rounded-md text-xs font-medium focus:ring-2 focus:ring-focus-ring focus:outline-none"
               />
             </div>
           </div>
@@ -406,24 +406,24 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         {/* Inconsistencies Alert Banner */}
         {inconsistenciasResumo && inconsistenciasResumo.total > 0 && (
           <div
-            className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
-              inconsistenciasResumo.criticas > 0
-                ? 'bg-red-50/90 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 text-red-900 dark:text-red-200'
-                : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200'
-            }`}
+            className={`p-3 rounded-md border text-xs flex items-center justify-between gap-3 ${
+ inconsistenciasResumo.criticas > 0
+ ?'bg-danger-soft/90 border-danger/30 text-danger'
+ :'bg-warning-soft/90 border-warning/30 text-warning'
+ }`}
           >
             <div className="flex items-center gap-2.5">
-              <AlertTriangle className={`w-4 h-4 shrink-0 ${inconsistenciasResumo.criticas > 0 ? 'text-red-600' : 'text-amber-600'}`} />
+              <AlertTriangle className={`w-4 h-4 shrink-0 ${inconsistenciasResumo.criticas > 0 ?'text-danger':'text-warning'}`} />
               <div>
                 <span className="font-bold">
                   {inconsistenciasResumo.total} inconsistência(s) detectada(s) nesta competência
                 </span>
                 {inconsistenciasResumo.criticas > 0 && (
-                  <span className="ml-1 text-[11px] font-semibold text-red-700 dark:text-red-300">
+                  <span className="ml-1 text-[11px] font-semibold text-danger">
                     ({inconsistenciasResumo.criticas} de risco crítico para faturamento/RH)
                   </span>
                 )}
-                <span className="text-slate-500 dark:text-slate-400 hidden sm:inline ml-1.5">
+                <span className="text-ink-muted hidden sm:inline ml-1.5">
                   • Vínculos, metas contratuais, equipes ou contratos com pendências.
                 </span>
               </div>
@@ -431,11 +431,11 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigateTab?.('inconsistencias')}
-              className={`shrink-0 px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                inconsistenciasResumo.criticas > 0
-                  ? 'bg-red-600 hover:bg-red-700 text-white'
-                  : 'bg-amber-600 hover:bg-amber-700 text-white'
-              }`}
+              className={`shrink-0 px-3 py-1 rounded-sm text-xs font-bold transition flex items-center gap-1 ${
+ inconsistenciasResumo.criticas > 0
+ ?'bg-danger hover:brightness-95 text-ink-inverse'
+ :'bg-warning hover:brightness-95 text-ink-inverse'
+ }`}
             >
               <span>Ver Diagnóstico & Corrigir</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -444,8 +444,8 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         )}
 
         {/* Informative Guidance Banner on Redistribution */}
-        <div className="p-3 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-200/60 dark:border-blue-900/40 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
-          <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+        <div className="p-3 bg-accent-soft/70 rounded-md border border-accent-ink/60 text-xs text-accent-ink flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-accent-ink shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <span className="font-bold">Regra de Redistribuição Automática Ativa:</span> Ao lançar a produção de uma semana, o saldo não produzido é recalculado e redistribuído em teto pelas semanas restantes. Metas futuras são projeções dinâmicas e semanas sem lançamento não são consideradas produção zero confirmada.
           </div>
@@ -454,15 +454,15 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
       {/* Main Monitoring Sections: Unidade -> Cargo -> Profissional */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400">
-          <RefreshCw className="w-8 h-8 animate-spin text-blue-600 mb-2" />
+        <div className="flex flex-col items-center justify-center p-12 bg-surface rounded-lg border border-line text-ink-subtle">
+          <RefreshCw className="w-8 h-8 animate-spin text-accent-ink mb-2" />
           <span className="text-sm font-medium">Carregando quadros de produção...</span>
         </div>
       ) : unidades.length === 0 ? (
-        <div className="text-center p-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          <Users className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300">Nenhum registro encontrado</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        <div className="text-center p-12 bg-surface rounded-lg border border-line">
+          <Users className="w-10 h-10 text-ink-subtle mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-ink">Nenhum registro encontrado</h3>
+          <p className="text-xs text-ink-muted mt-1">
             Verifique os filtros selecionados ou cadastre novos profissionais e equipes.
           </p>
         </div>
@@ -470,23 +470,23 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         unidades.map((unidade) => (
           <div
             key={unidade.id}
-            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden"
+            className="bg-surface rounded-lg border border-line shadow-sm overflow-hidden"
           >
             {/* Unidade Header */}
-            <div className="px-5 py-4 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="px-5 py-4 bg-surface-sunken/80 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-sm">
+                <div className="w-8 h-8 rounded-sm bg-accent-soft text-accent-ink flex items-center justify-center font-bold text-sm">
                   {unidade.nome.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <h3 className="text-base font-bold text-ink flex items-center gap-2">
                     {unidade.nome}
-                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-normal text-ink-muted">
                       • Lote {unidade.lote_numero} ({unidade.lote_area})
                     </span>
                   </h3>
-                  <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                    <span>CNES: <strong className="font-mono text-slate-700 dark:text-slate-300">{unidade.cnes || 'Não informado'}</strong></span>
+                  <div className="flex items-center gap-3 text-xs text-ink-muted">
+                    <span>CNES: <strong className="font-mono text-ink">{unidade.cnes || 'Não informado'}</strong></span>
                     <span>•</span>
                     <span>Tipo: {unidade.tipo_servico}</span>
                   </div>
@@ -496,16 +496,16 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
             {/* Metas da Equipe (Reunião mensal, matriciamento eMulti - Cadastradas uma única vez por equipe) */}
             {unidade.metas_equipe && unidade.metas_equipe.length > 0 && (
-              <div className="p-4 bg-amber-50/40 dark:bg-amber-950/20 border-b border-slate-200 dark:border-slate-800">
+              <div className="p-4 bg-warning-soft/40 border-b border-line">
                 <div className="flex items-center gap-2 mb-3">
-                  <Users className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                  <Users className="w-4 h-4 text-warning" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-warning">
                     Metas Coletivas da Equipe (Cadastradas uma única vez por equipe)
                   </h4>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border border-amber-200 dark:border-amber-900/60 rounded-xl overflow-hidden">
-                    <thead className="bg-amber-100/60 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 font-semibold">
+                  <table className="w-full text-left text-xs border border-warning/30 rounded-md overflow-hidden">
+                    <thead className="bg-warning-soft/60 text-warning font-semibold">
                       <tr>
                         <th className="p-2.5">Equipe</th>
                         <th className="p-2.5">Atividade de Equipe</th>
@@ -524,23 +524,23 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                         <th className="p-2.5 text-center font-bold">Cumprimento</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-amber-100 dark:divide-amber-950/40 bg-white dark:bg-slate-900">
+                    <tbody className="divide-y divide-warning/30 bg-surface">
                       {unidade.metas_equipe.map((tm) => (
-                        <tr key={tm.id} className="hover:bg-amber-50/30 dark:hover:bg-amber-950/20">
-                          <td className="p-2.5 font-bold text-slate-800 dark:text-slate-200">
+                        <tr key={tm.id} className="hover:bg-warning-soft/30">
+                          <td className="p-2.5 font-bold text-ink">
                             {(tm as any).equipe_nome}
                           </td>
-                          <td className="p-2.5 font-medium text-slate-900 dark:text-white">
+                          <td className="p-2.5 font-medium text-ink">
                             {tm.descricao_atividade}
                           </td>
-                          <td className="p-2.5 text-center capitalize text-slate-600 dark:text-slate-400">
+                          <td className="p-2.5 text-center capitalize text-ink-muted">
                             {tm.periodicidade}
                           </td>
-                          <td className="p-2.5 text-center font-bold text-blue-600 dark:text-blue-400">
+                          <td className="p-2.5 text-center font-bold text-accent-ink">
                             {tm.meta_mensal}
                           </td>
                           {/* S1 */}
-                          <td className="p-2 text-center text-slate-500 font-medium">{tm.metaS1}</td>
+                          <td className="p-2 text-center text-ink-muted font-medium">{tm.metaS1}</td>
                           <td className="p-2 text-center">
                             <input
                               type="number"
@@ -548,11 +548,11 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                               disabled={!isUnitEditable(unidade.id)}
                               value={draftProduction[`${tm.id}_s1`] ?? (tm.producaoS1 ?? '')}
                               onChange={(e) => handleProductionChange(tm.id, 1, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
+                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
                             />
                           </td>
                           {/* S2 */}
-                          <td className="p-2 text-center text-slate-500 font-medium">{tm.metaS2}</td>
+                          <td className="p-2 text-center text-ink-muted font-medium">{tm.metaS2}</td>
                           <td className="p-2 text-center">
                             <input
                               type="number"
@@ -560,11 +560,11 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                               disabled={!isUnitEditable(unidade.id)}
                               value={draftProduction[`${tm.id}_s2`] ?? (tm.producaoS2 ?? '')}
                               onChange={(e) => handleProductionChange(tm.id, 2, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
+                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
                             />
                           </td>
                           {/* S3 */}
-                          <td className="p-2 text-center text-slate-500 font-medium">{tm.metaS3}</td>
+                          <td className="p-2 text-center text-ink-muted font-medium">{tm.metaS3}</td>
                           <td className="p-2 text-center">
                             <input
                               type="number"
@@ -572,11 +572,11 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                               disabled={!isUnitEditable(unidade.id)}
                               value={draftProduction[`${tm.id}_s3`] ?? (tm.producaoS3 ?? '')}
                               onChange={(e) => handleProductionChange(tm.id, 3, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
+                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
                             />
                           </td>
                           {/* S4 */}
-                          <td className="p-2 text-center text-slate-500 font-medium">{tm.metaS4}</td>
+                          <td className="p-2 text-center text-ink-muted font-medium">{tm.metaS4}</td>
                           <td className="p-2 text-center">
                             <input
                               type="number"
@@ -584,13 +584,13 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                               disabled={!isUnitEditable(unidade.id)}
                               value={draftProduction[`${tm.id}_s4`] ?? (tm.producaoS4 ?? '')}
                               onChange={(e) => handleProductionChange(tm.id, 4, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-60"
+                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
                             />
                           </td>
-                          <td className="p-2.5 text-center font-bold text-slate-900 dark:text-white">
+                          <td className="p-2.5 text-center font-bold text-ink">
                             {tm.producaoMensal}
                           </td>
-                          <td className="p-2.5 text-center font-bold text-amber-600 dark:text-amber-400">
+                          <td className="p-2.5 text-center font-bold text-warning">
                             {tm.faltaCumprir}
                           </td>
                           <td className="p-2.5 text-center font-bold">
@@ -609,19 +609,19 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
               {unidade.cargos.map((cargo) => (
                 <div key={cargo.cargo_id} className="space-y-4">
                   {/* Cargo Header */}
-                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                  <div className="flex items-center justify-between border-b border-line pb-2">
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
-                      <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                      <span className="w-2.5 h-2.5 rounded-full bg-primary"></span>
+                      <h4 className="text-sm font-bold text-ink">
                         {cargo.cargo_nome}
                       </h4>
                       {cargo.cargo_cbo && (
-                        <span className="text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded">
+                        <span className="text-[11px] font-mono bg-surface-sunken text-ink-muted px-2 py-0.5 rounded">
                           CBO {cargo.cargo_cbo}
                         </span>
                       )}
                     </div>
-                    <span className="text-xs text-slate-400 font-medium">
+                    <span className="text-xs text-ink-subtle font-medium">
                       {cargo.profissionais.length} {cargo.profissionais.length === 1 ? 'profissional' : 'profissionais'}
                     </span>
                   </div>
@@ -631,13 +631,13 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                     {cargo.profissionais.map((prof) => (
                       <div
                         key={prof.vinculo_id}
-                        className="bg-slate-50/50 dark:bg-slate-800/40 rounded-xl p-4 border border-slate-200/80 dark:border-slate-700/60 shadow-xs space-y-3"
+                        className="bg-surface-sunken/50 rounded-md p-4 border border-line/80 shadow-sm space-y-3"
                       >
                         {/* Section 4: POPULAÇÃO VINCULADA DO ACS DEVE SER EXIBIDA ACIMA DO NOME DO ACS! */}
                         {prof.is_acs && (
-                          <div className="flex items-center justify-between bg-teal-50/80 dark:bg-teal-950/40 px-3.5 py-2 rounded-xl border border-teal-200/70 dark:border-teal-800/60">
+                          <div className="flex items-center justify-between bg-success-soft/80 px-3.5 py-2 rounded-md border border-success/70">
                             <div className="flex items-center gap-2">
-                              <span className="text-[11px] uppercase tracking-wider font-bold text-teal-800 dark:text-teal-300">
+                              <span className="text-[11px] uppercase tracking-wider font-bold text-success">
                                 População Vinculada:
                               </span>
                               {editingPopVinculoId === prof.vinculo_id ? (
@@ -648,27 +648,27 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     placeholder="Não informada"
                                     value={popInputValue}
                                     onChange={(e) => setPopInputValue(e.target.value)}
-                                    className="w-28 px-2 py-1 text-xs font-bold rounded bg-white dark:bg-slate-900 border border-teal-400 focus:outline-none"
+                                    className="w-28 px-2 py-1 text-xs font-bold rounded bg-surface border border-success focus:outline-none"
                                     autoFocus
                                   />
                                   <button
                                     onClick={() => handleSavePopulacao(prof.vinculo_id)}
-                                    className="px-2 py-1 bg-teal-600 text-white rounded text-xs font-semibold hover:bg-teal-700"
+                                    className="px-2 py-1 bg-success text-ink-inverse rounded text-xs font-semibold hover:brightness-95"
                                   >
                                     Salvar
                                   </button>
                                   <button
                                     onClick={() => setEditingPopVinculoId(null)}
-                                    className="px-2 py-1 text-xs text-slate-500 hover:text-slate-700"
+                                    className="px-2 py-1 text-xs text-ink-muted hover:text-ink"
                                   >
                                     Cancelar
                                   </button>
                                 </div>
                               ) : (
-                                <span className="font-bold text-sm text-teal-950 dark:text-teal-100 flex items-center gap-1.5">
+                                <span className="font-bold text-sm text-success flex items-center gap-1.5">
                                   {prof.acs_populacao !== null && prof.acs_populacao !== undefined
                                     ? `${prof.acs_populacao} habitantes`
-                                    : <span className="text-slate-400 dark:text-slate-500 italic font-normal">Não informada</span>}
+                                    : <span className="text-ink-subtle italic font-normal">Não informada</span>}
                                   {isUnitEditable(unidade.id) && (
                                     <button
                                       onClick={() => {
@@ -676,7 +676,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                         setPopInputValue(prof.acs_populacao !== null && prof.acs_populacao !== undefined ? String(prof.acs_populacao) : '');
                                       }}
                                       title="Editar População Vinculada"
-                                      className="p-1 text-teal-600 hover:text-teal-800 dark:text-teal-400"
+                                      className="p-1 text-success hover:text-success"
                                     >
                                       <Edit2 className="w-3.5 h-3.5" />
                                     </button>
@@ -684,7 +684,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                 </span>
                               )}
                             </div>
-                            <span className="text-[11px] text-teal-700 dark:text-teal-400 hidden sm:inline">
+                            <span className="text-[11px] text-success hidden sm:inline">
                               Vínculo de ACS • Competência {competencia.nome}
                             </span>
                           </div>
@@ -698,34 +698,34 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                           return (
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <div>
-                                <h5 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <h5 className="text-sm font-bold text-ink flex items-center gap-2">
                                   {prof.nome_completo}
-                                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                                  <span className="text-xs font-normal text-ink-muted">
                                     ({prof.carga_horaria}h semanais)
                                   </span>
                                 </h5>
-                                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                  <span>Equipe: <strong className="font-semibold text-slate-700 dark:text-slate-300">{prof.equipe_nome || 'Geral'}</strong></span>
+                                <div className="flex items-center gap-2 text-xs text-ink-muted mt-0.5">
+                                  <span>Equipe: <strong className="font-semibold text-ink">{prof.equipe_nome || 'Geral'}</strong></span>
                                   {prof.equipe_ine && (
                                     <>
                                       <span>•</span>
-                                      <span>INE: <strong className="font-mono text-slate-700 dark:text-slate-300">{prof.equipe_ine}</strong></span>
+                                      <span>INE: <strong className="font-mono text-ink">{prof.equipe_ine}</strong></span>
                                     </>
                                   )}
                                 </div>
                               </div>
 
                               {otherVinculos && otherVinculos.length > 0 && (
-                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-300 text-xs">
-                                  <Link2 className="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-accent-soft border border-accent-ink/30 text-accent-ink text-xs">
+                                  <Link2 className="w-3.5 h-3.5 shrink-0 text-accent-ink" />
                                   <span className="font-bold">Multi-Vínculo:</span>
-                                  <span className="text-slate-600 dark:text-slate-300">
+                                  <span className="text-ink-muted">
                                     Também atua em{' '}
                                     {otherVinculos.map((ov, idx) => (
                                       <button
                                         key={idx}
                                         onClick={() => setSelectedUnidade(ov.unitId)}
-                                        className="font-bold underline text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 mr-1"
+                                        className="font-bold underline text-accent-ink hover:text-accent-ink mr-1"
                                         title="Filtrar por esta unidade"
                                       >
                                         {ov.unitNome} ({ov.cargoNome} • {ov.cargaHoraria}h)
@@ -739,18 +739,18 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                         })()}
 
                         {prof.atividades.length === 0 ? (
-                          <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl p-5 text-center space-y-3">
-                            <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+                          <div className="bg-warning-soft/70 border border-warning/80 rounded-lg p-5 text-center space-y-3">
+                            <div className="w-10 h-10 rounded-full bg-warning-soft text-warning flex items-center justify-center mx-auto">
                               <AlertTriangle className="w-5 h-5" />
                             </div>
                             <div className="space-y-1">
-                              <h6 className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                              <h6 className="text-xs font-bold text-warning">
                                 Sem metas pactuadas em Contrato ou Termos Aditivos
                               </h6>
-                              <p className="text-[11px] text-slate-600 dark:text-slate-300 max-w-lg mx-auto">
+                              <p className="text-[11px] text-ink-muted max-w-lg mx-auto">
                                 Conforme diretriz institucional, <strong>não são geradas metas automáticas ou arbitrárias</strong> para cargos. Todas as metas devem ser formalmente pactuadas nos instrumentos do <strong>Contrato de Gestão (Plano de Trabalho, Termo de Referência, Apostilamentos ou Termos Aditivos)</strong>.
                               </p>
-                              <p className="text-[10px] text-slate-400 dark:text-slate-500">
+                              <p className="text-[10px] text-ink-subtle">
                                 Vínculo: {prof.nome_completo} • Cargo: {cargo.cargo_nome} ({prof.carga_horaria}h)
                               </p>
                             </div>
@@ -758,7 +758,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onNavigateTab?.('contratos')}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-on-primary rounded-full text-xs font-semibold shadow-sm transition"
                               >
                                 <span>Verificar Contratos & Aditivos</span>
                                 <ChevronRight className="w-3.5 h-3.5" />
@@ -766,7 +766,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onNavigateTab?.('inconsistencias')}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-900/50 dark:hover:bg-amber-800/60 dark:text-amber-200 rounded-xl text-xs font-semibold transition"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-warning-soft hover:brightness-95 text-warning rounded-md text-xs font-semibold transition"
                               >
                                 <AlertTriangle className="w-3.5 h-3.5" />
                                 <span>Ver Diagnóstico de Inconsistências</span>
@@ -777,62 +777,62 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                           <>
                             {/* Desktop Table View (Exact 15 columns requested in Section 6) */}
                             <div className="hidden lg:block overflow-x-auto">
-                              <table className="w-full text-left text-xs border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-xs">
-                            <thead className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-700">
+                              <table className="w-full text-left text-xs border border-line rounded-md overflow-hidden shadow-sm">
+                            <thead className="bg-surface-sunken text-ink font-semibold border-b border-line">
                               <tr>
                                 <th className="p-2.5 min-w-[200px]">Atividade</th>
                                 <th className="p-2 text-center">Meta Ref.</th>
                                 <th className="p-2 text-center">Period.</th>
                                 <th className="p-2 text-center min-w-[90px]">Meta Mensal</th>
-                                <th className="p-2 text-center bg-blue-50/50 dark:bg-blue-950/20">Meta S1</th>
-                                <th className="p-2 text-center bg-blue-50/50 dark:bg-blue-950/20 min-w-[65px]">Prod S1</th>
-                                <th className="p-2 text-center bg-indigo-50/50 dark:bg-indigo-950/20">Meta S2</th>
-                                <th className="p-2 text-center bg-indigo-50/50 dark:bg-indigo-950/20 min-w-[65px]">Prod S2</th>
-                                <th className="p-2 text-center bg-blue-50/50 dark:bg-blue-950/20">Meta S3</th>
-                                <th className="p-2 text-center bg-blue-50/50 dark:bg-blue-950/20 min-w-[65px]">Prod S3</th>
-                                <th className="p-2 text-center bg-indigo-50/50 dark:bg-indigo-950/20">Meta S4</th>
-                                <th className="p-2 text-center bg-indigo-50/50 dark:bg-indigo-950/20 min-w-[65px]">Prod S4</th>
-                                <th className="p-2 text-center font-bold bg-slate-200/60 dark:bg-slate-800 min-w-[75px]">Prod. Mensal</th>
+                                <th className="p-2 text-center bg-accent-soft/50">Meta S1</th>
+                                <th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S1</th>
+                                <th className="p-2 text-center bg-accent-soft/50">Meta S2</th>
+                                <th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S2</th>
+                                <th className="p-2 text-center bg-accent-soft/50">Meta S3</th>
+                                <th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S3</th>
+                                <th className="p-2 text-center bg-accent-soft/50">Meta S4</th>
+                                <th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S4</th>
+                                <th className="p-2 text-center font-bold bg-line/60 min-w-[75px]">Prod. Mensal</th>
                                 <th className="p-2 text-center font-bold min-w-[75px]">Falta Cumprir</th>
                                 <th className="p-2 text-center font-bold min-w-[120px]">Cumprimento</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                            <tbody className="divide-y divide-line bg-surface">
                               {prof.atividades.map((atv) => {
                                 const isSummary = atv.is_total_resumo === 1;
                                 return (
                                   <tr
                                     key={atv.id}
                                     className={`transition-colors ${
-                                      isSummary
-                                        ? 'bg-slate-100/70 dark:bg-slate-800/50 font-bold'
-                                        : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
-                                    }`}
+ isSummary
+ ?'bg-surface-sunken/70 font-bold'
+ :'hover:bg-surface-sunken/80'
+ }`}
                                   >
-                                    <td className="p-2.5 text-slate-900 dark:text-slate-100">
+                                    <td className="p-2.5 text-ink">
                                       <div className="flex items-center gap-1.5">
                                         <span>{atv.descricao_atividade}</span>
                                         {isSummary && (
-                                          <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                                          <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-line text-ink-muted">
                                             Resumo
                                           </span>
                                         )}
                                       </div>
                                     </td>
-                                    <td className="p-2 text-center text-slate-600 dark:text-slate-400">
+                                    <td className="p-2 text-center text-ink-muted">
                                       {atv.quantidade_referencia ?? '-'}
                                     </td>
-                                    <td className="p-2 text-center capitalize text-slate-500 dark:text-slate-400">
+                                    <td className="p-2 text-center capitalize text-ink-muted">
                                       {atv.periodicidade}
                                     </td>
-                                    <td className="p-2 text-center font-bold text-blue-600 dark:text-blue-400">
+                                    <td className="p-2 text-center font-bold text-accent-ink">
                                       <div className="flex items-center justify-center gap-1">
                                         <span>{atv.meta_mensal}</span>
                                         {!isReadOnly && !isSummary && (
                                           <button
                                             onClick={() => setAjusteModalAtividade({ atividade: atv, profissionalNome: prof.nome_completo })}
                                             title="Ajustar meta mensal com justificativa"
-                                            className="p-0.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
+                                            className="p-0.5 text-ink-subtle hover:text-accent-ink"
                                           >
                                             <Edit2 className="w-3 h-3" />
                                           </button>
@@ -841,12 +841,12 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     </td>
 
                                     {/* S1 */}
-                                    <td className="p-2 text-center text-slate-500 dark:text-slate-400 font-medium bg-blue-50/30 dark:bg-blue-950/10">
+                                    <td className="p-2 text-center text-ink-muted font-medium bg-accent-soft/30">
                                       {atv.metaS1}
                                     </td>
-                                    <td className="p-1.5 text-center bg-blue-50/30 dark:bg-blue-950/10">
+                                    <td className="p-1.5 text-center bg-accent-soft/30">
                                       {isSummary ? (
-                                        <span className="font-semibold text-slate-700 dark:text-slate-300">{atv.producaoS1 ?? '-'}</span>
+                                        <span className="font-semibold text-ink">{atv.producaoS1 ?? '-'}</span>
                                       ) : (
                                         <input
                                           type="number"
@@ -856,18 +856,18 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                           onChange={(e) => handleProductionChange(atv.id, 1, e.target.value)}
                                           onPaste={(e) => handlePaste(e, atv.id, 1)}
                                           placeholder="-"
-                                          className="w-14 text-center py-1 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
+                                          className="w-14 text-center py-1 text-xs font-bold rounded-sm border border-line bg-surface text-ink focus:ring-2 focus:ring-focus-ring focus:outline-none disabled:opacity-50"
                                         />
                                       )}
                                     </td>
 
                                     {/* S2 */}
-                                    <td className="p-2 text-center text-slate-500 dark:text-slate-400 font-medium bg-indigo-50/30 dark:bg-indigo-950/10">
+                                    <td className="p-2 text-center text-ink-muted font-medium bg-accent-soft/30">
                                       {atv.metaS2}
                                     </td>
-                                    <td className="p-1.5 text-center bg-indigo-50/30 dark:bg-indigo-950/10">
+                                    <td className="p-1.5 text-center bg-accent-soft/30">
                                       {isSummary ? (
-                                        <span className="font-semibold text-slate-700 dark:text-slate-300">{atv.producaoS2 ?? '-'}</span>
+                                        <span className="font-semibold text-ink">{atv.producaoS2 ?? '-'}</span>
                                       ) : (
                                         <input
                                           type="number"
@@ -877,18 +877,18 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                           onChange={(e) => handleProductionChange(atv.id, 2, e.target.value)}
                                           onPaste={(e) => handlePaste(e, atv.id, 2)}
                                           placeholder="-"
-                                          className="w-14 text-center py-1 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
+                                          className="w-14 text-center py-1 text-xs font-bold rounded-sm border border-line bg-surface text-ink focus:ring-2 focus:ring-focus-ring focus:outline-none disabled:opacity-50"
                                         />
                                       )}
                                     </td>
 
                                     {/* S3 */}
-                                    <td className="p-2 text-center text-slate-500 dark:text-slate-400 font-medium bg-blue-50/30 dark:bg-blue-950/10">
+                                    <td className="p-2 text-center text-ink-muted font-medium bg-accent-soft/30">
                                       {atv.metaS3}
                                     </td>
-                                    <td className="p-1.5 text-center bg-blue-50/30 dark:bg-blue-950/10">
+                                    <td className="p-1.5 text-center bg-accent-soft/30">
                                       {isSummary ? (
-                                        <span className="font-semibold text-slate-700 dark:text-slate-300">{atv.producaoS3 ?? '-'}</span>
+                                        <span className="font-semibold text-ink">{atv.producaoS3 ?? '-'}</span>
                                       ) : (
                                         <input
                                           type="number"
@@ -898,18 +898,18 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                           onChange={(e) => handleProductionChange(atv.id, 3, e.target.value)}
                                           onPaste={(e) => handlePaste(e, atv.id, 3)}
                                           placeholder="-"
-                                          className="w-14 text-center py-1 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
+                                          className="w-14 text-center py-1 text-xs font-bold rounded-sm border border-line bg-surface text-ink focus:ring-2 focus:ring-focus-ring focus:outline-none disabled:opacity-50"
                                         />
                                       )}
                                     </td>
 
                                     {/* S4 */}
-                                    <td className="p-2 text-center text-slate-500 dark:text-slate-400 font-medium bg-indigo-50/30 dark:bg-indigo-950/10">
+                                    <td className="p-2 text-center text-ink-muted font-medium bg-accent-soft/30">
                                       {atv.metaS4}
                                     </td>
-                                    <td className="p-1.5 text-center bg-indigo-50/30 dark:bg-indigo-950/10">
+                                    <td className="p-1.5 text-center bg-accent-soft/30">
                                       {isSummary ? (
-                                        <span className="font-semibold text-slate-700 dark:text-slate-300">{atv.producaoS4 ?? '-'}</span>
+                                        <span className="font-semibold text-ink">{atv.producaoS4 ?? '-'}</span>
                                       ) : (
                                         <input
                                           type="number"
@@ -919,18 +919,18 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                           onChange={(e) => handleProductionChange(atv.id, 4, e.target.value)}
                                           onPaste={(e) => handlePaste(e, atv.id, 4)}
                                           placeholder="-"
-                                          className="w-14 text-center py-1 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
+                                          className="w-14 text-center py-1 text-xs font-bold rounded-sm border border-line bg-surface text-ink focus:ring-2 focus:ring-focus-ring focus:outline-none disabled:opacity-50"
                                         />
                                       )}
                                     </td>
 
                                     {/* Produção Mensal (Soma apenas das informadas) */}
-                                    <td className="p-2 text-center font-bold text-slate-900 dark:text-white bg-slate-100/70 dark:bg-slate-800/60">
+                                    <td className="p-2 text-center font-bold text-ink bg-surface-sunken/70">
                                       {atv.producaoMensal}
                                     </td>
 
                                     {/* Falta cumprir */}
-                                    <td className="p-2 text-center font-bold text-amber-600 dark:text-amber-400">
+                                    <td className="p-2 text-center font-bold text-warning">
                                       {atv.faltaCumprir}
                                     </td>
 
@@ -942,33 +942,33 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                             <span
                                               className={
                                                 atv.cumprimentoPercentual >= 100
-                                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                                  : 'text-slate-700 dark:text-slate-300'
+                                                  ? 'text-success'
+                                                  : 'text-ink'
                                               }
                                             >
                                               {Math.round(atv.cumprimentoPercentual)}%
                                             </span>
                                             {atv.excedente > 0 && (
-                                              <span className="text-[10px] text-emerald-600 font-semibold">
+                                              <span className="text-[10px] text-success font-semibold">
                                                 (+{atv.excedente})
                                               </span>
                                             )}
                                           </div>
-                                          <div className="w-20 bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                                          <div className="w-20 bg-line h-1.5 rounded-full overflow-hidden">
                                             <div
                                               className={`h-full rounded-full transition-all ${
-                                                atv.cumprimentoPercentual >= 100
-                                                  ? 'bg-emerald-500'
-                                                  : atv.cumprimentoPercentual >= 50
-                                                  ? 'bg-blue-500'
-                                                  : 'bg-amber-500'
-                                              }`}
+ atv.cumprimentoPercentual >= 100
+ ?'bg-success'
+ : atv.cumprimentoPercentual >= 50
+ ?'bg-primary'
+ :'bg-warning'
+ }`}
                                               style={{ width: `${Math.min(atv.cumprimentoPercentual, 100)}%` }}
                                             />
                                           </div>
                                         </div>
                                       ) : (
-                                        <span className="text-slate-400 text-xs">-</span>
+                                        <span className="text-ink-subtle text-xs">-</span>
                                       )}
                                     </td>
                                   </tr>
@@ -980,18 +980,18 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
                         {/* Mobile Compact Card View with Week Tabs (Section 9) */}
                         <div className="block lg:hidden space-y-3">
-                          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
-                            <span className="text-xs font-bold text-slate-500">Selecionar Semana:</span>
+                          <div className="flex items-center justify-between border-b border-line pb-2">
+                            <span className="text-xs font-bold text-ink-muted">Selecionar Semana:</span>
                             <div className="flex space-x-1">
                               {[1, 2, 3, 4].map((s) => (
                                 <button
                                   key={s}
                                   onClick={() => setMobileWeek(s)}
-                                  className={`px-2.5 py-1 text-xs font-bold rounded-lg ${
-                                    mobileWeek === s
-                                      ? 'bg-blue-600 text-white'
-                                      : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                                  }`}
+                                  className={`px-2.5 py-1 text-xs font-bold rounded-full ${
+ mobileWeek === s
+ ?'bg-primary text-on-primary'
+ :'bg-line text-ink'
+ }`}
                                 >
                                   S{s}
                                 </button>
@@ -1021,14 +1021,14 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                               return (
                                 <div
                                   key={atv.id}
-                                  className="p-2.5 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                                  className="p-2.5 bg-surface rounded-sm border border-line flex items-center justify-between gap-2"
                                 >
                                   <div className="flex-1">
-                                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                                    <div className="text-xs font-bold text-ink">
                                       {atv.descricao_atividade}
                                     </div>
-                                    <div className="text-[11px] text-slate-500">
-                                      Meta S{mobileWeek}: <span className="font-semibold text-blue-600">{metaProj}</span> • Mês: {atv.producaoMensal}/{atv.meta_mensal}
+                                    <div className="text-[11px] text-ink-muted">
+                                      Meta S{mobileWeek}: <span className="font-semibold text-accent-ink">{metaProj}</span> • Mês: {atv.producaoMensal}/{atv.meta_mensal}
                                     </div>
                                   </div>
                                   <div className="w-16">
@@ -1039,7 +1039,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                       value={draftProduction[`${atv.id}_s${mobileWeek}`] ?? (prodVal ?? '')}
                                       onChange={(e) => handleProductionChange(atv.id, mobileWeek, e.target.value)}
                                       placeholder="-"
-                                      className="w-full text-center py-1.5 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
+                                      className="w-full text-center py-1.5 text-xs font-bold rounded-sm border border-line bg-surface-sunken text-ink"
                                     />
                                   </div>
                                 </div>

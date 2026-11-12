@@ -173,12 +173,12 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <FileSpreadsheet className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+      <div className="bg-surface rounded-lg p-5 border border-line shadow-sm space-y-2">
+        <h2 className="text-lg font-bold text-ink flex items-center gap-2">
+          <FileSpreadsheet className="w-5 h-5 text-accent-ink" />
           <span>Central de Importação e Exportação de Dados</span>
         </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-ink-muted">
           Troca de dados com planilhas Excel (XLSX/CSV), prévia de consistência com validação linha a linha e exportação oficial para conferência.
         </p>
       </div>
@@ -186,28 +186,28 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
       {/* Grid: Download Template & Export Full Month */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Export Full XLSX */}
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+        <div className="bg-surface p-5 rounded-lg border border-line shadow-sm space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-md bg-success-soft text-success flex items-center justify-center">
               <Download className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              <h3 className="text-sm font-bold text-ink">
                 Exportar Relatório Geral XLSX
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-ink-muted">
                 Competência ativa: {competencia.nome}
               </p>
             </div>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">
+          <p className="text-xs text-ink-muted">
             Exporta a planilha completa contendo todas as unidades, equipes, profissionais, metas redistribuídas e produção das semanas 1 a 4.
           </p>
           <div className="pt-2">
             <a
               href={`/api/export/xlsx?competencia_id=${competencia.id}`}
               download
-              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-sm transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-success hover:brightness-95 text-ink-inverse text-xs font-semibold rounded-md shadow-sm transition"
             >
               <Download className="w-4 h-4" />
               <span>Baixar Planilha XLSX ({competencia.nome})</span>
@@ -216,28 +216,28 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
         </div>
 
         {/* Download Official Template */}
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+        <div className="bg-surface p-5 rounded-lg border border-line shadow-sm space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-md bg-accent-soft text-accent-ink flex items-center justify-center">
               <FileCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              <h3 className="text-sm font-bold text-ink">
                 Modelo Padronizado de Lançamento
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-ink-muted">
                 Planilha Modelo para preenchimento externo
               </p>
             </div>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">
+          <p className="text-xs text-ink-muted">
             Baixe o modelo com as colunas corretas para preenchimento de produção semanal pelas unidades de saúde.
           </p>
           <div className="pt-2">
             <a
               href="/api/export/template"
               download
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-hover text-on-primary text-xs font-semibold rounded-full shadow-sm transition"
             >
               <Download className="w-4 h-4" />
               <span>Baixar Modelo Oficial (.XLSX)</span>
@@ -247,29 +247,29 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
       </div>
 
       {/* Import Section with Dropzone, Preview and Validation */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Upload className="w-4 h-4 text-blue-600" />
+      <div className="bg-surface rounded-lg p-5 border border-line shadow-sm space-y-4">
+        <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+          <Upload className="w-4 h-4 text-accent-ink" />
           <span>Importar Produção de Planilha (XLSX ou CSV)</span>
         </h3>
 
         {importSuccess && (
-          <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2 border border-emerald-200 dark:border-emerald-800">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+          <div className="p-4 bg-success-soft rounded-md text-xs text-success flex items-center gap-2 border border-success/30">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-success" />
             <span>{importSuccess}</span>
           </div>
         )}
 
         {/* File Dropzone */}
-        <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-          <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-          <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+        <div className="border-2 border-dashed border-line rounded-lg p-6 text-center hover:bg-surface-sunken transition">
+          <Upload className="w-8 h-8 text-ink-subtle mx-auto mb-2" />
+          <p className="text-xs font-bold text-ink">
             Arraste e solte o arquivo XLSX ou CSV aqui
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">
+          <p className="text-[11px] text-ink-subtle mt-1">
             Ou clique no botão abaixo para selecionar do seu computador
           </p>
-          <label className="mt-3 inline-block cursor-pointer px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition border border-slate-200 dark:border-slate-700">
+          <label className="mt-3 inline-block cursor-pointer px-4 py-2 bg-surface-sunken hover:bg-line text-ink rounded-md text-xs font-semibold transition border border-line">
             Selecionar Planilha...
             <input
               type="file"
@@ -279,7 +279,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             />
           </label>
           {importFile && (
-            <div className="mt-2 text-xs font-semibold text-blue-600 dark:text-blue-400">
+            <div className="mt-2 text-xs font-semibold text-accent-ink">
               Arquivo carregado: {importFile.name} ({(importFile.size / 1024).toFixed(1)} KB)
             </div>
           )}
@@ -287,9 +287,9 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
 
         {/* Validation issues banner if any */}
         {validationIssues.length > 0 && (
-          <div className="p-4 bg-amber-50 dark:bg-amber-950/40 rounded-xl text-xs text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800 space-y-1">
+          <div className="p-4 bg-warning-soft rounded-md text-xs text-warning border border-warning/30 space-y-1">
             <div className="flex items-center gap-2 font-bold">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              <AlertTriangle className="w-4 h-4 text-warning" />
               <span>Inconsistências encontradas ({validationIssues.length}):</span>
             </div>
             <ul className="list-disc list-inside space-y-0.5 text-[11px]">
@@ -305,22 +305,22 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
         {previewRows.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                 Prévia da Importação ({previewRows.length} linhas analisadas)
               </h4>
               <button
                 disabled={importing}
                 onClick={handleConfirmImport}
-                className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-sm transition disabled:opacity-50"
+                className="flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary-hover text-on-primary text-xs font-semibold rounded-full shadow-sm transition disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>{importing ? 'Gravando dados...' : 'Confirmar Gravação Definitiva'}</span>
               </button>
             </div>
 
-            <div className="overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl">
+            <div className="overflow-x-auto border border-line rounded-md">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
+                <thead className="bg-surface-sunken text-ink-muted font-semibold border-b border-line">
                   <tr>
                     <th className="p-2.5">Linha</th>
                     <th className="p-2.5">Profissional</th>
@@ -333,14 +333,14 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
                     <th className="p-2.5 text-center">Prod S4</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-line">
                   {previewRows.slice(0, 20).map((r, i) => (
-                    <tr key={i} className={r.valido ? 'hover:bg-slate-50/50' : 'bg-red-50/50'}>
-                      <td className="p-2.5 text-slate-400 font-mono">{r.linha}</td>
-                      <td className="p-2.5 font-bold text-slate-900 dark:text-white">{r.profissional}</td>
-                      <td className="p-2.5 text-slate-600 dark:text-slate-400">{r.unidade}</td>
-                      <td className="p-2.5 font-medium text-slate-800 dark:text-slate-200">{r.atividade}</td>
-                      <td className="p-2.5 text-center font-bold text-teal-600">{r.populacaoAcs ?? '-'}</td>
+                    <tr key={i} className={r.valido ? 'hover:bg-surface-sunken/50' : 'bg-danger-soft/50'}>
+                      <td className="p-2.5 text-ink-subtle font-mono">{r.linha}</td>
+                      <td className="p-2.5 font-bold text-ink">{r.profissional}</td>
+                      <td className="p-2.5 text-ink-muted">{r.unidade}</td>
+                      <td className="p-2.5 font-medium text-ink">{r.atividade}</td>
+                      <td className="p-2.5 text-center font-bold text-success">{r.populacaoAcs ?? '-'}</td>
                       <td className="p-2.5 text-center">{r.prodS1 ?? '-'}</td>
                       <td className="p-2.5 text-center">{r.prodS2 ?? '-'}</td>
                       <td className="p-2.5 text-center">{r.prodS3 ?? '-'}</td>
@@ -351,7 +351,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
               </table>
             </div>
             {previewRows.length > 20 && (
-              <p className="text-[11px] text-slate-400 text-center">
+              <p className="text-[11px] text-ink-subtle text-center">
                 Exibindo as primeiras 20 linhas de {previewRows.length}.
               </p>
             )}

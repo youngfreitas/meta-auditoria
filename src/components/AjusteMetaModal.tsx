@@ -41,20 +41,20 @@ export const AjusteMetaModal: React.FC<AjusteMetaModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
+      <div className="bg-surface rounded-lg max-w-lg w-full border border-line shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold text-ink">
               Ajuste Autorizado de Meta de Trabalho
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-ink-muted">
               {profissionalNome ? `${profissionalNome} • ` : ''}{atividade.descricao_atividade}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            className="p-1 rounded-sm text-ink-subtle hover:text-ink-muted hover:bg-surface-sunken transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -62,29 +62,29 @@ export const AjusteMetaModal: React.FC<AjusteMetaModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="flex items-start gap-2 p-3 text-xs bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 rounded-lg border border-red-200 dark:border-red-800">
+            <div className="flex items-start gap-2 p-3 text-xs bg-danger-soft text-danger rounded-sm border border-danger/30">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          <div className="grid grid-cols-2 gap-3 p-3 bg-surface-sunken rounded-md border border-line text-xs">
             <div>
-              <span className="text-slate-500 dark:text-slate-400 block font-medium">Referência do Modelo:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
+              <span className="text-ink-muted block font-medium">Referência do Modelo:</span>
+              <span className="font-semibold text-ink">
                 {atividade.quantidade_referencia ?? 'Sem quota'} ({atividade.periodicidade})
               </span>
             </div>
             <div>
-              <span className="text-slate-500 dark:text-slate-400 block font-medium">Meta Mensal Atual:</span>
-              <span className="font-bold text-blue-600 dark:text-blue-400 text-sm">
+              <span className="text-ink-muted block font-medium">Meta Mensal Atual:</span>
+              <span className="font-bold text-accent-ink text-sm">
                 {atividade.meta_mensal}
               </span>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-ink mb-1">
               Nova Meta Mensal Pactuada
             </label>
             <input
@@ -93,15 +93,15 @@ export const AjusteMetaModal: React.FC<AjusteMetaModalProps> = ({
               required
               value={novaMeta}
               onChange={(e) => setNovaMeta(Math.max(0, parseInt(e.target.value, 10) || 0))}
-              className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none dark:text-white"
+              className="w-full px-3 py-2 bg-surface border border-line rounded-sm text-sm font-semibold focus:ring-2 focus:ring-focus-ring focus:outline-none"
             />
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-ink-subtle mt-1">
               O valor será redistribuído automaticamente pelas 4 semanas da competência ativa.
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-ink mb-1">
               Justificativa Obrigatória (Auditoria)
             </label>
             <textarea
@@ -110,23 +110,23 @@ export const AjusteMetaModal: React.FC<AjusteMetaModalProps> = ({
               placeholder="Ex: Ajuste proporcional decorrente de licença médica parcial ou alteração provisória pactuada com a coordenação..."
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
-              className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none dark:text-white placeholder:text-slate-400"
+              className="w-full px-3 py-2 bg-surface border border-line rounded-sm text-xs focus:ring-2 focus:ring-focus-ring focus:outline-none placeholder:text-ink-subtle"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-line">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
+              className="px-4 py-2 text-xs font-medium text-ink hover:bg-surface-sunken rounded-sm transition"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm transition disabled:opacity-50"
             >
               <Check className="w-4 h-4" />
               <span>{loading ? 'Salvando...' : 'Confirmar Ajuste'}</span>
