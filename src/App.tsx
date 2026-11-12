@@ -8,6 +8,8 @@ import { Header } from './components/Header';
 import { AcompanhamentoView } from './components/AcompanhamentoView';
 import { DashboardView } from './components/DashboardView';
 import { ContratosView } from './components/ContratosView';
+import { CompetenciaBar } from './components/CompetenciaBar';
+import { SelecionarContrato } from './components/SelecionarContrato';
 import { CadastrosView } from './components/CadastrosView';
 import { ImportExportView } from './components/ImportExportView';
 import { InconsistenciasView } from './components/InconsistenciasView';
@@ -49,6 +51,8 @@ function Shell() {
   const [activeFiltro, setActiveFiltro] = useState<string | undefined>(undefined);
   const [competencias, setCompetencias] = useState<Competencia[]>([]);
   const [selectedCompetenciaId, setSelectedCompetenciaId] = useState<string>('2026-01');
+  // Acompanhamento só carrega profissionais depois de escolher o contrato/convênio.
+  const [selectedContratoId, setSelectedContratoId] = useState<string | null>(null);
   const [showTrocarSenha, setShowTrocarSenha] = useState<boolean>(false);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -123,6 +127,20 @@ function Shell() {
   }, []);
 
   const selectedCompetencia = competencias.find((c) => c.id === selectedCompetenciaId) || competencias[0];
+  const selectedContrato = contracts.find((c) => c.id === selectedContratoId) || null;
+  const competenciasDoContrato = competencias.filter((c) => c.contrato_id === selectedContratoId);
+
+  const escolherContrato = (c: Contract) => {
+    const doContrato = competencias.filter((x) => x.contrato_id === c.id);
+    const atual = doContrato.find((x) => x.id === selectedCompetenciaId)
+      || doContrato.find((x) => x.estado === 'aberta') || doContrato[0];
+    if (atual) setSelectedCompetenciaId(atual.id);
+    setSelectedContratoId(c.id);
+  };
+
+  const barraCompetencia = (
+    <CompetenciaBar competencias={competencias} value={selectedCompetencia?.id ?? ''} onChange={setSelectedCompetenciaId} />
+  );
 
   return (
     <div className="ma-page min-h-screen text-ink flex flex-col font-sans">
@@ -130,9 +148,6 @@ function Shell() {
         activeTab={activeTab}
         activeSubtab={activeSubtab}
         onNavigate={handleNavigateTab}
-        competencias={competencias}
-        selectedCompetenciaId={selectedCompetenciaId}
-        onSelectCompetencia={setSelectedCompetenciaId}
         onChangePassword={() => setShowTrocarSenha(true)}
         darkMode={darkMode}
         onToggleDarkMode={toggleDarkMode}
@@ -153,21 +168,37 @@ function Shell() {
         ) : selectedCompetencia ? (
           <>
             {activeTab === 'acompanhamento' && (
-              <AcompanhamentoView
-                competencia={selectedCompetencia}
-                competencias={competencias}
-                currentUser={currentUser}
-                contracts={contracts}
-                inconsistenciasResumo={inconsistenciasResumo}
-                onNavigateTab={handleNavigateTab}
-              />
+              !selectedContrato ? (
+                <SelecionarContrato contracts={contracts} competencias={competencias} onSelect={escolherContrato} />
+              ) : (
+                <div className="flex flex-col gap-6">
+                  <CompetenciaBar
+                    competencias={competenciasDoContrato.length ? competenciasDoContrato : competencias}
+                    value={selectedCompetencia.id}
+                    onChange={setSelectedCompetenciaId}
+                    contrato={selectedContrato}
+                    onTrocarContrato={() => setSelectedContratoId(null)}
+                  />
+                  <AcompanhamentoView
+                    competencia={selectedCompetencia}
+                    competencias={competencias}
+                    currentUser={currentUser}
+                    contracts={contracts}
+                    inconsistenciasResumo={inconsistenciasResumo}
+                    onNavigateTab={handleNavigateTab}
+                  />
+                </div>
+              )
             )}
 
             {activeTab === 'dashboard' && (
-              <DashboardView
-                competencia={selectedCompetencia}
-                onGoToAcompanhamento={() => handleNavigateTab('acompanhamento')}
-              />
+              <div className="flex flex-col gap-6">
+                {barraCompetencia}
+                <DashboardView
+                  competencia={selectedCompetencia}
+                  onGoToAcompanhamento={() => handleNavigateTab('acompanhamento')}
+                />
+              </div>
             )}
 
             {activeTab === 'contratos' && (
@@ -178,6 +209,7 @@ function Shell() {
                 onRefresh={loadInitialData}
                 onSelectCompetencia={(id) => {
                   setSelectedCompetenciaId(id);
+                  setSelectedContratoId(competencias.find((c) => c.id === id)?.contrato_id ?? null);
                   handleNavigateTab('acompanhamento');
                 }}
               />
@@ -196,21 +228,27 @@ function Shell() {
             )}
 
             {activeTab === 'inconsistencias' && (
-              <InconsistenciasView
-                resumo={inconsistenciasResumo}
-                loading={inconsistenciasLoading}
-                onRefresh={() => fetchInconsistencias(selectedCompetenciaId)}
-                competencia={selectedCompetencia}
-                onNavigateTab={handleNavigateTab}
-              />
+              <div className="flex flex-col gap-6">
+                {barraCompetencia}
+                <InconsistenciasView
+                  resumo={inconsistenciasResumo}
+                  loading={inconsistenciasLoading}
+                  onRefresh={() => fetchInconsistencias(selectedCompetenciaId)}
+                  competencia={selectedCompetencia}
+                  onNavigateTab={handleNavigateTab}
+                />
+              </div>
             )}
 
             {activeTab === 'import_export' && (
-              <ImportExportView
-                competencia={selectedCompetencia}
-                currentUser={currentUser}
-                onRefreshQuadro={loadInitialData}
-              />
+              <div className="flex flex-col gap-6">
+                {barraCompetencia}
+                <ImportExportView
+                  competencia={selectedCompetencia}
+                  currentUser={currentUser}
+                  onRefreshQuadro={loadInitialData}
+                />
+              </div>
             )}
           </>
         ) : (

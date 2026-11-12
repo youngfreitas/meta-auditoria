@@ -292,7 +292,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
               )}
             </h2>
             <p className="text-xs text-ink-muted">
-              {competencia.nome} • Contrato 69/2025 • Rede Municipal de Saúde de Ubatuba
+              {competencia.nome} • {competencia.contrato_titulo || 'Contrato'} • Rede Municipal de Saúde de Ubatuba
             </p>
           </div>
 

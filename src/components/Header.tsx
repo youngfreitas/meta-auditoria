@@ -1,37 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2, FileSpreadsheet, LogOut, Moon, KeyRound, Sun, Users2, Briefcase, UserCheck, Link2, Layers } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
-import type { Competencia, InconsistenciasResumo } from '../types';
-import { Avatar, Badge, IconButton, NavMenu, Select, type NavMenuGroup } from '../ui';
+import type { InconsistenciasResumo } from '../types';
+import { Avatar, Badge, IconButton, NavMenu, type NavMenuGroup } from '../ui';
 import { Icon } from '../ui';
 
 interface HeaderProps {
   activeTab: string;
   activeSubtab?: string;
   onNavigate: (tab: string, subtab?: string) => void;
-  competencias: Competencia[];
-  selectedCompetenciaId: string;
-  onSelectCompetencia: (id: string) => void;
   onChangePassword: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
   inconsistenciasResumo?: InconsistenciasResumo | null;
 }
 
-const ESTADOS: Record<string, { tone: 'success' | 'warning' | 'neutral'; label: string }> = {
-  aberta: { tone: 'success', label: 'Aberta' },
-  em_preparacao: { tone: 'warning', label: 'Em preparação' },
-  encerrada: { tone: 'neutral', label: 'Encerrada' },
-};
-
 export function Header({
-  activeTab, activeSubtab, onNavigate, competencias, selectedCompetenciaId, onSelectCompetencia, onChangePassword,
+  activeTab, activeSubtab, onNavigate, onChangePassword,
   darkMode, onToggleDarkMode, inconsistenciasResumo,
 }: HeaderProps) {
   const { user, isDev, logout } = useAuth();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const selectedComp = competencias.find((c) => c.id === selectedCompetenciaId);
   const total = inconsistenciasResumo?.total || 0;
   const criticas = inconsistenciasResumo?.criticas || 0;
 
@@ -69,7 +59,6 @@ export function Header({
   ];
   const valorAtivo = activeTab === 'cadastros' ? `cadastros:${activeSubtab || 'profissionais'}` : activeTab;
   const aoEscolher = (id: string) => { const [tab, sub] = id.split(':'); onNavigate(tab, sub); };
-  const estado = selectedComp ? ESTADOS[selectedComp.estado] : undefined;
 
   return (
     <header className="sticky top-0 z-40 bg-surface-glass backdrop-blur-md border-b border-line" style={{ WebkitBackdropFilter: 'blur(16px)' }}>
@@ -80,21 +69,9 @@ export function Header({
             <img src="/brand/horizontal-negativo.svg" alt="Meta Auditoria" className="h-8 w-auto hidden dark:block" />
           </div>
 
-          <NavMenu groups={groups} value={valorAtivo} onChange={aoEscolher} mobileExtra={
-            <div className="md:hidden flex items-center gap-2 flex-wrap">
-              <Select aria-label="Competência ativa" fieldClassName="!min-w-[150px]" className="!h-10" value={selectedCompetenciaId} onChange={(e) => onSelectCompetencia(e.target.value)}>
-                {competencias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </Select>
-              {estado ? <Badge tone={estado.tone} icon={estado.tone === 'neutral' ? false : undefined}>{estado.label}</Badge> : null}
-            </div>} />
+          <NavMenu groups={groups} value={valorAtivo} onChange={aoEscolher} />
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="hidden md:flex items-center gap-2">
-              <Select aria-label="Competência ativa" fieldClassName="!min-w-[170px]" className="!h-10" value={selectedCompetenciaId} onChange={(e) => onSelectCompetencia(e.target.value)}>
-                {competencias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </Select>
-              {estado ? <Badge tone={estado.tone} icon={estado.tone === 'neutral' ? false : undefined}>{estado.label}</Badge> : null}
-            </div>
             <IconButton icon={darkMode ? Sun : Moon} label={darkMode ? 'Ativar tema claro' : 'Ativar tema escuro'} variant="secondary" onClick={onToggleDarkMode} />
 
             <div className="relative" ref={menuRef}>
