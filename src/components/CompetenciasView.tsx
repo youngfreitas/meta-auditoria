@@ -294,8 +294,8 @@ export const CompetenciasView: React.FC<CompetenciasViewProps> = ({
 
       {/* Modal: Nova Competência */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
             <h3 className="text-base font-bold text-ink">Criar Nova Competência</h3>
             <form onSubmit={handleCreate} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
@@ -358,8 +358,8 @@ export const CompetenciasView: React.FC<CompetenciasViewProps> = ({
 
       {/* Modal: Copiar Configuração de Outro Mês (Section 3 & Section 15 criterion 13) */}
       {showCopyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-lg w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-lg w-full border border-line shadow-lg p-6 space-y-4">
             <h3 className="text-base font-bold text-ink flex items-center gap-2">
               <Copy className="w-5 h-5 text-accent-ink" />
               <span>Copiar Configuração entre Meses</span>
@@ -427,8 +427,8 @@ export const CompetenciasView: React.FC<CompetenciasViewProps> = ({
 
       {/* Modal: Reabertura ou Encerramento com Justificativa */}
       {statusModalComp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
             <h3 className="text-base font-bold text-ink flex items-center gap-2">
               <ShieldAlert className="w-5 h-5 text-warning" />
               <span>
