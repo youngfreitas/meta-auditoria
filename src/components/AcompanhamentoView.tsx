@@ -96,8 +96,6 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         unidade_id: selectedUnidade || undefined,
         cargo_id: selectedCargo || undefined,
         search: searchTerm || undefined,
-        user_perfil: currentUser?.perfil,
-        authorized_units: currentUser?.unidades_autorizadas,
       });
       setUnidades(res.unidades);
     } catch (err) {

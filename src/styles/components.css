@@ -291,3 +291,25 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 .ma-table tbody tr:last-child td { border-bottom: 0; }
 .ma-table tbody tr:hover td { background: var(--ma-surface-sunken); }
 .ma-table .is-numeric { text-align: right; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.ma-dock__item { position: relative; }
+.ma-dock__badge {
+  position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: var(--ma-radius-full);
+  font-size: 11px; line-height: 16px; font-weight: 700; background: var(--ma-warning-soft); color: var(--ma-warning);
+  border: 1px solid var(--ma-dock);
+}
+.ma-dock__badge.is-danger { background: var(--ma-danger-soft); color: var(--ma-danger); }
+
+/* Menu do usuário / popover */
+.ma-popover {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: 288px; padding: var(--ma-space-2);
+  background: var(--ma-surface); border: 1px solid var(--ma-line); border-radius: var(--ma-radius-lg); box-shadow: var(--ma-shadow-lg);
+}
+.ma-menuitem {
+  display: flex; align-items: center; gap: var(--ma-space-3); width: 100%; padding: var(--ma-space-3);
+  border: 0; background: transparent; border-radius: var(--ma-radius-sm); font: inherit; font-weight: 500;
+  color: var(--ma-ink); cursor: pointer; text-align: left; transition: background-color 160ms ease;
+}
+.ma-menuitem:hover { background: var(--ma-surface-sunken); }
+.ma-menuitem:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ma-surface), 0 0 0 4px var(--ma-focus-ring); }

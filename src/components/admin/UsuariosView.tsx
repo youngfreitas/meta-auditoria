@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { admin } from '../../services/api';
+import { useAuth } from '../../auth/AuthContext';
+import type { UsuarioAdmin } from '../../types';
+import { Badge, Button, ConfirmDialog, Input, Modal, Table, Td, Th } from '../../ui';
+import { fmtDataHora } from '../../lib/format';
+
+type Edicao = { id?: string; nome: string; email: string; cargo: string };
+type Acao = { tipo: 'excluir' | 'bloquear' | 'redefinir'; usuario: UsuarioAdmin };
+
+export function UsuariosView() {
+  const { user: eu } = useAuth();
+  const [lista, setLista] = useState<UsuarioAdmin[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState('');
+  const [edicao, setEdicao] = useState<Edicao | null>(null);
+  const [erroForm, setErroForm] = useState('');
+  const [acao, setAcao] = useState<Acao | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [senhaTemp, setSenhaTemp] = useState<{ nome: string; senha: string; novo: boolean } | null>(null);
+
+  const carregar = useCallback(async () => {
+    try {
+      setErro('');
+      setLista(await admin.getUsuarios());
+    } catch (e: any) {
+      setErro(e.message);
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!edicao || ocupado) return;
+    setErroForm('');
+    setOcupado(true);
+    try {
+      if (edicao.id) {
+        await admin.atualizarUsuario(edicao.id, { nome: edicao.nome, email: edicao.email, cargo: edicao.cargo });
+      } else {
+        const r = await admin.criarUsuario({ nome: edicao.nome, email: edicao.email, cargo: edicao.cargo });
+        setSenhaTemp({ nome: r.user.nome, senha: r.senha_temporaria, novo: true });
+      }
+      setEdicao(null);
+      await carregar();
+    } catch (err: any) {
+      setErroForm(err.message);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const confirmar = async () => {
+    if (!acao) return;
+    setOcupado(true);
+    try {
+      if (acao.tipo === 'excluir') await admin.excluirUsuario(acao.usuario.id);
+      if (acao.tipo === 'bloquear') await admin.bloquear(acao.usuario.id);
+      if (acao.tipo === 'redefinir') {
+        const r = await admin.redefinirSenha(acao.usuario.id);
+        setSenhaTemp({ nome: acao.usuario.nome, senha: r.senha_temporaria, novo: false });
+      }
+      setAcao(null);
+      await carregar();
+    } catch (e: any) {
+      setErro(e.message);
+      setAcao(null);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const desbloquear = async (u: UsuarioAdmin) => {
+    try { await admin.desbloquear(u.id); await carregar(); } catch (e: any) { setErro(e.message); }
+  };
+
+  const status = (u: UsuarioAdmin) =>
+    !u.ativo ? <Badge tone="danger">Bloqueado</Badge>
+    : u.bloqueado ? <Badge tone="warning">Bloqueio temporário</Badge>
+    : u.trocar_senha ? <Badge tone="warning">Troca de senha pendente</Badge>
+    : <Badge tone="success">Ativo</Badge>;
+
+  const textos: Record<Acao['tipo'], { titulo: string; msg: (n: string) => string; botao: string }> = {
+    excluir: { titulo: 'Excluir usuário', msg: (n) => `${n} perderá o acesso e as sessões serão encerradas. O histórico de auditoria é mantido.`, botao: 'Excluir' },
+    bloquear: { titulo: 'Bloquear usuário', msg: (n) => `${n} será desconectado e não poderá entrar até ser desbloqueado.`, botao: 'Bloquear' },
+    redefinir: { titulo: 'Redefinir senha', msg: (n) => `Uma senha temporária será gerada para ${n}. As sessões atuais serão encerradas e a troca será obrigatória no próximo acesso.`, botao: 'Redefinir senha' },
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-body text-ink-muted">{lista.length} usuário(s). Usuários novos entram com perfil padrão e senha temporária.</p>
+        <Button icon="plus" onClick={() => { setErroForm(''); setEdicao({ nome: '', email: '', cargo: '' }); }}>Novo usuário</Button>
+      </div>
+
+      {erro ? <p role="alert" className="text-body text-danger">{erro}</p> : null}
+
+      {carregando ? <p className="text-body text-ink-muted">Carregando usuários…</p> : (
+        <Table>
+          <thead>
+            <tr><Th>Usuário</Th><Th>Perfil</Th><Th>Situação</Th><Th numeric>Sessões</Th><Th>Último acesso</Th><Th><span className="sr-only">Ações</span></Th></tr>
+          </thead>
+          <tbody>
+            {lista.map((u) => {
+              const souEu = u.id === eu?.id;
+              const isDev = u.perfil === 'dev';
+              return (
+                <tr key={u.id}>
+                  <Td>
+                    <div className="text-body-strong text-ink">{u.nome}{souEu ? <span className="text-caption text-ink-muted"> (você)</span> : null}</div>
+                    <div className="text-caption text-ink-muted">{u.cargo} · <span className="font-mono">{u.email}</span></div>
+                  </Td>
+                  <Td><Badge tone={isDev ? 'brand' : 'neutral'} icon={false}>{isDev ? 'Dev' : 'Padrão'}</Badge></Td>
+                  <Td>{status(u)}</Td>
+                  <Td numeric>{u.sessoes_ativas}</Td>
+                  <Td className="text-caption text-ink-muted whitespace-nowrap">{fmtDataHora(u.ultimo_login)}</Td>
+                  <Td>
+                    <div className="flex flex-wrap justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => { setErroForm(''); setEdicao({ id: u.id, nome: u.nome, email: u.email, cargo: u.cargo }); }}>Editar</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'redefinir', usuario: u })}>Redefinir senha</Button>
+                      {!u.ativo || u.bloqueado
+                        ? <Button size="sm" variant="ghost" onClick={() => desbloquear(u)}>Desbloquear</Button>
+                        : <Button size="sm" variant="ghost" disabled={souEu} onClick={() => setAcao({ tipo: 'bloquear', usuario: u })}>Bloquear</Button>}
+                      {!isDev ? <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'excluir', usuario: u })}>Excluir</Button> : null}
+                    </div>
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      )}
+
+      {edicao ? (
+        <Modal title={edicao.id ? 'Editar usuário' : 'Novo usuário'} size="md" onClose={() => setEdicao(null)}
+          footer={<><Button variant="secondary" onClick={() => setEdicao(null)}>Cancelar</Button>
+            <Button type="submit" form="form-usuario" disabled={ocupado || !edicao.nome.trim() || !edicao.email.trim() || !edicao.cargo.trim()}>Salvar</Button></>}>
+          <form id="form-usuario" onSubmit={salvar} className="flex flex-col gap-4" noValidate>
+            <Input label="Nome completo" value={edicao.nome} onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })} autoFocus />
+            <Input label="Login" value={edicao.email} onChange={(e) => setEdicao({ ...edicao, email: e.target.value })} autoComplete="off" />
+            <Input label="Cargo" value={edicao.cargo} onChange={(e) => setEdicao({ ...edicao, cargo: e.target.value })} error={erroForm || undefined} />
+          </form>
+        </Modal>
+      ) : null}
+
+      {acao ? (
+        <ConfirmDialog title={textos[acao.tipo].titulo} message={textos[acao.tipo].msg(acao.usuario.nome)}
+          confirmLabel={textos[acao.tipo].botao} busy={ocupado} onConfirm={confirmar} onCancel={() => setAcao(null)} />
+      ) : null}
+
+      {senhaTemp ? (
+        <Modal title={senhaTemp.novo ? 'Usuário criado' : 'Senha redefinida'} size="sm" onClose={() => setSenhaTemp(null)}
+          footer={<Button onClick={() => setSenhaTemp(null)}>Concluir</Button>}>
+          <p className="text-body text-ink-muted">Senha temporária de <strong className="text-ink">{senhaTemp.nome}</strong>. Ela é exibida somente agora; entregue-a por um canal seguro. A troca é obrigatória no primeiro acesso.</p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 text-title bg-surface-sunken rounded-md px-4 py-3 select-all tracking-wider">{senhaTemp.senha}</code>
+            <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(senhaTemp.senha)}>Copiar</Button>
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
