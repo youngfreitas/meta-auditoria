@@ -24,20 +24,25 @@ export function CompetenciaBar({ competencias, value, onChange, contrato, onTroc
   const estado = atual ? ESTADOS[atual.estado] : undefined;
   const varios = new Set(competencias.map((c) => c.contrato_id)).size > 1;
   return (
-    <div className="ma-card flex flex-wrap items-end gap-x-4 gap-y-3 !py-4">
+    <div className="ma-card ma-compbar !py-4">
       {contrato ? (
-        <div className="min-w-0 flex-1 basis-60">
+        <div className="ma-compbar__contrato">
           <div className="text-caption text-ink-muted">Contrato / convênio</div>
           <div className="text-body-strong text-ink truncate">{contrato.titulo}</div>
         </div>
       ) : null}
-      <Select label="Competência" value={value} onChange={(e) => onChange(e.target.value)} fieldClassName="min-w-[200px]">
-        {competencias.map((c) => (
-          <option key={c.id} value={c.id}>{c.nome}{varios && c.contrato_titulo ? ` · ${c.contrato_titulo}` : ''}</option>
-        ))}
-      </Select>
-      {estado ? <div className="pb-2"><Badge tone={estado.tone} icon={estado.tone === 'neutral' ? false : undefined}>{estado.label}</Badge></div> : null}
-      {onTrocarContrato ? <Button variant="secondary" icon="file-text" onClick={onTrocarContrato}>Trocar contrato</Button> : null}
+      <div className="ma-compbar__acoes">
+        <div className="ma-compbar__campo">
+          <span className="ma-compbar__rotulo" id="rot-competencia">Competência</span>
+          <Select aria-labelledby="rot-competencia" value={value} onChange={(e) => onChange(e.target.value)}>
+            {competencias.map((c) => (
+              <option key={c.id} value={c.id}>{c.nome}{varios && c.contrato_titulo ? ` · ${c.contrato_titulo}` : ''}</option>
+            ))}
+          </Select>
+          {estado ? <Badge tone={estado.tone} icon={estado.tone === 'neutral' ? false : undefined}>{estado.label}</Badge> : null}
+        </div>
+        {onTrocarContrato ? <Button variant="secondary" icon="file-text" onClick={onTrocarContrato}>Trocar contrato</Button> : null}
+      </div>
     </div>
   );
 }

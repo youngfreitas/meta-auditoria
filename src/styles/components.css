@@ -261,7 +261,7 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 .ma-select { position: relative; }
 .ma-select select { flex: 1; min-width: 0; appearance: none; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ma-ink); height: 100%; padding-right: var(--ma-space-5); cursor: pointer; }
 .ma-select .ma-icon { position: absolute; right: var(--ma-space-4); pointer-events: none; }
-.ma-input select option { color: initial; }
+select option, select optgroup { background-color: var(--ma-surface); color: var(--ma-ink); }
 .ma-textarea { height: auto; align-items: flex-start; padding: var(--ma-space-3) var(--ma-space-4); }
 .ma-textarea textarea { flex: 1; min-width: 0; min-height: 88px; resize: vertical; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ma-ink); }
 .ma-textarea textarea::placeholder { color: var(--ma-ink-subtle); }
@@ -392,3 +392,17 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 .ma-login__logos { display: flex; align-items: center; justify-content: center; gap: var(--ma-space-5); margin-bottom: var(--ma-space-6); }
 .ma-login__kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ma-accent-ink); margin-bottom: var(--ma-space-2); }
 .ma-login__card { padding: var(--ma-space-8); border: 1px solid var(--ma-line); border-top: 4px solid var(--ma-primary); box-shadow: var(--ma-shadow-lg); }
+
+/* Barra de competência: tudo centralizado verticalmente numa mesma linha */
+.ma-compbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ma-space-3) var(--ma-space-5); }
+.ma-compbar__contrato { flex: 1 1 260px; min-width: 0; }
+.ma-compbar__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ma-space-3); margin-left: auto; }
+.ma-compbar__campo { display: flex; align-items: center; gap: var(--ma-space-3); }
+.ma-compbar__rotulo { font-size: 13px; font-weight: 600; color: var(--ma-ink-muted); white-space: nowrap; }
+.ma-compbar .ma-input { height: 40px; min-width: 200px; }
+@media (max-width: 560px) {
+  .ma-compbar__acoes, .ma-compbar__campo { width: 100%; }
+  .ma-compbar__rotulo { display: none; }
+  .ma-compbar .ma-input { flex: 1 1 0; min-width: 0; }
+  .ma-compbar__acoes .ma-btn { width: 100%; }
+}
