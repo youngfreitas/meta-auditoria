@@ -1,139 +1,40 @@
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
+import dotenv from 'dotenv';
 import { db, initDatabase } from './src/server/db';
 import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/redistribution';
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
+import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
+import { bootstrapDev, requireAuth, requireJsonMutation } from './src/server/auth';
+
+dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Initialize DB schema & seed data
 initDatabase();
+bootstrapDev();
 
 const app = express();
+app.disable('x-powered-by');
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
-// Helper to log audit
-function recordAudit(
-  userId: string,
-  userNome: string,
-  acao: string,
-  entidade: string,
-  entidadeId: string,
-  anterior: any,
-  novo: any,
-  justificativa?: string
-) {
-  try {
-    const id = `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    db.prepare(`
-      INSERT INTO audit_logs (id, user_id, user_nome, acao, entidade, entidade_id, valor_anterior, valor_novo, justificativa)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      id,
-      userId || 'usr-admin',
-      userNome || 'Administrador',
-      acao,
-      entidade,
-      entidadeId,
-      anterior ? JSON.stringify(anterior) : null,
-      novo ? JSON.stringify(novo) : null,
-      justificativa || null
-    );
-  } catch (err) {
-    console.error('Erro ao gravar log de auditoria:', err);
-  }
-}
+app.use(cookieParser());
 
 // ==========================================
 // API ROUTES
 // ==========================================
 
-// 1. Users / Operators & Authentication
-// O sistema possui perfil único de 'operador', permitindo múltiplos usuários com o mesmo cargo institucional,
-// cada um com seu próprio login e senha individual para auditoria transparente de todas as ações.
-app.get('/api/users', (req, res) => {
-  const users = db.prepare('SELECT id, nome, email, cargo, perfil, unidades_autorizadas FROM users ORDER BY nome').all();
-  res.json(users);
-});
-
-app.get('/api/operadores', (req, res) => {
-  const users = db.prepare('SELECT id, nome, email, cargo, perfil, unidades_autorizadas FROM users ORDER BY nome').all();
-  res.json(users);
-});
-
-app.post('/api/auth/login', (req, res) => {
-  const { login, senha } = req.body;
-  if (!login || !senha) {
-    return res.status(400).json({ error: 'Informe o login e a senha para acessar.' });
-  }
-
-  const cleanLogin = String(login).trim().toLowerCase();
-  const cleanSenha = String(senha).trim();
-
-  const user = db.prepare(`
-    SELECT id, nome, email, cargo, perfil, unidades_autorizadas
-    FROM users
-    WHERE (LOWER(email) = ? OR LOWER(id) = ?) AND senha = ?
-  `).get(cleanLogin, cleanLogin, cleanSenha) as any;
-
-  if (!user) {
-    return res.status(401).json({ error: 'Login ou senha incorretos. Verifique suas credenciais.' });
-  }
-
-  recordAudit(user.id, `${user.nome} (${user.cargo})`, 'LOGIN', 'SISTEMA', user.id, null, { timestamp: new Date().toISOString() });
-  res.json({ success: true, user });
-});
-
-app.post('/api/operadores', (req, res) => {
-  const { id, nome, email, cargo, senha, unidades_autorizadas, user_id, user_nome } = req.body;
-  if (!nome || !email || !cargo) {
-    return res.status(400).json({ error: 'Nome completo, login e cargo são obrigatórios.' });
-  }
-
-  const opId = id || `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const cleanSenha = senha && String(senha).trim().length > 0 ? String(senha).trim() : '123';
-  const cleanEmail = String(email).trim().toLowerCase();
-
-  // Check unique email if new operator or changing email
-  const existing = db.prepare('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?').get(cleanEmail, opId);
-  if (existing) {
-    return res.status(400).json({ error: 'Este login já está em uso por outro operador.' });
-  }
-
-  db.prepare(`
-    INSERT INTO users (id, nome, email, cargo, perfil, senha, unidades_autorizadas)
-    VALUES (?, ?, ?, ?, 'operador', ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      nome = excluded.nome,
-      email = excluded.email,
-      cargo = excluded.cargo,
-      perfil = 'operador',
-      senha = CASE WHEN excluded.senha IS NOT NULL AND excluded.senha != '' THEN excluded.senha ELSE users.senha END,
-      unidades_autorizadas = excluded.unidades_autorizadas
-  `).run(opId, String(nome).trim(), cleanEmail, String(cargo).trim(), cleanSenha, unidades_autorizadas || '[]');
-
-  recordAudit(user_id || 'usr-admin', user_nome || 'Operador', id ? 'ATUALIZACAO_OPERADOR' : 'CADASTRO_OPERADOR', 'USER', opId, null, { nome, cargo, login: cleanEmail });
-  
-  const savedUser = db.prepare('SELECT id, nome, email, cargo, perfil, unidades_autorizadas FROM users WHERE id = ?').get(opId);
-  res.json({ success: true, user: savedUser });
-});
-
-app.delete('/api/operadores/:id', (req, res) => {
-  const { id } = req.params;
-  const { user_id, user_nome } = req.body;
-  const total = db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number };
-  if (total.c <= 1) {
-    return res.status(400).json({ error: 'Não é possível remover o único operador ativo do sistema.' });
-  }
-  const toDelete = db.prepare('SELECT nome, cargo FROM users WHERE id = ?').get(id) as any;
-  db.prepare('DELETE FROM users WHERE id = ?').run(id);
-  recordAudit(user_id || 'usr-admin', user_nome || 'Operador', 'EXCLUSAO_OPERADOR', 'USER', id, toDelete, null);
-  res.json({ success: true });
-});
+// Autenticação (login/logout públicos) e, em seguida, tudo em /api exige sessão válida.
+app.use('/api', requireJsonMutation);
+registerAuthRoutes(app);
+app.use('/api', requireAuth);
+// Administração: somente perfil dev (gestão de usuários, sessões, auditoria).
+registerAdminRoutes(app);
 
 // Sistema de Diagnóstico e Notificação de Inconsistências
 // Valida vínculos, metas contratuais, equipes, cargos e contratos/aditivos sem inventar metas.
@@ -219,7 +120,7 @@ app.get('/api/competencias', (req, res) => {
 });
 
 app.post('/api/competencias', (req, res) => {
-  const { id, nome, ano, mes, contrato_id, meta_versao_id, user_id, user_nome } = req.body;
+  const { id, nome, ano, mes, contrato_id, meta_versao_id } = req.body;
   if (!id || !nome || !ano || !mes || !contrato_id) {
     return res.status(400).json({ error: 'Campos obrigatórios ausentes' });
   }
@@ -234,14 +135,14 @@ app.post('/api/competencias', (req, res) => {
     VALUES (?, ?, ?, ?, 'em_preparacao', ?, ?)
   `).run(id, nome, ano, mes, contrato_id, meta_versao_id || 'modelo-base-2026');
 
-  recordAudit(user_id, user_nome, 'CRIACAO', 'COMPETENCIA', id, null, { nome, ano, mes });
+  recordAudit(req, 'CRIACAO', 'COMPETENCIA', id, null, { nome, ano, mes });
   res.json({ success: true, id });
 });
 
 // Change status (Aberta, Encerrada, Reaberta)
 app.put('/api/competencias/:id/status', (req, res) => {
   const { id } = req.params;
-  const { novo_estado, justificativa, user_id, user_nome, user_perfil } = req.body;
+  const { novo_estado, justificativa } = req.body;
 
   const comp = db.prepare('SELECT * FROM competencias WHERE id = ?').get(id) as any;
   if (!comp) {
@@ -261,16 +162,16 @@ app.put('/api/competencias/:id/status', (req, res) => {
         encerrada_em = CASE WHEN ? = 'encerrada' THEN CURRENT_TIMESTAMP ELSE NULL END,
         encerrada_por = CASE WHEN ? = 'encerrada' THEN ? ELSE NULL END
     WHERE id = ?
-  `).run(novo_estado, novo_estado, novo_estado, user_nome || 'Gestor', id);
+  `).run(novo_estado, novo_estado, novo_estado, req.user!.nome, id);
 
-  recordAudit(user_id, user_nome, `ALTERACAO_ESTADO_${novo_estado.toUpperCase()}`, 'COMPETENCIA', id, { estado: comp.estado }, { estado: novo_estado }, justificativa);
+  recordAudit(req, `ALTERACAO_ESTADO_${novo_estado.toUpperCase()}`, 'COMPETENCIA', id, { estado: comp.estado }, { estado: novo_estado }, justificativa);
   res.json({ success: true, estado: novo_estado });
 });
 
 // Copy competência config (Section 3 & Section 15 criterion 13)
 app.post('/api/competencias/:id/copiar', (req, res) => {
   const { id } = req.params; // target competencia id
-  const { source_competencia_id, user_id, user_nome } = req.body;
+  const { source_competencia_id } = req.body;
 
   const targetComp = db.prepare('SELECT * FROM competencias WHERE id = ?').get(id) as any;
   if (!targetComp) return res.status(404).json({ error: 'Competência de destino não encontrada' });
@@ -355,7 +256,7 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
   });
 
   const count = tx();
-  recordAudit(user_id, user_nome, 'COPIA_CONFIGURACAO', 'COMPETENCIA', id, { origem: source_competencia_id }, { vinculos_copiados: count });
+  recordAudit(req, 'COPIA_CONFIGURACAO', 'COMPETENCIA', id, { origem: source_competencia_id }, { vinculos_copiados: count });
   res.json({ success: true, vinculos_copiados: count });
 });
 
@@ -404,8 +305,6 @@ app.post('/api/contratos', (req, res) => {
     documento_referencia,
     plano_trabalho,
     lots,
-    user_id,
-    user_nome,
   } = req.body;
 
   if (!numero_processo || !titulo || !vigencia_inicio || !vigencia_fim) {
@@ -468,9 +367,7 @@ app.post('/api/contratos', (req, res) => {
 
   tx();
 
-  recordAudit(
-    user_id,
-    user_nome,
+  recordAudit(req,
     isEditing ? 'EDICAO_CONTRATO' : 'CRIACAO_CONTRATO',
     'CONTRATO',
     contractId,
@@ -483,8 +380,7 @@ app.post('/api/contratos', (req, res) => {
 
 app.delete('/api/contratos/:id', (req, res) => {
   const { id } = req.params;
-  const { user_id, user_nome } = req.body || {};
-
+  
   const compsCount = db.prepare('SELECT COUNT(*) as count FROM competencias WHERE contrato_id = ?').get(id) as { count: number };
   if (compsCount.count > 0) {
     return res.status(400).json({
@@ -496,7 +392,7 @@ app.delete('/api/contratos/:id', (req, res) => {
   db.prepare('DELETE FROM meta_modelo_itens WHERE contrato_id = ?').run(id);
   db.prepare('DELETE FROM contracts WHERE id = ?').run(id);
 
-  recordAudit(user_id, user_nome, 'EXCLUSAO_CONTRATO', 'CONTRATO', id, null, null);
+  recordAudit(req, 'EXCLUSAO_CONTRATO', 'CONTRATO', id, null, null);
   res.json({ success: true });
 });
 
@@ -523,8 +419,6 @@ app.post('/api/contratos/:id/metas', (req, res) => {
     periodicidade,
     quantidade_referencia,
     ordem,
-    user_id,
-    user_nome,
   } = req.body;
 
   if (!codigo_atividade || !descricao_atividade) {
@@ -551,7 +445,7 @@ app.post('/api/contratos/:id/metas', (req, res) => {
     ordem ? parseInt(ordem, 10) : 1
   );
 
-  recordAudit(user_id, user_nome, 'CRIACAO_META_PLANO', 'META_PLANO_TRABALHO', itemId, null, {
+  recordAudit(req, 'CRIACAO_META_PLANO', 'META_PLANO_TRABALHO', itemId, null, {
     contrato_id: id,
     codigo: codigo_atividade,
     descricao: descricao_atividade,
@@ -563,11 +457,10 @@ app.post('/api/contratos/:id/metas', (req, res) => {
 
 app.delete('/api/contratos/:id/metas/:metaId', (req, res) => {
   const { id, metaId } = req.params;
-  const { user_id, user_nome } = req.body || {};
-
+  
   db.prepare('DELETE FROM meta_modelo_itens WHERE id = ?').run(metaId);
 
-  recordAudit(user_id, user_nome, 'EXCLUSAO_META_PLANO', 'META_PLANO_TRABALHO', metaId, null, {
+  recordAudit(req, 'EXCLUSAO_META_PLANO', 'META_PLANO_TRABALHO', metaId, null, {
     contrato_id: id,
   });
 
@@ -587,8 +480,6 @@ app.put('/api/contratos/:id/termo-referencia', (req, res) => {
     criterios_avaliacao,
     matriz_riscos,
     link_documento,
-    user_id,
-    user_nome,
   } = req.body;
 
   if (!numero_tr) {
@@ -628,7 +519,7 @@ app.put('/api/contratos/:id/termo-referencia', (req, res) => {
     link_documento || null
   );
 
-  recordAudit(user_id, user_nome, 'ATUALIZACAO_TR', 'TERMO_REFERENCIA', trId, null, {
+  recordAudit(req, 'ATUALIZACAO_TR', 'TERMO_REFERENCIA', trId, null, {
     contrato_id: id,
     numero_tr,
   });
@@ -652,8 +543,6 @@ app.post('/api/contratos/:id/aditivos', (req, res) => {
     parecer_juridico,
     publicacao_diario,
     objeto_justificativa,
-    user_id,
-    user_nome,
   } = req.body;
 
   if (!numero || !data_assinatura || !objeto_justificativa) {
@@ -701,7 +590,7 @@ app.post('/api/contratos/:id/aditivos', (req, res) => {
 
   tx();
 
-  recordAudit(user_id, user_nome, 'CRIACAO_ADITIVO', 'TERMO_ADITIVO', aditivoId, null, {
+  recordAudit(req, 'CRIACAO_ADITIVO', 'TERMO_ADITIVO', aditivoId, null, {
     contrato_id: id,
     numero,
     tipo,
@@ -714,10 +603,9 @@ app.post('/api/contratos/:id/aditivos', (req, res) => {
 
 app.delete('/api/contratos/:id/aditivos/:aditivoId', (req, res) => {
   const { id, aditivoId } = req.params;
-  const { user_id, user_nome } = req.body || {};
-
+  
   db.prepare('DELETE FROM contract_aditivos WHERE id = ?').run(aditivoId);
-  recordAudit(user_id, user_nome, 'EXCLUSAO_ADITIVO', 'TERMO_ADITIVO', aditivoId, null, { contrato_id: id });
+  recordAudit(req, 'EXCLUSAO_ADITIVO', 'TERMO_ADITIVO', aditivoId, null, { contrato_id: id });
   res.json({ success: true });
 });
 
@@ -734,8 +622,6 @@ app.post('/api/contratos/:id/apostilamentos', (req, res) => {
     dotacao_orcamentaria,
     descricao,
     responsavel_registro,
-    user_id,
-    user_nome,
   } = req.body;
 
   if (!numero || !data_emissao || !descricao) {
@@ -778,7 +664,7 @@ app.post('/api/contratos/:id/apostilamentos', (req, res) => {
 
   tx();
 
-  recordAudit(user_id, user_nome, 'CRIACAO_APOSTILAMENTO', 'TERMO_APOSTILAMENTO', apId, null, {
+  recordAudit(req, 'CRIACAO_APOSTILAMENTO', 'TERMO_APOSTILAMENTO', apId, null, {
     contrato_id: id,
     numero,
     tipo,
@@ -790,10 +676,9 @@ app.post('/api/contratos/:id/apostilamentos', (req, res) => {
 
 app.delete('/api/contratos/:id/apostilamentos/:apostilamentoId', (req, res) => {
   const { id, apostilamentoId } = req.params;
-  const { user_id, user_nome } = req.body || {};
-
+  
   db.prepare('DELETE FROM contract_apostilamentos WHERE id = ?').run(apostilamentoId);
-  recordAudit(user_id, user_nome, 'EXCLUSAO_APOSTILAMENTO', 'TERMO_APOSTILAMENTO', apostilamentoId, null, { contrato_id: id });
+  recordAudit(req, 'EXCLUSAO_APOSTILAMENTO', 'TERMO_APOSTILAMENTO', apostilamentoId, null, { contrato_id: id });
   res.json({ success: true });
 });
 
@@ -808,7 +693,7 @@ app.get('/api/unidades', (req, res) => {
 });
 
 app.post('/api/unidades', (req, res) => {
-  const { id, nome, cnes, tipo_servico, situacao, lote_id, user_id, user_nome } = req.body;
+  const { id, nome, cnes, tipo_servico, situacao, lote_id } = req.body;
   if (!nome || !lote_id) return res.status(400).json({ error: 'Nome e lote são obrigatórios' });
 
   const cleanCnes = cnes ? String(cnes).trim().padStart(7, '0').slice(-7) : null;
@@ -825,7 +710,7 @@ app.post('/api/unidades', (req, res) => {
       lote_id = excluded.lote_id
   `).run(unitId, nome, cleanCnes, tipo_servico || 'Atenção Básica', situacao || 'ativo', lote_id);
 
-  recordAudit(user_id, user_nome, id ? 'EDICAO' : 'CRIACAO', 'UNIDADE', unitId, null, { nome, cnes: cleanCnes });
+  recordAudit(req, id ? 'EDICAO' : 'CRIACAO', 'UNIDADE', unitId, null, { nome, cnes: cleanCnes });
   res.json({ success: true, id: unitId });
 });
 
@@ -840,7 +725,7 @@ app.get('/api/equipes', (req, res) => {
 });
 
 app.post('/api/equipes', (req, res) => {
-  const { id, unit_id, nome, codigo_local, ine, tipo, user_id, user_nome } = req.body;
+  const { id, unit_id, nome, codigo_local, ine, tipo } = req.body;
   if (!nome || !unit_id) return res.status(400).json({ error: 'Nome e unidade são obrigatórios' });
 
   const cleanIne = ine ? String(ine).trim().padStart(10, '0').slice(-10) : null;
@@ -857,7 +742,7 @@ app.post('/api/equipes', (req, res) => {
       tipo = excluded.tipo
   `).run(teamId, unit_id, nome, codigo_local || null, cleanIne, tipo || 'ESF');
 
-  recordAudit(user_id, user_nome, id ? 'EDICAO' : 'CRIACAO', 'EQUIPE', teamId, null, { nome, ine: cleanIne });
+  recordAudit(req, id ? 'EDICAO' : 'CRIACAO', 'EQUIPE', teamId, null, { nome, ine: cleanIne });
   res.json({ success: true, id: teamId });
 });
 
@@ -877,7 +762,7 @@ app.get('/api/profissionais', (req, res) => {
 });
 
 app.post('/api/profissionais', (req, res) => {
-  const { id, nome_completo, situacao, user_id, user_nome } = req.body;
+  const { id, nome_completo, situacao } = req.body;
   if (!nome_completo || !nome_completo.trim()) return res.status(400).json({ error: 'Nome completo é obrigatório' });
 
   const profId = id || `prof-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -889,7 +774,7 @@ app.post('/api/profissionais', (req, res) => {
       situacao = excluded.situacao
   `).run(profId, nome_completo.trim(), situacao || 'ativo');
 
-  recordAudit(user_id, user_nome, id ? 'EDICAO' : 'CRIACAO', 'PROFISSIONAL', profId, null, { nome_completo });
+  recordAudit(req, id ? 'EDICAO' : 'CRIACAO', 'PROFISSIONAL', profId, null, { nome_completo });
   res.json({ success: true, id: profId });
 });
 
@@ -939,8 +824,6 @@ app.post('/api/vinculos', (req, res) => {
     cargo_id,
     carga_horaria,
     acs_populacao,
-    user_id,
-    user_nome,
   } = req.body;
 
   if (!competencia_id || !professional_id || !unit_id || !cargo_id) {
@@ -976,7 +859,7 @@ app.post('/api/vinculos', (req, res) => {
       db.prepare(`
         INSERT INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by)
         VALUES (?, ?, ?, ?, ?)
-      `).run(`pop-${vinculoId}`, vinculoId, competencia_id, cleanPop, user_nome || 'Cadastro de Vínculo');
+      `).run(`pop-${vinculoId}`, vinculoId, competencia_id, cleanPop, req.user!.nome);
     }
 
     // Generate vinculo_metas based on meta_modelo_itens for this cargo
@@ -1007,9 +890,7 @@ app.post('/api/vinculos', (req, res) => {
 
   tx();
 
-  recordAudit(
-    user_id,
-    user_nome,
+  recordAudit(req,
     'CRIACAO_VINCULO',
     'VINCULO_MENSAL',
     vinculoId,
@@ -1022,8 +903,7 @@ app.post('/api/vinculos', (req, res) => {
 
 app.delete('/api/vinculos/:id', (req, res) => {
   const { id } = req.params;
-  const { user_id, user_nome } = req.body || {};
-
+  
   const vinculo = db.prepare(`
     SELECT v.*, p.nome_completo as professional_nome, comp.estado as comp_estado
     FROM vinculos_mensais v
@@ -1039,9 +919,7 @@ app.delete('/api/vinculos/:id', (req, res) => {
 
   db.prepare('DELETE FROM vinculos_mensais WHERE id = ?').run(id);
 
-  recordAudit(
-    user_id,
-    user_nome,
+  recordAudit(req,
     'EXCLUSAO_VINCULO',
     'VINCULO_MENSAL',
     id,
@@ -1057,7 +935,7 @@ app.delete('/api/vinculos/:id', (req, res) => {
 // The core hierarchical query: Competência -> Contrato/Lote -> Unidade -> Cargo -> Profissional -> Atividades
 app.get('/api/competencias/:id/quadro', (req, res) => {
   const { id } = req.params;
-  const { unidade_id, lote_id, cargo_id, equipe_id, search, user_perfil, authorized_units } = req.query;
+  const { unidade_id, lote_id, cargo_id, equipe_id, search } = req.query;
 
   const comp = db.prepare(`
     SELECT c.*, co.titulo as contrato_titulo, co.numero_processo as contrato_processo
@@ -1230,7 +1108,7 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
 
 // 5. Batch Production Save / Update (with optimistic concurrency check)
 app.post('/api/producao/batch', (req, res) => {
-  const { competencia_id, updates, user_id, user_nome } = req.body;
+  const { competencia_id, updates } = req.body;
 
   if (!competencia_id || !Array.isArray(updates) || updates.length === 0) {
     return res.status(400).json({ error: 'Parâmetros inválidos' });
@@ -1265,7 +1143,7 @@ app.post('/api/producao/batch', (req, res) => {
             quantidade = NULL,
             updated_by = excluded.updated_by,
             updated_at = CURRENT_TIMESTAMP
-        `).run(prodId, competencia_id, vinculo_meta_id, semana, user_nome || 'Usuário');
+        `).run(prodId, competencia_id, vinculo_meta_id, semana, req.user!.nome);
       } else {
         db.prepare(`
           INSERT INTO producoes_semanais (id, competencia_id, vinculo_meta_id, semana, quantidade, updated_by, updated_at)
@@ -1274,13 +1152,11 @@ app.post('/api/producao/batch', (req, res) => {
             quantidade = excluded.quantidade,
             updated_by = excluded.updated_by,
             updated_at = CURRENT_TIMESTAMP
-        `).run(prodId, competencia_id, vinculo_meta_id, semana, cleanQtd, user_nome || 'Usuário');
+        `).run(prodId, competencia_id, vinculo_meta_id, semana, cleanQtd, req.user!.nome);
       }
 
       if (existing?.quantidade !== cleanQtd) {
-        recordAudit(
-          user_id,
-          user_nome,
+        recordAudit(req,
           'LANCAMENTO_PRODUCAO',
           'PRODUCAO_SEMANAL',
           `${vinculo_meta_id}_S${semana}`,
@@ -1299,7 +1175,7 @@ app.post('/api/producao/batch', (req, res) => {
 
 // 6. ACS População Save / Update
 app.post('/api/acs/populacao', (req, res) => {
-  const { vinculo_id, competencia_id, populacao, user_id, user_nome } = req.body;
+  const { vinculo_id, competencia_id, populacao } = req.body;
   if (!vinculo_id || !competencia_id) {
     return res.status(400).json({ error: 'Vínculo e competência são obrigatórios' });
   }
@@ -1322,15 +1198,15 @@ app.post('/api/acs/populacao', (req, res) => {
       populacao = excluded.populacao,
       updated_by = excluded.updated_by,
       updated_at = CURRENT_TIMESTAMP
-  `).run(`pop-${vinculo_id}`, vinculo_id, competencia_id, cleanPop, user_nome || 'Usuário');
+  `).run(`pop-${vinculo_id}`, vinculo_id, competencia_id, cleanPop, req.user!.nome);
 
-  recordAudit(user_id, user_nome, 'ATUALIZACAO_POPULACAO_ACS', 'ACS_POPULACAO', vinculo_id, existing?.populacao ?? null, cleanPop);
+  recordAudit(req, 'ATUALIZACAO_POPULACAO_ACS', 'ACS_POPULACAO', vinculo_id, existing?.populacao ?? null, cleanPop);
   res.json({ success: true, populacao: cleanPop });
 });
 
 // 7. Ajustar Meta Mensal (Authorized manual override)
 app.put('/api/vinculos/meta', (req, res) => {
-  const { vinculo_meta_id, nova_meta, motivo, user_id, user_nome } = req.body;
+  const { vinculo_meta_id, nova_meta, motivo } = req.body;
   if (!vinculo_meta_id || nova_meta === undefined || !motivo) {
     return res.status(400).json({ error: 'Meta e justificativa do ajuste são obrigatórias' });
   }
@@ -1346,7 +1222,7 @@ app.put('/api/vinculos/meta', (req, res) => {
     WHERE id = ?
   `).run(cleanMeta, motivo, vinculo_meta_id);
 
-  recordAudit(user_id, user_nome, 'AJUSTE_META_MENSAL', 'VINCULO_META', vinculo_meta_id, meta.meta_mensal, cleanMeta, motivo);
+  recordAudit(req, 'AJUSTE_META_MENSAL', 'VINCULO_META', vinculo_meta_id, meta.meta_mensal, cleanMeta, motivo);
   res.json({ success: true, meta_mensal: cleanMeta });
 });
 
@@ -1438,12 +1314,6 @@ app.get('/api/dashboard/stats', (req, res) => {
     total_falta_cumprir: totalFaltaCumprirConsolidado,
     atividades: atividadeBreakdown,
   });
-});
-
-// 9. Audit Logs
-app.get('/api/auditoria', (req, res) => {
-  const logs = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100').all();
-  res.json(logs);
 });
 
 // 10. Export XLSX
