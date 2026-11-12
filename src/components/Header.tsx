@@ -67,6 +67,8 @@ export function Header({
           <div className="flex items-center shrink-0">
             <img src="/brand/horizontal-cor.svg" alt="Meta Auditoria" className="h-8 w-auto dark:hidden" />
             <img src="/brand/horizontal-negativo.svg" alt="Meta Auditoria" className="h-8 w-auto hidden dark:block" />
+            <span className="mx-3 h-8 w-px bg-line hidden sm:block" aria-hidden="true" />
+            <img src="/brand/prefeitura-ubatuba.png" alt="Prefeitura de Ubatuba" title="Prefeitura de Ubatuba" className="h-9 w-auto hidden sm:block" />
           </div>
 
           <NavMenu groups={groups} value={valorAtivo} onChange={aoEscolher} />
