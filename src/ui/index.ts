@@ -9,6 +9,7 @@ export { Card, StatCard, type CardProps, type StatCardProps } from './Card';
 export { ListItem, type ListItemProps } from './ListItem';
 export { Progress, type ProgressProps } from './Progress';
 export { NavDock, type NavDockItem, type NavDockProps } from './NavDock';
+export { NavMenu, type NavMenuGroup, type NavMenuItem, type NavMenuProps } from './NavMenu';
 export { BarChart, LineChart, type ChartProps, type ChartSeries } from './Charts';
 export { Modal, ConfirmDialog, type ModalProps, type ConfirmDialogProps } from './Modal';
 export { Table, Th, Td } from './Table';

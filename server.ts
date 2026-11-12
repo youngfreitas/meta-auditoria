@@ -8,6 +8,9 @@ import { db, initDatabase } from './src/server/db';
 import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/redistribution';
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
 import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
+import { gerarMetasDoVinculo, limparPopulacao } from './src/server/vinculos';
+import { registerCadastrosRoutes } from './src/server/routes-cadastros';
+import { isCargoAcs } from './src/domain/acs';
 import { bootstrapDev, requireAuth, requireJsonMutation } from './src/server/auth';
 
 dotenv.config();
@@ -194,7 +197,10 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
         `).run(newVinculoId, id, v.professional_id, v.unit_id, v.team_id, v.cargo_id, v.carga_horaria, v.data_entrada, v.data_saida);
 
         // Copy ACS population as a suggested value (if exists)
-        const acsPop = db.prepare('SELECT populacao FROM acs_populacao WHERE vinculo_id = ?').get(v.id) as any;
+        const cargoOrigem = db.prepare('SELECT cbo FROM cargos WHERE id = ?').get(v.cargo_id) as any;
+        const acsPop = isCargoAcs(cargoOrigem?.cbo)
+          ? db.prepare('SELECT populacao FROM acs_populacao WHERE vinculo_id = ?').get(v.id) as any
+          : undefined;
         if (acsPop !== undefined) {
           db.prepare(`
             INSERT INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by)
@@ -695,6 +701,9 @@ app.get('/api/unidades', (req, res) => {
 app.post('/api/unidades', (req, res) => {
   const { id, nome, cnes, tipo_servico, situacao, lote_id } = req.body;
   if (!nome || !lote_id) return res.status(400).json({ error: 'Nome e lote são obrigatórios' });
+  if (!db.prepare('SELECT id FROM contract_lots WHERE id = ?').get(lote_id)) {
+    return res.status(400).json({ error: 'Lote contratual não encontrado' });
+  }
 
   const cleanCnes = cnes ? String(cnes).trim().padStart(7, '0').slice(-7) : null;
   const unitId = id || `unit-${Date.now()}`;
@@ -727,6 +736,16 @@ app.get('/api/equipes', (req, res) => {
 app.post('/api/equipes', (req, res) => {
   const { id, unit_id, nome, codigo_local, ine, tipo } = req.body;
   if (!nome || !unit_id) return res.status(400).json({ error: 'Nome e unidade são obrigatórios' });
+  if (!db.prepare('SELECT id FROM units WHERE id = ?').get(unit_id)) {
+    return res.status(400).json({ error: 'Unidade não encontrada' });
+  }
+  if (id) {
+    const atual = db.prepare('SELECT unit_id FROM teams WHERE id = ?').get(id) as any;
+    const comVinculos = (db.prepare('SELECT COUNT(*) as n FROM vinculos_mensais WHERE team_id = ?').get(id) as any).n;
+    if (atual && atual.unit_id !== unit_id && comVinculos > 0) {
+      return res.status(409).json({ error: `Esta equipe tem ${comVinculos} vínculo(s); mover para outra unidade deixaria os vínculos inconsistentes. Remova ou edite os vínculos antes.` });
+    }
+  }
 
   const cleanIne = ine ? String(ine).trim().padStart(10, '0').slice(-10) : null;
   const teamId = id || `team-${Date.now()}`;
@@ -754,7 +773,8 @@ app.get('/api/cargos', (req, res) => {
 app.get('/api/profissionais', (req, res) => {
   const profs = db.prepare(`
     SELECT p.*,
-      (SELECT COUNT(*) FROM vinculos_mensais WHERE professional_id = p.id) as vinculos_count
+      (SELECT COUNT(*) FROM vinculos_mensais WHERE professional_id = p.id) as vinculos_count,
+      (SELECT COUNT(*) FROM profissional_enquadramentos WHERE professional_id = p.id) as enquadramentos_count
     FROM professionals p
     ORDER BY p.nome_completo
   `).all();
@@ -772,7 +792,7 @@ app.post('/api/profissionais', (req, res) => {
     ON CONFLICT(id) DO UPDATE SET
       nome_completo = excluded.nome_completo,
       situacao = excluded.situacao
-  `).run(profId, nome_completo.trim(), situacao || 'ativo');
+  `).run(profId, nome_completo.trim(), situacao === 'inativo' ? 'inativo' : 'ativo');
 
   recordAudit(req, id ? 'EDICAO' : 'CRIACAO', 'PROFISSIONAL', profId, null, { nome_completo });
   res.json({ success: true, id: profId });
@@ -841,6 +861,12 @@ app.post('/api/vinculos', (req, res) => {
 
   const unit = db.prepare('SELECT * FROM units WHERE id = ?').get(unit_id) as any;
   const cargo = db.prepare('SELECT * FROM cargos WHERE id = ?').get(cargo_id) as any;
+  if (!unit) return res.status(404).json({ error: 'Unidade não encontrada' });
+  if (!cargo) return res.status(404).json({ error: 'Cargo não encontrado' });
+  if (team_id) {
+    const team = db.prepare('SELECT unit_id FROM teams WHERE id = ?').get(team_id) as any;
+    if (!team || team.unit_id !== unit_id) return res.status(400).json({ error: 'A equipe selecionada não pertence à unidade' });
+  }
 
   const vinculoId = `vinc-${professional_id}-${unit_id}-${Date.now().toString(36)}`;
   const ch = carga_horaria ? Math.max(1, parseInt(carga_horaria, 10)) : 40;
@@ -852,40 +878,15 @@ app.post('/api/vinculos', (req, res) => {
     `).run(vinculoId, competencia_id, professional_id, unit_id, team_id || null, cargo_id, ch);
 
     // If ACS, insert ACS population
-    if (cargo?.is_acs === 1) {
-      const cleanPop = acs_populacao === null || acs_populacao === undefined || acs_populacao === ''
-        ? null
-        : Math.max(0, parseInt(acs_populacao, 10));
+    if (isCargoAcs(cargo?.cbo)) {
+      const cleanPop = limparPopulacao(acs_populacao);
       db.prepare(`
         INSERT INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by)
         VALUES (?, ?, ?, ?, ?)
       `).run(`pop-${vinculoId}`, vinculoId, competencia_id, cleanPop, req.user!.nome);
     }
 
-    // Generate vinculo_metas based on meta_modelo_itens for this cargo
-    const metaItems = db.prepare(`
-      SELECT * FROM meta_modelo_itens WHERE cargo_id = ? ORDER BY ordem
-    `).all(cargo_id) as any[];
-
-    for (const item of metaItems) {
-      const metaMensal = calculateMonthlyTarget(item.quantidade_referencia, item.periodicidade) ?? 0;
-      const vmId = `vm-${vinculoId}-${item.id}`;
-      db.prepare(`
-        INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-        VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        vmId,
-        competencia_id,
-        vinculoId,
-        item.id,
-        item.descricao_atividade,
-        item.periodicidade,
-        item.quantidade_referencia,
-        metaMensal,
-        item.is_total_resumo,
-        item.ordem
-      );
-    }
+    gerarMetasDoVinculo(vinculoId, competencia_id, cargo_id);
   });
 
   tx();
@@ -1185,9 +1186,15 @@ app.post('/api/acs/populacao', (req, res) => {
     return res.status(403).json({ error: 'Competência encerrada. Edição não permitida.' });
   }
 
-  const cleanPop = (populacao === null || populacao === undefined || populacao === '')
-    ? null
-    : Math.max(0, parseInt(populacao, 10));
+  const vinc = db.prepare(`
+    SELECT c.cbo FROM vinculos_mensais v JOIN cargos c ON c.id = v.cargo_id WHERE v.id = ?
+  `).get(vinculo_id) as any;
+  if (!vinc) return res.status(404).json({ error: 'Vínculo não encontrado' });
+  if (!isCargoAcs(vinc.cbo)) {
+    return res.status(400).json({ error: 'População vinculada só se aplica a Agentes Comunitários de Saúde (CBO 515105).' });
+  }
+
+  const cleanPop = limparPopulacao(populacao);
 
   const existing = db.prepare('SELECT populacao FROM acs_populacao WHERE vinculo_id = ?').get(vinculo_id) as any;
 
@@ -1436,6 +1443,10 @@ app.get('/api/export/template', (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename=Modelo_Lancamento_Producao_Ubatuba.xlsx');
   res.send(buf);
 });
+
+// Cadastros: cargos, edição de vínculos, exclusão em cascata e enquadramentos.
+// Registrado depois das rotas acima para que /api/vinculos/meta não seja capturado por /api/vinculos/:id.
+registerCadastrosRoutes(app);
 
 // ==========================================
 // STATIC ASSETS & VITE DEV SERVER INTEGRATION
