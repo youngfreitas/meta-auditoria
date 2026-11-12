@@ -761,7 +761,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
               <div className="p-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   <div className="p-4 rounded-md bg-surface-sunken border border-line/80 space-y-2">
-                    <span className="text-[10px] uppercase font-bold text-ink-subtle tracking-wider">
+                    <span className="text-[11px] uppercase font-bold text-ink-muted tracking-wider">
                       Identificação & Processo
                     </span>
                     <h3 className="text-base font-bold text-ink">
@@ -781,7 +781,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   </div>
 
                   <div className="p-4 rounded-md bg-surface-sunken border border-line/80 space-y-2">
-                    <span className="text-[10px] uppercase font-bold text-ink-subtle tracking-wider">
+                    <span className="text-[11px] uppercase font-bold text-ink-muted tracking-wider">
                       Entidade & Gestor Responsável
                     </span>
                     <div>
@@ -804,7 +804,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   </div>
 
                   <div className="p-4 rounded-md bg-surface-sunken border border-line/80 space-y-2">
-                    <span className="text-[10px] uppercase font-bold text-ink-subtle tracking-wider">
+                    <span className="text-[11px] uppercase font-bold text-ink-muted tracking-wider">
                       Valores Contratuais (R$)
                     </span>
                     <div>

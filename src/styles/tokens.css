@@ -27,19 +27,19 @@
   --ma-blur-glass: 16px;
   --ma-font-display: "Funnel Display", "Inter", system-ui, sans-serif;
   --ma-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --ma-bg: #F2F7F7;
+  --ma-bg: #EDF4F4;
   --ma-bg-wash: #DDF1EE;
   --ma-surface: #FFFFFF;
   --ma-surface-glass: rgba(255, 255, 255, 0.72);
-  --ma-surface-sunken: #EAF2F1;
+  --ma-surface-sunken: #E3EDEC;
   --ma-surface-inverse: #03312E;
   --ma-dock: #03312E;
   --ma-dock-ink: #9DBDBA;
-  --ma-line: #E1ECEB;
-  --ma-control-border: #6B8D8A;
+  --ma-line: #C4D6D4;
+  --ma-control-border: #5A7C79;
   --ma-ink: #03312E;
-  --ma-ink-muted: #4A6664;
-  --ma-ink-subtle: #5B7674;
+  --ma-ink-muted: #3D5856;
+  --ma-ink-subtle: #4A6563;
   --ma-ink-inverse: #FFFFFF;
   --ma-primary: var(--ma-teal-500);
   --ma-primary-hover: var(--ma-teal-400);
@@ -67,19 +67,19 @@
 
 .dark,
 [data-theme="dark"] {
-  --ma-bg: #061A19;
+  --ma-bg: #051716;
   --ma-bg-wash: #0B302D;
-  --ma-surface: #0A2826;
+  --ma-surface: #0B2B29;
   --ma-surface-glass: rgba(10, 40, 38, 0.72);
-  --ma-surface-sunken: #102F2C;
+  --ma-surface-sunken: #133633;
   --ma-surface-inverse: #E6F4F3;
   --ma-dock: #0E3D39;
-  --ma-dock-ink: #9DBDBA;
-  --ma-line: #1A4743;
-  --ma-control-border: #5A8580;
+  --ma-dock-ink: #B5D1CE;
+  --ma-line: #2C625C;
+  --ma-control-border: #729E98;
   --ma-ink: #E6F4F3;
-  --ma-ink-muted: #9DBDBA;
-  --ma-ink-subtle: #7E9F9C;
+  --ma-ink-muted: #B7D3D0;
+  --ma-ink-subtle: #9BBAB7;
   --ma-ink-inverse: #03312E;
   --ma-primary: var(--ma-teal-500);
   --ma-primary-hover: var(--ma-teal-400);

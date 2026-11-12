@@ -211,7 +211,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
           <div className="text-2xl font-black text-danger mt-1">
             {resumo?.criticas || 0}
           </div>
-          <div className="text-[10px] text-danger/80 mt-1">Bloqueios & ilegalidades</div>
+          <div className="text-[11px] text-danger mt-1">Bloqueios & ilegalidades</div>
         </div>
 
         <div
@@ -228,7 +228,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
           <div className="text-2xl font-black text-warning mt-1">
             {resumo?.altas || 0}
           </div>
-          <div className="text-[10px] text-warning/80 mt-1">Pendências de equipe/ACS</div>
+          <div className="text-[11px] text-warning mt-1">Pendências de equipe/ACS</div>
         </div>
 
         <div
@@ -245,7 +245,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
           <div className="text-2xl font-black text-warning mt-1">
             {resumo?.medias || 0}
           </div>
-          <div className="text-[10px] text-warning/80 mt-1">CBO / Metas órfãs</div>
+          <div className="text-[11px] text-warning mt-1">CBO / Metas órfãs</div>
         </div>
 
         <div
@@ -262,7 +262,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
           <div className="text-2xl font-black text-accent-ink mt-1">
             {resumo?.informativas || 0}
           </div>
-          <div className="text-[10px] text-accent-ink/80 mt-1">Cargos sem vínculos</div>
+          <div className="text-[11px] text-accent-ink mt-1">Cargos sem vínculos</div>
         </div>
       </div>
 
@@ -420,7 +420,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
                       <AlertOctagon className="w-3.5 h-3.5" />
                       Por que atrapalha o fluxo do projeto:
                     </span>
-                    <p className="text-xs text-danger/90 leading-snug font-medium">
+                    <p className="text-xs text-danger leading-snug font-medium">
                       {item.impacto_fluxo}
                     </p>
                   </div>
@@ -432,7 +432,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
                         <Info className="w-3.5 h-3.5" />
                         Ação recomendada para correção:
                       </span>
-                      <p className="text-xs text-accent-ink/90 leading-snug mt-1">
+                      <p className="text-xs text-accent-ink leading-snug mt-1">
                         {item.acao_sugerida}
                       </p>
                     </div>

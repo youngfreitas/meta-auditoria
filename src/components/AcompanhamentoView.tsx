@@ -813,7 +813,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                       <div className="flex items-center gap-1.5">
                                         <span>{atv.descricao_atividade}</span>
                                         {isSummary && (
-                                          <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-line text-ink-muted">
+                                          <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-sunken text-ink border border-line">
                                             Resumo
                                           </span>
                                         )}
