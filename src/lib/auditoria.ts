@@ -37,6 +37,7 @@ const ACOES: Record<string, string> = {
   EXCLUSAO_ENQUADRAMENTO: 'Removeu o enquadramento de um profissional',
   EXPORTACAO_PLANILHA: 'Baixou a planilha de produção',
   EXPORTACAO_CSV: 'Baixou o arquivo CSV de produção',
+  EXPORTACAO_BANCO: 'Exportou uma tabela do banco de dados (CSV)',
   EXPORTACAO_PDF: 'Baixou o relatório em PDF',
 };
 

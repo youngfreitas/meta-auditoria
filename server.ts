@@ -9,6 +9,7 @@ import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/re
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
 import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
 import { gerarMetasDoVinculo, limparPopulacao } from './src/server/vinculos';
+import { registerDadosRoutes } from './src/server/routes-dados';
 import { registerVisaoGeralRoutes } from './src/server/visaoGeral';
 import { registerExportRoutes } from './src/server/exportacao';
 import { registerCadastrosRoutes } from './src/server/routes-cadastros';
@@ -40,6 +41,7 @@ registerAuthRoutes(app);
 app.use('/api', requireAuth);
 // Administração: somente perfil dev (gestão de usuários, sessões, auditoria).
 registerAdminRoutes(app);
+registerDadosRoutes(app);
 
 // Sistema de Diagnóstico e Notificação de Inconsistências
 // Valida vínculos, metas contratuais, equipes, cargos e contratos/aditivos sem inventar metas.

@@ -134,6 +134,7 @@ export const admin = {
   desbloquear: (id: string) => request(`/api/admin/usuarios/${id}/desbloquear`, { method: 'POST' }),
   redefinirSenha: (id: string) =>
     request<{ senha_temporaria: string }>(`/api/admin/usuarios/${id}/redefinir-senha`, { method: 'POST' }),
+  getTabelasBanco: () => request<{ nome: string; linhas: number; colunas: number }[]>('/api/admin/dados/tabelas'),
   getSessoes: () => request<Sessao[]>('/api/admin/sessoes'),
   encerrarSessao: (id: string) => request(`/api/admin/sessoes/${id}`, { method: 'DELETE' }),
   getAuditoria: (f: AuditFiltro = {}) => request<AuditoriaPagina>(`/api/admin/auditoria${qs({ ...f })}`),

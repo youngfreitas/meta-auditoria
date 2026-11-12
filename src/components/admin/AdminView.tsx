@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Card, Tabs } from '../../ui';
 import { UsuariosView } from './UsuariosView';
 import { SessoesView } from './SessoesView';
+import { DadosView } from './DadosView';
 import { AuditoriaView } from '../AuditoriaView';
 
 const ABAS = [
   { id: 'usuarios', label: 'Usuários' },
   { id: 'sessoes', label: 'Acessos ativos' },
+  { id: 'dados', label: 'Dados do banco' },
   { id: 'auditoria', label: 'Histórico de alterações' },
 ];
 
@@ -23,6 +25,7 @@ export function AdminView() {
       <Card>
         {aba === 'usuarios' && <UsuariosView />}
         {aba === 'sessoes' && <SessoesView />}
+        {aba === 'dados' && <DadosView />}
         {aba === 'auditoria' && <AuditoriaView />}
       </Card>
     </div>
