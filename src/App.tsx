@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { AcompanhamentoView } from './components/AcompanhamentoView';
-import { DashboardView } from './components/DashboardView';
+import { VisaoGeralView } from './components/VisaoGeralView';
 import { ContratosView } from './components/ContratosView';
 import { CompetenciaBar } from './components/CompetenciaBar';
 import { SelecionarContrato } from './components/SelecionarContrato';
@@ -89,9 +89,11 @@ function Shell() {
   };
 
   // Initial load
-  const loadInitialData = async () => {
+  // silencioso: atualiza os dados sem desmontar a tela atual (preserva abas, filtros e mensagens)
+  const loadInitialData = async (silencioso: unknown = false) => {
+    const quieto = silencioso === true;
     try {
-      setLoading(true);
+      if (!quieto) setLoading(true);
       const [comps, ctrs] = await Promise.all([api.getCompetencias(), api.getContratos()]);
       setCompetencias(comps);
       setContracts(ctrs);
@@ -106,9 +108,11 @@ function Shell() {
     } catch (err) {
       console.error('Erro ao carregar dados iniciais:', err);
     } finally {
-      setLoading(false);
+      if (!quieto) setLoading(false);
     }
   };
+
+  const atualizarDados = () => loadInitialData(true);
 
   useEffect(() => {
     if (selectedCompetenciaId) {
@@ -192,13 +196,11 @@ function Shell() {
             )}
 
             {activeTab === 'dashboard' && (
-              <div className="flex flex-col gap-6">
-                {barraCompetencia}
-                <DashboardView
-                  competencia={selectedCompetencia}
-                  onGoToAcompanhamento={() => handleNavigateTab('acompanhamento')}
-                />
-              </div>
+              <VisaoGeralView onAbrirAcompanhamento={(contratoId, competenciaId) => {
+                setSelectedCompetenciaId(competenciaId);
+                setSelectedContratoId(contratoId);
+                handleNavigateTab('acompanhamento');
+              }} />
             )}
 
             {activeTab === 'contratos' && (
@@ -206,7 +208,7 @@ function Shell() {
                 competencias={competencias}
                 contracts={contracts}
                 currentUser={currentUser}
-                onRefresh={loadInitialData}
+                onRefresh={atualizarDados}
                 onSelectCompetencia={(id) => {
                   setSelectedCompetenciaId(id);
                   setSelectedContratoId(competencias.find((c) => c.id === id)?.contrato_id ?? null);
@@ -221,7 +223,7 @@ function Shell() {
                 currentUser={currentUser}
                 competencias={competencias}
                 activeCompetenciaId={selectedCompetenciaId}
-                onRefreshAll={loadInitialData}
+                onRefreshAll={atualizarDados}
                 subtab={activeSubtab}
                 filtro={activeFiltro}
               />
@@ -246,7 +248,7 @@ function Shell() {
                 <ImportExportView
                   competencia={selectedCompetencia}
                   currentUser={currentUser}
-                  onRefreshQuadro={loadInitialData}
+                  onRefreshQuadro={atualizarDados}
                 />
               </div>
             )}

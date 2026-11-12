@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import type { Express, Request } from 'express';
 import * as XLSX from 'xlsx';
 import { db } from './db';
+import { nomeAcao, nomeEntidade, resumirValor } from '../lib/auditoria';
+import { fmtDataHora } from '../lib/format';
 import {
   COOKIE_NAME,
   criarSessao,
@@ -337,24 +339,26 @@ export function registerAdminRoutes(app: Express) {
     const { sql, params } = filtrosAuditoria(req.query);
     const rows = db.prepare(`SELECT * FROM audit_logs ${sql} ORDER BY created_at DESC LIMIT 50000`).all(...params) as any[];
     const ws = XLSX.utils.json_to_sheet(
-      rows.map((r) => ({
-        'Data/hora (UTC)': r.created_at,
-        Usuário: r.user_nome,
-        Perfil: r.user_perfil ?? '',
-        IP: r.ip ?? '',
-        Ação: r.acao,
-        Entidade: r.entidade,
-        'ID da entidade': r.entidade_id,
-        'Valor anterior': r.valor_anterior ?? '',
-        'Valor novo': r.valor_novo ?? '',
-        Justificativa: r.justificativa ?? '',
-      }))
+      rows.map((r) => {
+        const txt = (j?: string | null) => resumirValor(j).map((i) => (i.campo ? `${i.campo}: ${i.valor}` : i.valor)).join(' · ');
+        return {
+          'Data e hora': fmtDataHora(r.created_at),
+          'Quem fez': r.user_nome,
+          Perfil: r.user_perfil === 'dev' ? 'Administrador' : r.user_perfil ? 'Usuário padrão' : '',
+          'O que foi feito': nomeAcao(r.acao),
+          Sobre: nomeEntidade(r.entidade),
+          Antes: txt(r.valor_anterior),
+          Depois: txt(r.valor_novo),
+          Motivo: r.justificativa ?? '',
+        };
+      })
     );
+    ws['!cols'] = [{ wch: 18 }, { wch: 24 }, { wch: 16 }, { wch: 42 }, { wch: 22 }, { wch: 50 }, { wch: 50 }, { wch: 40 }];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Auditoria');
+    XLSX.utils.book_append_sheet(wb, ws, 'Histórico');
     const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename=Auditoria_Meta_Auditoria.xlsx');
+    res.setHeader('Content-Disposition', 'attachment; filename=Historico_de_alteracoes.xlsx');
     res.send(buf);
   });
 }

@@ -9,6 +9,8 @@ import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/re
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
 import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
 import { gerarMetasDoVinculo, limparPopulacao } from './src/server/vinculos';
+import { registerVisaoGeralRoutes } from './src/server/visaoGeral';
+import { registerExportRoutes } from './src/server/exportacao';
 import { registerCadastrosRoutes } from './src/server/routes-cadastros';
 import { isCargoAcs } from './src/domain/acs';
 import { bootstrapDev, requireAuth, requireJsonMutation } from './src/server/auth';
@@ -1324,129 +1326,11 @@ app.get('/api/dashboard/stats', (req, res) => {
 });
 
 // 10. Export XLSX
-app.get('/api/export/xlsx', (req, res) => {
-  const { competencia_id } = req.query;
-  const compId = (competencia_id as string) || '2026-01';
-
-  const comp = db.prepare('SELECT * FROM competencias WHERE id = ?').get(compId) as any;
-  if (!comp) return res.status(404).send('Competência não encontrada');
-
-  const rows = db.prepare(`
-    SELECT
-      u.nome as Unidade,
-      t.nome as Equipe,
-      c.nome as Cargo,
-      p.nome_completo as Profissional,
-      CASE WHEN c.is_acs = 1 THEN ap.populacao ELSE NULL END as Populacao_ACS,
-      v.carga_horaria as Carga_Horaria,
-      vm.descricao_atividade as Atividade,
-      vm.quantidade_referencia as Meta_Referencia,
-      vm.periodicidade as Periodicidade,
-      vm.meta_mensal as Meta_Mensal,
-      (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 1) as Prod_S1,
-      (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 2) as Prod_S2,
-      (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 3) as Prod_S3,
-      (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 4) as Prod_S4
-    FROM vinculos_mensais v
-    JOIN units u ON u.id = v.unit_id
-    LEFT JOIN teams t ON t.id = v.team_id
-    JOIN cargos c ON c.id = v.cargo_id
-    JOIN professionals p ON p.id = v.professional_id
-    LEFT JOIN acs_populacao ap ON ap.vinculo_id = v.id
-    JOIN vinculo_metas vm ON vm.vinculo_id = v.id
-    WHERE v.competencia_id = ?
-    ORDER BY u.nome, c.nome, p.nome_completo, vm.ordem
-  `).all(compId) as any[];
-
-  // Process rows with authoritative calculations
-  const exportData = rows.map((r) => {
-    const proj = calculateRedistribution({
-      metaMensal: r.Meta_Mensal,
-      producaoS1: r.Prod_S1,
-      producaoS2: r.Prod_S2,
-      producaoS3: r.Prod_S3,
-      producaoS4: r.Prod_S4,
-    });
-
-    return {
-      Unidade: r.Unidade,
-      Equipe: r.Equipe || 'Geral da Unidade',
-      Cargo: r.Cargo,
-      Profissional: r.Profissional,
-      'População Vinculada (ACS)': r.Populacao_ACS !== null && r.Populacao_ACS !== undefined ? r.Populacao_ACS : 'Não informada',
-      'Carga Horária': `${r.Carga_Horaria}h`,
-      Atividade: r.Atividade,
-      'Meta de Referência': r.Meta_Referencia ?? '-',
-      Periodicidade: r.Periodicidade,
-      'Meta Mensal': r.Meta_Mensal,
-      'Meta S1': proj.metaS1,
-      'Produção S1': proj.producaoS1 ?? '',
-      'Meta S2': proj.metaS2,
-      'Produção S2': proj.producaoS2 ?? '',
-      'Meta S3': proj.metaS3,
-      'Produção S3': proj.producaoS3 ?? '',
-      'Meta S4': proj.metaS4,
-      'Produção S4': proj.producaoS4 ?? '',
-      'Produção Mensal': proj.producaoMensal,
-      'Falta Cumprir': proj.faltaCumprir,
-      'Cumprimento (%)': proj.cumprimentoPercentual !== null ? `${Math.round(proj.cumprimentoPercentual)}%` : '-',
-    };
-  });
-
-  const ws = XLSX.utils.json_to_sheet(exportData);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, comp.nome.replace('/', '-'));
-
-  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename=Producao_${comp.id}_Ubatuba.xlsx`);
-  res.send(buf);
-});
-
-// 11. Download Template XLSX
-app.get('/api/export/template', (req, res) => {
-  const templateData = [
-    {
-      'Competência (AAAA-MM)': '2026-01',
-      'Nome da Unidade': 'UBS Perequê-Açu',
-      'Nome da Equipe': 'Equipe ESF Perequê-Açu I',
-      'Nome do Profissional': 'Luciana Aparecida dos Santos',
-      'Cargo': 'Agente Comunitário de Saúde',
-      'População Vinculada (ACS)': 720,
-      'Atividade': 'Visita domiciliar',
-      'Produção S1': 40,
-      'Produção S2': 38,
-      'Produção S3': 42,
-      'Produção S4': 40,
-    },
-    {
-      'Competência (AAAA-MM)': '2026-01',
-      'Nome da Unidade': 'UBS Perequê-Açu',
-      'Nome da Equipe': 'Equipe ESF Perequê-Açu I',
-      'Nome do Profissional': 'Dr. Carlos Eduardo Meirelles',
-      'Cargo': 'Médico da ESF',
-      'População Vinculada (ACS)': '',
-      'Atividade': 'Consultas médicas agendadas e demanda espontânea',
-      'Produção S1': 80,
-      'Produção S2': 75,
-      'Produção S3': 85,
-      'Produção S4': 80,
-    },
-  ];
-
-  const ws = XLSX.utils.json_to_sheet(templateData);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Modelo_Lancamento');
-  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', 'attachment; filename=Modelo_Lancamento_Producao_Ubatuba.xlsx');
-  res.send(buf);
-});
-
 // Cadastros: cargos, edição de vínculos, exclusão em cascata e enquadramentos.
 // Registrado depois das rotas acima para que /api/vinculos/meta não seja capturado por /api/vinculos/:id.
 registerCadastrosRoutes(app);
+registerExportRoutes(app);
+registerVisaoGeralRoutes(app);
 
 // ==========================================
 // STATIC ASSETS & VITE DEV SERVER INTEGRATION

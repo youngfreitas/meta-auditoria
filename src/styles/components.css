@@ -385,8 +385,8 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 /* Login */
 .ma-login { position: relative; overflow: hidden; min-height: 100vh; min-height: 100dvh;
   background:
-    radial-gradient(60% 50% at 85% 0%, color-mix(in srgb, var(--ma-teal-400) 28%, transparent), transparent 70%),
-    radial-gradient(50% 45% at 0% 100%, color-mix(in srgb, var(--ma-teal-700) 22%, transparent), transparent 70%),
+    radial-gradient(60% 50% at 85% 0%, color-mix(in srgb, var(--ma-teal-400) 16%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 0% 100%, color-mix(in srgb, var(--ma-teal-700) 12%, transparent), transparent 70%),
     var(--ma-bg); }
 .ma-login__marca { position: absolute; right: -80px; bottom: -60px; width: min(520px, 70vw); opacity: 0.07; pointer-events: none; filter: grayscale(0.3); }
 .ma-login__logos { display: flex; align-items: center; justify-content: center; gap: var(--ma-space-5); margin-bottom: var(--ma-space-6); }

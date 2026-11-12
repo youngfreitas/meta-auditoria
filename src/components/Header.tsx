@@ -38,7 +38,7 @@ export function Header({
   const groups: NavMenuGroup[] = [
     { id: 'operacao', label: 'Operação', icon: 'clipboard-check', items: [
       { id: 'acompanhamento', label: 'Acompanhamento', icon: 'clipboard-check' },
-      { id: 'dashboard', label: 'Painel geral', icon: 'layout-dashboard' },
+      { id: 'dashboard', label: 'Visão geral', icon: 'layout-dashboard' },
     ] },
     { id: 'gestao', label: 'Gestão', icon: Layers, items: [
       { id: 'contratos', label: 'Contratos e convênios', icon: 'file-text' },
