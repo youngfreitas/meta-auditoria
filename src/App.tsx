@@ -45,6 +45,8 @@ function AuthGate() {
 function Shell() {
   const { user: currentUser, isDev } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('acompanhamento');
+  const [activeSubtab, setActiveSubtab] = useState<string | undefined>(undefined);
+  const [activeFiltro, setActiveFiltro] = useState<string | undefined>(undefined);
   const [competencias, setCompetencias] = useState<Competencia[]>([]);
   const [selectedCompetenciaId, setSelectedCompetenciaId] = useState<string>('2026-01');
   const [showTrocarSenha, setShowTrocarSenha] = useState<boolean>(false);
@@ -110,8 +112,10 @@ function Shell() {
     }
   }, [selectedCompetenciaId]);
 
-  const handleNavigateTab = (tab: string, _subtab?: string, _filtro?: string) => {
+  const handleNavigateTab = (tab: string, subtab?: string, filtro?: string) => {
     setActiveTab(tab);
+    setActiveSubtab(subtab);
+    setActiveFiltro(filtro);
   };
 
   useEffect(() => {
@@ -124,7 +128,8 @@ function Shell() {
     <div className="ma-page min-h-screen text-ink flex flex-col font-sans">
       <Header
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        activeSubtab={activeSubtab}
+        onNavigate={handleNavigateTab}
         competencias={competencias}
         selectedCompetenciaId={selectedCompetenciaId}
         onSelectCompetencia={setSelectedCompetenciaId}
@@ -161,7 +166,7 @@ function Shell() {
             {activeTab === 'dashboard' && (
               <DashboardView
                 competencia={selectedCompetencia}
-                onGoToAcompanhamento={() => setActiveTab('acompanhamento')}
+                onGoToAcompanhamento={() => handleNavigateTab('acompanhamento')}
               />
             )}
 
@@ -173,7 +178,7 @@ function Shell() {
                 onRefresh={loadInitialData}
                 onSelectCompetencia={(id) => {
                   setSelectedCompetenciaId(id);
-                  setActiveTab('acompanhamento');
+                  handleNavigateTab('acompanhamento');
                 }}
               />
             )}
@@ -185,6 +190,8 @@ function Shell() {
                 competencias={competencias}
                 activeCompetenciaId={selectedCompetenciaId}
                 onRefreshAll={loadInitialData}
+                subtab={activeSubtab}
+                filtro={activeFiltro}
               />
             )}
 

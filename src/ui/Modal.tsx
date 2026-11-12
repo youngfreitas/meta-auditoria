@@ -21,12 +21,15 @@ export interface ModalProps {
 export function Modal({ open = true, title, subtitle, onClose, children, footer, size = 'md', dismissible = true, className }: ModalProps) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  // onClose em ref: lambdas inline não podem reexecutar o efeito (e roubar o foco a cada render).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && dismissible) onClose();
+      if (e.key === 'Escape' && dismissible) onCloseRef.current();
       if (e.key === 'Tab' && ref.current) {
         const f = ref.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
         if (!f.length) return;
@@ -37,7 +40,7 @@ export function Modal({ open = true, title, subtitle, onClose, children, footer,
     };
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); prev?.focus?.(); };
-  }, [open, dismissible, onClose]);
+  }, [open, dismissible]);
   if (!open) return null;
   return (
     <div className="ma-modal__overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && dismissible) onClose(); }}>

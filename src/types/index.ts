@@ -217,6 +217,75 @@ export interface Professional {
   nome_completo: string;
   situacao: 'ativo' | 'inativo';
   vinculos_count?: number;
+  enquadramentos_count?: number;
+}
+
+export interface Enquadramento {
+  id: string;
+  professional_id: string;
+  contract_id: string;
+  termo_referencia_id?: string | null;
+  aditivo_id?: string | null;
+  apostilamento_id?: string | null;
+  plano_trabalho_ref?: string | null;
+  data_inicio?: string | null;
+  data_fim?: string | null;
+  observacao?: string | null;
+  contrato_titulo?: string;
+  tr_numero?: string | null;
+  aditivo_numero?: string | null;
+  aditivo_tipo?: string | null;
+  apostilamento_numero?: string | null;
+  apostilamento_tipo?: string | null;
+}
+
+export interface ProfissionalEnquadrado {
+  id: string;
+  professional_id: string;
+  professional_nome: string;
+  situacao: string;
+  data_inicio?: string | null;
+  data_fim?: string | null;
+  plano_trabalho_ref?: string | null;
+  tr_numero?: string | null;
+  aditivo_numero?: string | null;
+  apostilamento_numero?: string | null;
+}
+
+export type TipoCadastro = 'unidade' | 'equipe' | 'cargo' | 'profissional';
+
+export interface ImpactoExclusao {
+  nome: string;
+  equipes: number;
+  vinculos: number;
+  vinculos_sem_equipe: number;
+  metas: number;
+  producoes: number;
+  populacoes: number;
+  enquadramentos: number;
+  itens_plano: number;
+  competencias_encerradas: { id: string; nome: string }[];
+  bloqueado: boolean;
+  motivo: string | null;
+}
+
+export interface Vinculo {
+  id: string;
+  competencia_id: string;
+  competencia_nome: string;
+  competencia_estado: string;
+  professional_id: string;
+  professional_nome: string;
+  unit_id: string;
+  unit_nome: string;
+  team_id?: string | null;
+  team_nome?: string | null;
+  cargo_id: string;
+  cargo_nome: string;
+  cargo_cbo?: string | null;
+  cargo_is_acs: number;
+  carga_horaria: number;
+  acs_populacao?: number | null;
 }
 
 export interface AtividadeCalculada {

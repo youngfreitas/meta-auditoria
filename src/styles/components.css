@@ -330,3 +330,52 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
   .ma-table .is-numeric { text-align: left; }
   .ma-table td > .flex { justify-content: flex-start; }
 }
+
+/* Menu principal: grupos em menus suspensos (lg+) ou painel com hambúrguer */
+.ma-nav { position: relative; min-width: 0; flex: 1; display: flex; justify-content: center; }
+.ma-nav__bar { display: none; list-style: none; margin: 0; padding: 0; gap: var(--ma-space-1); align-items: center; }
+.ma-nav__group { position: relative; }
+.ma-nav__trigger {
+  display: inline-flex; align-items: center; gap: var(--ma-space-2); height: 40px; padding: 0 var(--ma-space-3);
+  border: 1px solid transparent; border-radius: var(--ma-radius-full); background: transparent; color: var(--ma-ink-muted);
+  font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.ma-nav__trigger:hover, .ma-nav__trigger.is-open { background: var(--ma-surface-sunken); color: var(--ma-ink); }
+.ma-nav__trigger.is-active { background: var(--ma-accent-soft); color: var(--ma-accent-ink); }
+.ma-nav__trigger:focus-visible, .ma-nav__burger:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ma-surface), 0 0 0 4px var(--ma-focus-ring); }
+.ma-nav__current { display: none; font-weight: 500; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 1536px) { .ma-nav__current { display: inline; } }
+.ma-nav__chev { transition: transform 160ms ease; }
+.ma-nav__trigger.is-open .ma-nav__chev { transform: rotate(180deg); }
+.ma-nav__menu { left: 0; right: auto; width: 272px; }
+.ma-nav__item.is-active { background: var(--ma-accent-soft); color: var(--ma-accent-ink); font-weight: 600; }
+.ma-nav__section { padding: var(--ma-space-3) var(--ma-space-3) var(--ma-space-1); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ma-ink-subtle); }
+.ma-nav__badge {
+  min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--ma-radius-full); font-size: 11px; line-height: 16px; font-weight: 700; background: var(--ma-warning-soft); color: var(--ma-warning);
+}
+.ma-nav__badge.is-danger { background: var(--ma-danger-soft); color: var(--ma-danger); }
+.ma-nav__burger {
+  display: inline-flex; align-items: center; gap: var(--ma-space-2); height: 40px; padding: 0 var(--ma-space-4); position: relative;
+  border: 1px solid var(--ma-line); border-radius: var(--ma-radius-full); background: var(--ma-surface); color: var(--ma-ink);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.ma-nav__dot { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--ma-danger); }
+.ma-nav__panel {
+  position: fixed; top: 72px; left: 16px; right: 16px; z-index: 50; max-width: 380px; max-height: calc(100vh - 88px); overflow-y: auto;
+  padding: var(--ma-space-2); background: var(--ma-surface); border: 1px solid var(--ma-line); border-radius: var(--ma-radius-lg); box-shadow: var(--ma-shadow-lg);
+}
+.ma-nav__panelhead { display: flex; align-items: center; gap: var(--ma-space-2); padding: var(--ma-space-3) var(--ma-space-3) var(--ma-space-1); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ma-ink-subtle); }
+.ma-nav__panelextra { display: flex; align-items: center; gap: var(--ma-space-2); flex-wrap: wrap; padding: var(--ma-space-3); border-top: 1px solid var(--ma-line); margin-top: var(--ma-space-2); }
+.ma-nav__panelgroup + .ma-nav__panelgroup { border-top: 1px solid var(--ma-line); margin-top: var(--ma-space-2); }
+@media (min-width: 1100px) {
+  .ma-nav__bar { display: flex; }
+  .ma-nav__burger, .ma-nav__panel { display: none; }
+}
+@media (max-width: 1099px) {
+  .ma-nav { justify-content: flex-start; }
+}
+
+.ma-tabs-scroll { overflow-x: auto; max-width: 100%; scrollbar-width: thin; }
+.ma-tabs-scroll .ma-tabs { min-width: max-content; }

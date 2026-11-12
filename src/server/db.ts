@@ -166,6 +166,26 @@ export function initDatabase() {
       FOREIGN KEY (competencia_id) REFERENCES competencias(id)
     );
 
+    CREATE TABLE IF NOT EXISTS profissional_enquadramentos (
+      id TEXT PRIMARY KEY,
+      professional_id TEXT NOT NULL,
+      contract_id TEXT NOT NULL,
+      termo_referencia_id TEXT,
+      aditivo_id TEXT,
+      apostilamento_id TEXT,
+      plano_trabalho_ref TEXT,
+      data_inicio TEXT,
+      data_fim TEXT,
+      observacao TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (professional_id) REFERENCES professionals(id) ON DELETE CASCADE,
+      FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE,
+      FOREIGN KEY (termo_referencia_id) REFERENCES contract_termo_referencia(id) ON DELETE SET NULL,
+      FOREIGN KEY (aditivo_id) REFERENCES contract_aditivos(id) ON DELETE SET NULL,
+      FOREIGN KEY (apostilamento_id) REFERENCES contract_apostilamentos(id) ON DELETE SET NULL
+    );
+
     CREATE TABLE IF NOT EXISTS meta_modelos (
       id TEXT PRIMARY KEY,
       versao TEXT NOT NULL,
@@ -395,6 +415,16 @@ export function initDatabase() {
     }
   } catch (err) {
     console.error('Erro na sincronização pós-migração:', err);
+  }
+
+  // População vinculada só existe para ACS (CBO 515105): is_acs sempre deriva do CBO.
+  try {
+    db.exec(`UPDATE cargos SET is_acs = CASE WHEN TRIM(COALESCE(cbo, '')) = '515105' THEN 1 ELSE 0 END`);
+    db.exec(`DELETE FROM acs_populacao WHERE vinculo_id IN (
+      SELECT v.id FROM vinculos_mensais v JOIN cargos c ON c.id = v.cargo_id WHERE c.is_acs = 0
+    )`);
+  } catch (err) {
+    console.error('Erro ao normalizar cargos ACS:', err);
   }
 
   seedInitialData();

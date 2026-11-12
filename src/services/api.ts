@@ -5,6 +5,11 @@ import {
   Competencia,
   Contract,
   DashboardStats,
+  Enquadramento,
+  ImpactoExclusao,
+  ProfissionalEnquadrado,
+  TipoCadastro,
+  Vinculo,
   InconsistenciasResumo,
   Professional,
   Sessao,
@@ -179,13 +184,36 @@ export const api = {
 
   getCargos: (): Promise<Cargo[]> => request('/api/cargos'),
 
+  salvarCargo: (cargo: { id?: string; nome: string; cbo: string }) =>
+    request('/api/cargos', { method: 'POST', body: cargo, erro: 'Erro ao salvar cargo' }),
+
+  // Exclusão em cascata com confirmação digitada
+  getImpactoExclusao: (tipo: TipoCadastro, id: string): Promise<ImpactoExclusao> =>
+    request(`/api/cadastros/${tipo}/${id}/impacto`, { erro: 'Erro ao calcular impacto da exclusão' }),
+
+  excluirCadastro: (tipo: TipoCadastro, id: string, confirmacao: string) =>
+    request(`/api/cadastros/${tipo}/${id}`, { method: 'DELETE', body: { confirmacao }, erro: 'Erro ao excluir' }),
+
+  // Enquadramento contratual do profissional
+  getEnquadramentos: (profissionalId: string): Promise<Enquadramento[]> =>
+    request(`/api/profissionais/${profissionalId}/enquadramentos`),
+
+  salvarEnquadramento: (profissionalId: string, data: Partial<Enquadramento>) =>
+    request(`/api/profissionais/${profissionalId}/enquadramentos`, { method: 'POST', body: data, erro: 'Erro ao salvar enquadramento' }),
+
+  excluirEnquadramento: (id: string) =>
+    request(`/api/enquadramentos/${id}`, { method: 'DELETE', erro: 'Erro ao remover enquadramento' }),
+
+  getProfissionaisDoContrato: (contratoId: string): Promise<ProfissionalEnquadrado[]> =>
+    request(`/api/contratos/${contratoId}/profissionais`),
+
   getProfissionais: (): Promise<Professional[]> => request('/api/profissionais'),
 
   createOrUpdateProfissional: (prof: SemAutor<{ id?: string; nome_completo: string; situacao?: string }>) =>
     request('/api/profissionais', { method: 'POST', body: prof, erro: 'Erro ao salvar profissional' }),
 
   // Vínculos Mensais (Unidade / Equipe / Cargo / Competência)
-  getVinculos: (params?: { competencia_id?: string; professional_id?: string }) =>
+  getVinculos: (params?: { competencia_id?: string; professional_id?: string }): Promise<Vinculo[]> =>
     request(`/api/vinculos${qs({ ...params })}`),
 
   createVinculo: (data: SemAutor<{
@@ -197,6 +225,14 @@ export const api = {
     carga_horaria?: number;
     acs_populacao?: number | null;
   }>) => request('/api/vinculos', { method: 'POST', body: data, erro: 'Erro ao vincular profissional' }),
+
+  updateVinculo: (id: string, data: SemAutor<{
+    unit_id: string;
+    team_id?: string | null;
+    cargo_id: string;
+    carga_horaria?: number;
+    acs_populacao?: number | null;
+  }>) => request(`/api/vinculos/${id}`, { method: 'PUT', body: data, erro: 'Erro ao editar vínculo' }),
 
   deleteVinculo: (vinculoId: string, _user?: Autor) =>
     request(`/api/vinculos/${vinculoId}`, { method: 'DELETE', erro: 'Erro ao remover vínculo' }),

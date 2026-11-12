@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ProfissionaisEnquadrados } from './cadastros/ProfissionaisEnquadrados';
 import {
   FileText,
   Calendar,
@@ -862,6 +863,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     </div>
                   )}
                 </div>
+                <ProfissionaisEnquadrados contratoId={selectedContract.id} />
               </div>
             )}
 
