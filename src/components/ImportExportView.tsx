@@ -318,7 +318,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
               </button>
             </div>
 
-            <div className="overflow-x-auto border border-line rounded-md">
+            <div className="border border-line rounded-md">
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface-sunken text-ink-muted font-semibold border-b border-line">
                   <tr>

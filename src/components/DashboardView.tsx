@@ -173,7 +173,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="w-full">
           <table className="w-full text-left text-xs border border-line rounded-md overflow-hidden">
             <thead className="bg-surface-sunken text-ink-muted font-semibold">
               <tr>

@@ -667,7 +667,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
         </div>
 
         {/* Contract Selector Tabs */}
-        <div className="px-5 pt-3 border-b border-line flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div className="px-5 pt-3 border-b border-line flex items-center gap-2 flex-wrap">
           {contracts.map((c) => {
             const isSelected = c.id === selectedContract?.id;
             return (
@@ -694,7 +694,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
           <div>
             {/* Sub-tabs inside selected contract */}
             <div className="px-5 pt-2 border-b border-line bg-surface-sunken/30 flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center space-x-1 sm:space-x-2 overflow-x-auto no-scrollbar">
+              <div className="flex items-center space-x-1 sm:space-x-2 flex-wrap">
                 {[
                   { id: 'visao_geral', label: 'Visão Geral', icon: Info },
                   { id: 'termo_referencia', label: 'Termo de Referência (TR)', icon: ScrollText, badge: tr ? 'OK' : undefined },
@@ -1380,7 +1380,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   </button>
                 </div>
 
-                <div className="overflow-x-auto border border-line rounded-md">
+                <div className="border border-line rounded-md">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-surface-sunken text-ink-muted border-b border-line">
                       <tr>
@@ -1578,8 +1578,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 1: CONTRATO (CRIAR / EDITAR) */}
       {showContractModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <FileText className="w-4 h-4 text-accent-ink" />
@@ -1765,8 +1765,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 2: TERMO DE REFERÊNCIA (TR) */}
       {showTrModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-2xl w-full border border-line shadow-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-2xl w-full border border-line shadow-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <ScrollText className="w-5 h-5 text-accent-ink" />
@@ -1904,8 +1904,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 3: TERMO ADITIVO */}
       {showAditivoModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <FileSignature className="w-5 h-5 text-accent-ink" />
@@ -2082,8 +2082,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 4: TERMO DE APOSTILAMENTO */}
       {showApostilamentoModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <BookmarkCheck className="w-5 h-5 text-warning" />
@@ -2232,8 +2232,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 5: ADICIONAR META AO PLANO */}
       {showMetaModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-lg w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-lg w-full border border-line shadow-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <Target className="w-4 h-4 text-accent-ink" />
@@ -2358,8 +2358,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 6: CRIAR NOVA COMPETÊNCIA */}
       {showCompModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-accent-ink" />
@@ -2429,8 +2429,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 7: COPIAR CONFIGURAÇÃO */}
       {showCopyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <Copy className="w-4 h-4 text-accent-ink" />
@@ -2490,8 +2490,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 8: STATUS DA COMPETÊNCIA */}
       {statusModalComp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
             <h3 className="text-base font-bold text-ink flex items-center gap-2">
               <Calendar className="w-4 h-4 text-accent-ink" />
               Alterar Estado de {statusModalComp.nome}

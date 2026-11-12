@@ -269,11 +269,11 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 .ma-field--grow { flex: 1; }
 
 .ma-modal__overlay {
-  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  position: fixed; inset: 0; z-index: 60; display: flex; overflow-y: auto;
   padding: var(--ma-space-4); background: rgba(3, 49, 46, 0.45); backdrop-filter: blur(4px);
 }
 .ma-modal {
-  width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; outline: none;
+  width: 100%; margin: auto; display: flex; flex-direction: column; outline: none;
   background: var(--ma-surface); border: 1px solid var(--ma-line); border-radius: var(--ma-radius-xl);
   box-shadow: var(--ma-shadow-lg);
 }
@@ -281,12 +281,12 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 .ma-modal--lg { max-width: 760px; } .ma-modal--xl { max-width: 1040px; }
 .ma-modal__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ma-space-4); padding: var(--ma-space-6) var(--ma-space-6) var(--ma-space-4); }
 .ma-modal__title { margin: 0; font-family: var(--ma-font-display); font-size: 20px; line-height: 28px; font-weight: 600; color: var(--ma-ink); }
-.ma-modal__body { padding: 0 var(--ma-space-6) var(--ma-space-6); overflow-y: auto; display: flex; flex-direction: column; gap: var(--ma-space-4); }
+.ma-modal__body { padding: 0 var(--ma-space-6) var(--ma-space-6); display: flex; flex-direction: column; gap: var(--ma-space-4); }
 .ma-modal__foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--ma-space-3); padding: var(--ma-space-4) var(--ma-space-6) var(--ma-space-6); border-top: 1px solid var(--ma-line); }
 
-.ma-table__wrap { overflow-x: auto; background: var(--ma-surface); border: 1px solid var(--ma-line); border-radius: var(--ma-radius-lg); }
+.ma-table__wrap { overflow: visible; background: var(--ma-surface); border: 1px solid var(--ma-line); border-radius: var(--ma-radius-lg); }
 .ma-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; color: var(--ma-ink); }
-.ma-table th { text-align: left; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ma-ink-muted); padding: var(--ma-space-3) var(--ma-space-4); background: var(--ma-surface-sunken); border-bottom: 1px solid var(--ma-line); white-space: nowrap; }
+.ma-table th { white-space: normal; text-align: left; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ma-ink-muted); padding: var(--ma-space-3) var(--ma-space-4); background: var(--ma-surface-sunken); border-bottom: 1px solid var(--ma-line); }
 .ma-table td { padding: var(--ma-space-3) var(--ma-space-4); border-bottom: 1px solid var(--ma-line); vertical-align: middle; }
 .ma-table tbody tr:last-child td { border-bottom: 0; }
 .ma-table tbody tr:hover td { background: var(--ma-surface-sunken); }
@@ -313,3 +313,20 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 }
 .ma-menuitem:hover { background: var(--ma-surface-sunken); }
 .ma-menuitem:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ma-surface), 0 0 0 4px var(--ma-focus-ring); }
+
+/* NavDock com legendas: itens com ícone + nome, quebrando em linhas (sem rolagem) */
+.ma-dock--labeled { flex-wrap: wrap; justify-content: center; border-radius: var(--ma-radius-xl); max-width: 100%; }
+.ma-dock--labeled .ma-dock__item { width: auto; height: 40px; padding: 0 var(--ma-space-4); gap: var(--ma-space-2); }
+.ma-dock__label { font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.ma-dock--labeled .ma-dock__badge { position: static; margin-left: 2px; }
+
+/* Telas estreitas: tabelas viram cartões empilhados (sem rolagem horizontal) */
+@media (max-width: 720px) {
+  .ma-table, .ma-table tbody, .ma-table tr, .ma-table td { display: block; width: 100%; box-sizing: border-box; }
+  .ma-table thead { display: none; }
+  .ma-table tr { border-bottom: 1px solid var(--ma-line); padding: var(--ma-space-2) 0; }
+  .ma-table tbody tr:last-child { border-bottom: 0; }
+  .ma-table td { border: 0; padding: var(--ma-space-1) var(--ma-space-4); }
+  .ma-table .is-numeric { text-align: left; }
+  .ma-table td > .flex { justify-content: flex-start; }
+}

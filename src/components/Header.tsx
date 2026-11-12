@@ -53,7 +53,6 @@ export function Header({
     // Administração só aparece para o perfil dev (o servidor também exige dev).
     ...(isDev ? [{ id: 'administracao', label: 'Administração', icon: 'shield-check' as const }] : []),
   ];
-  const ativo = items.find((i) => i.id === activeTab);
   const estado = selectedComp ? ESTADOS[selectedComp.estado] : undefined;
 
   return (
@@ -104,8 +103,7 @@ export function Header({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
           <div className="flex items-center gap-3 min-w-0">
-            <NavDock items={items} value={activeTab} onChange={setActiveTab} />
-            <span className="hidden md:block text-title text-ink truncate">{ativo?.label}</span>
+            <NavDock items={items} value={activeTab} onChange={setActiveTab} showLabels />
           </div>
           <div className="sm:hidden flex items-center gap-2">
             <Select aria-label="Competência ativa" fieldClassName="!min-w-[150px]" className="!h-10" value={selectedCompetenciaId} onChange={(e) => onSelectCompetencia(e.target.value)}>

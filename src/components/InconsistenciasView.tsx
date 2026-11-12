@@ -269,7 +269,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
       {/* Filter and Search Bar */}
       <div className="bg-surface rounded-lg p-4 border border-line shadow-sm space-y-3">
         {/* Category Buttons */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex items-center gap-1.5 flex-wrap pb-1">
           <span className="text-xs font-bold text-ink-subtle mr-1 flex items-center gap-1 shrink-0">
             <Filter className="w-3.5 h-3.5" />
             <span>Categoria:</span>

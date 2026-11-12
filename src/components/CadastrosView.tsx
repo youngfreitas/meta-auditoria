@@ -231,7 +231,7 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
         )}
 
         {/* Sub-tabs buttons */}
-        <div className="flex border-b border-line space-x-2">
+        <div className="flex flex-wrap border-b border-line gap-x-2">
           {[
             { id: 'unidades', label: 'Unidades / Estabelecimentos', icon: Building2, count: unidades.length },
             { id: 'equipes', label: 'Equipes (INE)', icon: Users2, count: equipes.length },
@@ -487,8 +487,8 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
 
       {/* Modal Unidade */}
       {showUnitModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
             <h3 className="text-base font-bold text-ink">
               {unitForm.id ? 'Editar Unidade' : 'Cadastrar Nova Unidade'}
             </h3>
@@ -551,8 +551,8 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
 
       {/* Modal Equipe */}
       {showTeamModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
             <h3 className="text-base font-bold text-ink">
               {teamForm.id ? 'Editar Equipe' : 'Cadastrar Nova Equipe'}
             </h3>
@@ -621,8 +621,8 @@ export const CadastrosView: React.FC<CadastrosViewProps> = ({
 
       {/* Modal Profissional */}
       {showProfModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-          <div className="bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
             <h3 className="text-base font-bold text-ink">
               {profForm.id ? 'Editar Profissional' : 'Novo Profissional'}
             </h3>

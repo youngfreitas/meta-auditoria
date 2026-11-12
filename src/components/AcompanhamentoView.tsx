@@ -503,7 +503,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                     Metas Coletivas da Equipe (Cadastradas uma única vez por equipe)
                   </h4>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="w-full">
                   <table className="w-full text-left text-xs border border-warning/30 rounded-md overflow-hidden">
                     <thead className="bg-warning-soft/60 text-warning font-semibold">
                       <tr>
@@ -776,7 +776,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                         ) : (
                           <>
                             {/* Desktop Table View (Exact 15 columns requested in Section 6) */}
-                            <div className="hidden lg:block overflow-x-auto">
+                            <div className="hidden lg:block">
                               <table className="w-full text-left text-xs border border-line rounded-md overflow-hidden shadow-sm">
                             <thead className="bg-surface-sunken text-ink font-semibold border-b border-line">
                               <tr>

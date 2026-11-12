@@ -41,8 +41,8 @@ export const AjusteMetaModal: React.FC<AjusteMetaModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-dock/60 backdrop-blur-sm p-4">
-      <div className="bg-surface rounded-lg max-w-lg w-full border border-line shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
+      <div className="m-auto bg-surface rounded-lg max-w-lg w-full border border-line shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between px-6 py-4 border-b border-line">
           <div>
             <h3 className="text-base font-bold text-ink">
