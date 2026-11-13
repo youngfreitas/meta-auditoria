@@ -961,7 +961,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
  ?'bg-success'
  : atv.cumprimentoPercentual >= 50
  ?'bg-primary'
- :'bg-warning'
+ :'bg-warning-strong'
  }`}
                                               style={{ width: `${Math.min(atv.cumprimentoPercentual, 100)}%` }}
                                             />

@@ -1,4 +1,5 @@
 import {
+  UserPerfil,
   AuditFiltro,
   AuditoriaPagina,
   Cargo,
@@ -120,7 +121,7 @@ export const auth = {
     request('/api/auth/trocar-senha', { method: 'POST', body: { senha_atual, nova_senha } }),
 };
 
-export interface NovoUsuario { nome: string; email: string; cargo: string; unidades_autorizadas?: string }
+export interface NovoUsuario { nome: string; email: string; cargo: string; perfil?: UserPerfil; senha?: string; unidades_autorizadas?: string }
 
 export const admin = {
   getUsuarios: () => request<UsuarioAdmin[]>('/api/admin/usuarios'),

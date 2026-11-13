@@ -57,21 +57,21 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
       case 'critica':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-danger-soft text-danger border border-danger/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-danger animate-pulse"></span>
+            <span className="w-1.5 h-1.5 rounded-full bg-danger-strong animate-pulse"></span>
             Crítica • Risco Imediato
           </span>
         );
       case 'alta':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-warning-soft text-warning border border-warning/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-warning"></span>
+            <span className="w-1.5 h-1.5 rounded-full bg-warning-strong"></span>
             Alta • Pendência Operacional
           </span>
         );
       case 'media':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-soft text-warning border border-warning/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-warning"></span>
+            <span className="w-1.5 h-1.5 rounded-full bg-warning-strong"></span>
             Média • Regularização
           </span>
         );
@@ -206,7 +206,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
         >
           <div className="text-[11px] font-bold uppercase tracking-wider text-danger flex items-center justify-between">
             <span>Críticas</span>
-            <span className="w-2 h-2 rounded-full bg-danger animate-pulse"></span>
+            <span className="w-2 h-2 rounded-full bg-danger-strong animate-pulse"></span>
           </div>
           <div className="text-2xl font-black text-danger mt-1">
             {resumo?.criticas || 0}

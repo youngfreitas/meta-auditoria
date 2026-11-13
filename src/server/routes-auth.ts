@@ -209,14 +209,23 @@ export function registerAdminRoutes(app: Express) {
     if (db.prepare('SELECT 1 FROM users WHERE LOWER(email) = ?').get(login)) {
       return res.status(400).json({ error: 'Este login já está em uso.' });
     }
-    const senhaTemp = gerarSenhaTemporaria();
+    const perfil = req.body.perfil ?? 'padrao';
+    if (perfil !== 'padrao' && perfil !== 'dev') return res.status(400).json({ error: 'Selecione um perfil de acesso válido.' });
+    // Senha gerada pelo formulário (aleatória); sem ela, o servidor gera uma. A troca é sempre obrigatória no 1º acesso.
+    let senhaTemp: string;
+    if (req.body.senha !== undefined) {
+      const erroSenha = validarNovaSenha(req.body.senha);
+      if (erroSenha) return res.status(400).json({ error: erroSenha });
+      senhaTemp = req.body.senha;
+    } else {
+      senhaTemp = gerarSenhaTemporaria();
+    }
     const id = `usr-${crypto.randomUUID()}`;
-    // Usuários criados pela interface são sempre "padrao"; o dev nasce só pelo bootstrap.
     db.prepare(
       `INSERT INTO users (id, nome, email, cargo, perfil, senha_hash, trocar_senha, unidades_autorizadas)
-       VALUES (?, ?, ?, ?, 'padrao', ?, 1, ?)`
-    ).run(id, String(req.body.nome).trim(), login, String(req.body.cargo).trim(), hashSenha(senhaTemp), req.body.unidades_autorizadas || '[]');
-    recordAudit(req, 'CADASTRO_USUARIO', 'USER', id, null, { nome: req.body.nome, cargo: req.body.cargo, login });
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
+    ).run(id, String(req.body.nome).trim(), login, String(req.body.cargo).trim(), perfil, hashSenha(senhaTemp), req.body.unidades_autorizadas || '[]');
+    recordAudit(req, 'CADASTRO_USUARIO', 'USER', id, null, { nome: req.body.nome, cargo: req.body.cargo, perfil, login });
     res.status(201).json({ success: true, user: userDto(db.prepare(`SELECT ${USER_PUBLICO} FROM users WHERE id = ?`).get(id)), senha_temporaria: senhaTemp });
   });
 

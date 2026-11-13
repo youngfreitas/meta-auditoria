@@ -2,11 +2,35 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { admin } from '../../services/api';
 import { useAuth } from '../../auth/AuthContext';
 import type { UsuarioAdmin } from '../../types';
-import { Badge, Button, ConfirmDialog, Input, Modal, Table, Td, Th } from '../../ui';
+import { Badge, Button, ConfirmDialog, Input, Modal, Select, Table, Td, Th } from '../../ui';
 import { fmtDataHora } from '../../lib/format';
 
-type Edicao = { id?: string; nome: string; email: string; cargo: string };
+type Perfil = 'padrao' | 'dev';
+type Edicao = { id?: string; nome: string; email: string; cargo: string; perfil: Perfil; senha: string };
+
+const PERFIS: { valor: Perfil; rotulo: string; descricao: string }[] = [
+  { valor: 'padrao', rotulo: 'Padrão', descricao: 'Acompanhamento, cadastros, importação e exportação.' },
+  { valor: 'dev', rotulo: 'Dev (administrador)', descricao: 'Tudo do perfil Padrão, mais a aba Administração.' },
+];
+
+/** Senha aleatória segura (16 caracteres, com maiúsculas, minúsculas, números e símbolos), via CSPRNG do navegador. */
+function gerarSenhaSegura(): string {
+  const grupos = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%&*?+-='];
+  const todos = grupos.join('');
+  const sorteio = (max: number) => {
+    const limite = Math.floor(0x100000000 / max) * max; // evita viés de módulo
+    const buf = new Uint32Array(1);
+    do { crypto.getRandomValues(buf); } while (buf[0] >= limite);
+    return buf[0] % max;
+  };
+  const chars = grupos.map((g) => g[sorteio(g.length)]);
+  while (chars.length < 16) chars.push(todos[sorteio(todos.length)]);
+  for (let i = chars.length - 1; i > 0; i--) { const j = sorteio(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
+  return chars.join('');
+}
 type Acao = { tipo: 'excluir' | 'bloquear' | 'redefinir'; usuario: UsuarioAdmin };
+
+const cargoDoPerfil = (p: Perfil) => PERFIS.find((x) => x.valor === p)!.rotulo;
 
 export function UsuariosView() {
   const { user: eu } = useAuth();
@@ -40,7 +64,7 @@ export function UsuariosView() {
       if (edicao.id) {
         await admin.atualizarUsuario(edicao.id, { nome: edicao.nome, email: edicao.email, cargo: edicao.cargo });
       } else {
-        const r = await admin.criarUsuario({ nome: edicao.nome, email: edicao.email, cargo: edicao.cargo });
+        const r = await admin.criarUsuario({ nome: edicao.nome, email: edicao.email, cargo: cargoDoPerfil(edicao.perfil), perfil: edicao.perfil, senha: edicao.senha });
         setSenhaTemp({ nome: r.user.nome, senha: r.senha_temporaria, novo: true });
       }
       setEdicao(null);
@@ -91,8 +115,8 @@ export function UsuariosView() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body text-ink-muted">{lista.length} usuário(s). Usuários novos entram com perfil padrão e senha temporária.</p>
-        <Button icon="plus" onClick={() => { setErroForm(''); setEdicao({ nome: '', email: '', cargo: '' }); }}>Novo usuário</Button>
+        <p className="text-body text-ink-muted">{lista.length} usuário(s). Usuários novos entram com o perfil escolhido e uma senha temporária aleatória.</p>
+        <Button icon="plus" onClick={() => { setErroForm(''); setEdicao({ nome: '', email: '', cargo: '', perfil: 'padrao', senha: gerarSenhaSegura() }); }}>Novo usuário</Button>
       </div>
 
       {erro ? <p role="alert" className="text-body text-danger">{erro}</p> : null}
@@ -118,7 +142,7 @@ export function UsuariosView() {
                   <Td className="text-caption text-ink-muted whitespace-nowrap">{fmtDataHora(u.ultimo_login)}</Td>
                   <Td>
                     <div className="flex flex-wrap justify-end gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => { setErroForm(''); setEdicao({ id: u.id, nome: u.nome, email: u.email, cargo: u.cargo }); }}>Editar</Button>
+                      <Button size="sm" variant="ghost" onClick={() => { setErroForm(''); setEdicao({ id: u.id, nome: u.nome, email: u.email, cargo: u.cargo, perfil: u.perfil, senha: '' }); }}>Editar</Button>
                       <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'redefinir', usuario: u })}>Redefinir senha</Button>
                       {!u.ativo || u.bloqueado
                         ? <Button size="sm" variant="ghost" onClick={() => desbloquear(u)}>Desbloquear</Button>
@@ -136,11 +160,29 @@ export function UsuariosView() {
       {edicao ? (
         <Modal title={edicao.id ? 'Editar usuário' : 'Novo usuário'} size="md" onClose={() => setEdicao(null)}
           footer={<><Button variant="secondary" onClick={() => setEdicao(null)}>Cancelar</Button>
-            <Button type="submit" form="form-usuario" disabled={ocupado || !edicao.nome.trim() || !edicao.email.trim() || !edicao.cargo.trim()}>Salvar</Button></>}>
+            <Button type="submit" form="form-usuario" disabled={ocupado || !edicao.nome.trim() || !edicao.email.trim() || !edicao.cargo.trim() || (!edicao.id && !edicao.senha)}>Salvar</Button></>}>
           <form id="form-usuario" onSubmit={salvar} className="flex flex-col gap-4" noValidate>
             <Input label="Nome completo" value={edicao.nome} onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })} autoFocus />
             <Input label="Login" value={edicao.email} onChange={(e) => setEdicao({ ...edicao, email: e.target.value })} autoComplete="off" />
-            <Input label="Cargo" value={edicao.cargo} onChange={(e) => setEdicao({ ...edicao, cargo: e.target.value })} error={erroForm || undefined} />
+            {edicao.id ? (
+              <Input label="Cargo" value={edicao.cargo} onChange={(e) => setEdicao({ ...edicao, cargo: e.target.value })} error={erroForm || undefined} />
+            ) : (
+              <>
+                <Select label="Perfil de acesso" value={edicao.perfil} onChange={(e) => setEdicao({ ...edicao, perfil: e.target.value as Perfil, cargo: cargoDoPerfil(e.target.value as Perfil) })}
+                  hint={PERFIS.find((x) => x.valor === edicao.perfil)?.descricao}>
+                  {PERFIS.map((p) => <option key={p.valor} value={p.valor}>{p.rotulo}</option>)}
+                </Select>
+                <div className="flex flex-col gap-2">
+                  <label className="ma-field__label" htmlFor="senha-gerada">Senha temporária</label>
+                  <div className="flex items-center gap-2">
+                    <code id="senha-gerada" className="flex-1 text-title bg-surface-sunken rounded-md px-4 py-3 select-all tracking-wider break-all">{edicao.senha}</code>
+                    <Button type="button" variant="secondary" onClick={() => setEdicao({ ...edicao, senha: gerarSenhaSegura() })}>Gerar outra</Button>
+                  </div>
+                  <span className="text-caption text-ink-muted">Gerada aleatoriamente. Será exibida de novo ao salvar; a troca é obrigatória no primeiro acesso.</span>
+                  {erroForm ? <span role="alert" className="text-caption text-danger">{erroForm}</span> : null}
+                </div>
+              </>
+            )}
           </form>
         </Modal>
       ) : null}

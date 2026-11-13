@@ -175,9 +175,9 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 .ma-progress--sm .ma-progress__track { height: 4px; }
 .ma-progress__fill { height: 100%; border-radius: var(--ma-radius-full); background: var(--ma-chart-strong); transition: width 300ms ease; }
 .ma-progress--warning .ma-progress__track { background: var(--ma-warning-soft); }
-.ma-progress--warning .ma-progress__fill { background: var(--ma-warning); }
+.ma-progress--warning .ma-progress__fill { background: var(--ma-warning-strong); }
 .ma-progress--danger .ma-progress__track { background: var(--ma-danger-soft); }
-.ma-progress--danger .ma-progress__fill { background: var(--ma-danger); }
+.ma-progress--danger .ma-progress__fill { background: var(--ma-danger-strong); }
 
 /* ---------- NavDock ---------- */
 .ma-dock {
@@ -284,7 +284,7 @@ select option, select optgroup { background-color: var(--ma-surface); color: var
 .ma-modal__body { padding: 0 var(--ma-space-6) var(--ma-space-6); display: flex; flex-direction: column; gap: var(--ma-space-4); }
 .ma-modal__foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--ma-space-3); padding: var(--ma-space-4) var(--ma-space-6) var(--ma-space-6); border-top: 1px solid var(--ma-line); }
 
-.ma-table__wrap { overflow: visible; background: var(--ma-surface); border: 1px solid var(--ma-line); border-radius: var(--ma-radius-lg); }
+.ma-table__wrap { overflow: clip; background: var(--ma-surface); border: 1px solid var(--ma-line); border-radius: var(--ma-radius-lg); }
 .ma-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; color: var(--ma-ink); }
 .ma-table th { white-space: normal; text-align: left; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ma-ink-muted); padding: var(--ma-space-3) var(--ma-space-4); background: var(--ma-surface-sunken); border-bottom: 1px solid var(--ma-line); }
 .ma-table td { padding: var(--ma-space-3) var(--ma-space-4); border-bottom: 1px solid var(--ma-line); vertical-align: middle; }
