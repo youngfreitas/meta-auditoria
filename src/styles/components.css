@@ -289,6 +289,11 @@ select option, select optgroup { background-color: var(--ma-surface); color: var
 .ma-table th { white-space: normal; text-align: left; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ma-ink-muted); padding: var(--ma-space-3) var(--ma-space-4); background: var(--ma-surface-sunken); border-bottom: 1px solid var(--ma-line); }
 .ma-table td { padding: var(--ma-space-3) var(--ma-space-4); border-bottom: 1px solid var(--ma-line); vertical-align: middle; }
 .ma-table tbody tr:last-child td { border-bottom: 0; }
+/* Cantos acompanham o arredondamento do quadro sem cortar o conteúdo (overflow continua visível). */
+.ma-table thead tr:first-child th:first-child { border-top-left-radius: calc(var(--ma-radius-lg) - 1px); }
+.ma-table thead tr:first-child th:last-child { border-top-right-radius: calc(var(--ma-radius-lg) - 1px); }
+.ma-table tbody tr:last-child td:first-child { border-bottom-left-radius: calc(var(--ma-radius-lg) - 1px); }
+.ma-table tbody tr:last-child td:last-child { border-bottom-right-radius: calc(var(--ma-radius-lg) - 1px); }
 .ma-table tbody tr:hover td { background: var(--ma-surface-sunken); }
 .ma-table .is-numeric { text-align: right; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
