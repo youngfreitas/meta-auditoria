@@ -32,8 +32,10 @@
   --color-success: var(--ma-success);
   --color-success-soft: var(--ma-success-soft);
   --color-warning: var(--ma-warning);
+  --color-warning-strong: var(--ma-warning-strong);
   --color-warning-soft: var(--ma-warning-soft);
   --color-danger: var(--ma-danger);
+  --color-danger-strong: var(--ma-danger-strong);
   --color-danger-soft: var(--ma-danger-soft);
   --color-chart-strong: var(--ma-chart-strong);
   --color-chart-soft: var(--ma-chart-soft);

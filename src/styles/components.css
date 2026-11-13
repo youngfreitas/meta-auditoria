@@ -175,9 +175,9 @@ button.ma-li:hover { background: var(--ma-surface-sunken); }
 .ma-progress--sm .ma-progress__track { height: 4px; }
 .ma-progress__fill { height: 100%; border-radius: var(--ma-radius-full); background: var(--ma-chart-strong); transition: width 300ms ease; }
 .ma-progress--warning .ma-progress__track { background: var(--ma-warning-soft); }
-.ma-progress--warning .ma-progress__fill { background: var(--ma-warning); }
+.ma-progress--warning .ma-progress__fill { background: var(--ma-warning-strong); }
 .ma-progress--danger .ma-progress__track { background: var(--ma-danger-soft); }
-.ma-progress--danger .ma-progress__fill { background: var(--ma-danger); }
+.ma-progress--danger .ma-progress__fill { background: var(--ma-danger-strong); }
 
 /* ---------- NavDock ---------- */
 .ma-dock {
