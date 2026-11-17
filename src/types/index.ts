@@ -74,11 +74,58 @@ export interface MetaModeloItem {
   tipo_equipe?: string | null;
   codigo_atividade: string;
   descricao_atividade: string;
-  natureza: 'individual' | 'equipe';
+  natureza: 'individual' | 'equipe' | 'servico';
   periodicidade: 'semanal' | 'mensal';
   quantidade_referencia: number | null;
   is_total_resumo: number;
   ordem: number;
+  lote_id?: string | null;
+  /** Código do serviço do plano (APS, EMULTI, CEO, CAPS_AD...); nulo = qualquer serviço. */
+  servico?: string | null;
+  /** Carga horária semanal de referência; nulo = qualquer carga. */
+  carga_horaria_ref?: number | null;
+  unidade_medida?: string | null;
+  observacao?: string | null;
+  fonte_pagina?: string | null;
+}
+
+/** Versão do plano de trabalho (contrato original ou aditivo). */
+export interface MetaModelo {
+  id: string;
+  versao: string;
+  descricao: string;
+  vigencia_inicio: string;
+  vigencia_fim: string;
+  contrato_id?: string;
+  /** Nulo para o plano original. */
+  aditivo_id?: string | null;
+  fonte_documento?: string | null;
+  itens: MetaModeloItem[];
+}
+
+export interface MetaQualitativa {
+  id: string;
+  modelo_id: string;
+  lote_id?: string | null;
+  grupo?: string | null;
+  meta: string;
+  indicador?: string | null;
+  ano_1?: string | null;
+  valor_ano_1?: string | null;
+  ano_2?: string | null;
+  valor_ano_2?: string | null;
+  fonte_pagina?: string | null;
+  ordem: number;
+}
+
+export interface IndicadorPlano {
+  id: string;
+  modelo_id: string;
+  codigo: string;
+  titulo: string;
+  descricao?: string | null;
+  criterios: string[];
+  fonte_pagina?: string | null;
 }
 
 export interface TermoReferencia {
@@ -152,17 +199,24 @@ export interface Contract {
   tipo?: ContractTipo;
   entidade?: string;
   cnpj?: string;
-  gestor_responsavel?: string;
+  cnes_entidade?: string | null;
+  gestor_responsavel?: string | null;
+  /** Vazio quando ainda não informado (ver campos_pendentes). */
   vigencia_inicio: string;
   vigencia_fim: string;
   status_vigencia?: StatusVigencia;
-  valor_global?: number;
-  valor_mensal?: number;
+  valor_global?: number | null;
+  valor_mensal?: number | null;
+  /** Campos que não puderam ser lidos dos documentos e aguardam confirmação. */
+  campos_pendentes?: string[];
   documento_referencia?: string;
   plano_trabalho?: string;
   lots?: ContractLot[];
   competencias?: Competencia[];
   meta_itens?: MetaModeloItem[];
+  modelos?: MetaModelo[];
+  metas_qualitativas?: MetaQualitativa[];
+  indicadores?: IndicadorPlano[];
   termo_referencia?: TermoReferencia | null;
   aditivos?: TermoAditivo[];
   apostilamentos?: TermoApostilamento[];
@@ -191,6 +245,8 @@ export interface Unit {
   tipo_servico: string;
   situacao: 'ativo' | 'inativo';
   lote_id: string;
+  /** Serviço do plano de trabalho (define as metas dos vínculos da unidade). */
+  servico_plano?: string | null;
   lote_numero?: string;
   lote_area?: string;
 }

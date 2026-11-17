@@ -2,7 +2,7 @@ import type { Competencia, Contract } from '../types';
 import { Badge } from '../ui/Badge';
 import { Icon } from '../ui/Icon';
 
-const fmt = (d?: string) => (d ? d.split('-').reverse().join('/') : '—');
+const fmt = (d?: string | null) => (d ? d.split('-').reverse().join('/') : 'Não informado');
 
 interface Props { contracts: Contract[]; competencias: Competencia[]; onSelect: (c: Contract) => void }
 
@@ -34,7 +34,7 @@ export function SelecionarContrato({ contracts, competencias, onSelect }: Props)
                   {c.entidade ? <div className="text-caption text-ink-muted">{c.entidade}</div> : null}
                   <div className="flex flex-wrap gap-2 items-center">
                     <Badge tone="brand" icon={false}>{({ contrato_gestao: 'Contrato de gestão', convenio: 'Convênio' } as Record<string, string>)[c.tipo || 'contrato_gestao'] || String(c.tipo).replace('_', ' ')}</Badge>
-                    <Badge tone="neutral" icon={false}>Vigência {fmt(c.vigencia_inicio)} a {fmt(c.vigencia_fim)}</Badge>
+                    <Badge tone={c.vigencia_inicio || c.vigencia_fim ? 'neutral' : 'warning'} icon={false}>{c.vigencia_inicio || c.vigencia_fim ? `Vigência ${fmt(c.vigencia_inicio)} a ${fmt(c.vigencia_fim)}` : 'Vigência a confirmar'}</Badge>
                     <Badge tone={abertas ? 'success' : 'neutral'} icon={abertas ? undefined : false}>{comps.length} competência(s){abertas ? ` · ${abertas} aberta(s)` : ''}</Badge>
                     {profs ? <Badge tone="neutral" icon={false}>{profs} profissionais</Badge> : null}
                   </div>

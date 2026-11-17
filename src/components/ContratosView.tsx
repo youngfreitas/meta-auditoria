@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ProfissionaisEnquadrados } from './cadastros/ProfissionaisEnquadrados';
+import { MetasPlanoTab, rotuloVersao } from './contratos/MetasPlanoTab';
+import { PlanoQualitativoTab } from './contratos/PlanoQualitativoTab';
+import { SERVICOS_PLANO } from '../domain/planoTrabalho';
 import {
   FileText,
   Calendar,
@@ -53,6 +56,11 @@ interface ContratosViewProps {
   onRefresh: () => void;
   onSelectCompetencia: (id: string) => void;
 }
+
+/** Marca campos que não puderam ser lidos dos documentos e aguardam confirmação. */
+const ABadge = () => (
+  <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-warning-soft text-warning align-middle">A confirmar</span>
+);
 
 export const ContratosView: React.FC<ContratosViewProps> = ({
   contracts,
@@ -108,12 +116,21 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
   // Meta Target Modal (Plano de Trabalho)
   const [showMetaModal, setShowMetaModal] = useState<boolean>(false);
+  // Versão do plano exibida nas abas "Plano & Lotes" e "Metas do Plano" (vazio = a mais recente).
+  const [planoVersaoId, setPlanoVersaoId] = useState<string>('');
   const [metaForm, setMetaForm] = useState<{
+    modelo_id?: string;
+    lote_id?: string;
+    servico?: string;
+    carga_horaria_ref?: string;
+    unidade_medida?: string;
+    observacao?: string;
+    fonte_pagina?: string;
     cargo_id?: string;
     tipo_equipe?: string;
     codigo_atividade: string;
     descricao_atividade: string;
-    natureza: 'individual' | 'equipe';
+    natureza: 'individual' | 'equipe' | 'servico';
     periodicidade: 'semanal' | 'mensal';
     quantidade_referencia: string;
     ordem: number;
@@ -180,13 +197,13 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
     (c) => c.contrato_id === selectedContract?.id
   );
 
-  const formatCurrency = (val?: number) => {
-    if (!val && val !== 0) return 'R$ 0,00';
+  const formatCurrency = (val?: number | null) => {
+    if (val === null || val === undefined) return 'Não informado';
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
   };
 
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-';
+  const formatDate = (dateStr?: string | null) => {
+    if (!dateStr) return 'Não informado';
     try {
       const [year, month, day] = dateStr.split('-');
       if (day && month && year) return `${day}/${month}/${year}`;
@@ -212,8 +229,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   // HANDLERS
   const handleSaveContract = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contractForm.numero_processo || !contractForm.titulo || !contractForm.vigencia_inicio || !contractForm.vigencia_fim) {
-      setFeedback({ text: 'Preencha todos os campos obrigatórios.', type: 'error' });
+    if (!contractForm.numero_processo || !contractForm.titulo) {
+      setFeedback({ text: 'Informe o número/processo e o título do contrato.', type: 'error' });
       return;
     }
 
@@ -379,8 +396,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
     if (!selectedContract) return;
     try {
       setLoading(true);
+      const { meta_itens, modelos, metas_qualitativas, indicadores, competencias: _c, termo_referencia, aditivos: _a, apostilamentos: _ap, lots, ...dadosContrato } = selectedContract;
       await api.createOrUpdateContrato({
-        ...selectedContract,
+        ...dadosContrato,
         plano_trabalho: planoTextDraft,
         user_id: currentUser?.id || 'usr-admin',
         user_nome: currentUser?.nome || 'Usuário',
@@ -410,6 +428,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
         cargo_id: metaForm.natureza === 'individual' ? metaForm.cargo_id : null,
         tipo_equipe: metaForm.natureza === 'equipe' ? metaForm.tipo_equipe : null,
         quantidade_referencia: metaForm.quantidade_referencia ? parseInt(metaForm.quantidade_referencia, 10) : null,
+        carga_horaria_ref: metaForm.carga_horaria_ref ? parseInt(metaForm.carga_horaria_ref, 10) : null,
         user_id: currentUser?.id || 'usr-admin',
         user_nome: currentUser?.nome || 'Usuário',
       });
@@ -528,6 +547,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   };
 
   const daysLeft = getDaysRemaining(selectedContract?.vigencia_fim);
+  const pendente = (campo: string) => !!selectedContract?.campos_pendentes?.includes(campo);
+  const modelosPlano = selectedContract?.modelos ?? [];
+  const versaoAtualId = modelosPlano.some((m) => m.id === planoVersaoId) ? planoVersaoId : modelosPlano[modelosPlano.length - 1]?.id ?? '';
   const tr = selectedContract?.termo_referencia;
   const aditivos = selectedContract?.aditivos || [];
   const apostilamentos = selectedContract?.apostilamentos || [];
@@ -601,7 +623,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
               Valor Global Ativo
             </span>
             <span className="text-sm font-extrabold text-ink truncate block">
-              {formatCurrency(contracts.reduce((acc, c) => acc + (c.valor_global || 0), 0))}
+              {contracts.some((c) => c.valor_global) ? formatCurrency(contracts.reduce((acc, c) => acc + (c.valor_global || 0), 0)) : 'A confirmar'}
             </span>
           </div>
         </div>
@@ -650,10 +672,6 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                 setContractForm({
                   tipo: 'contrato_gestao',
                   status_vigencia: 'vigente',
-                  vigencia_inicio: '2025-01-01',
-                  vigencia_fim: '2027-12-31',
-                  valor_global: 28450000,
-                  valor_mensal: 2370833.33,
                   entidade: '',
                   gestor_responsavel: '',
                 });
@@ -702,7 +720,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   { id: 'aditivos', label: 'Termos Aditivos', icon: FileSignature, badge: aditivos.length },
                   { id: 'apostilamentos', label: 'Apostilamentos', icon: BookmarkCheck, badge: apostilamentos.length },
                   { id: 'plano_trabalho', label: 'Plano & Lotes', icon: FileText },
-                  { id: 'metas', label: 'Metas do Plano', icon: Target, badge: selectedContract.meta_itens?.length },
+                  { id: 'metas', label: 'Metas do Plano', icon: Target, badge: modelosPlano.find((m) => m.id === versaoAtualId)?.itens.length ?? selectedContract.meta_itens?.length },
                   { id: 'competencias', label: 'Meses de Competência', icon: Calendar, badge: contractCompetencias.length },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -792,13 +810,15 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       {selectedContract.cnpj && (
                         <span className="text-xs font-mono text-ink-muted block">
                           CNPJ: {selectedContract.cnpj}
+                          {selectedContract.cnes_entidade ? ` · CNES: ${selectedContract.cnes_entidade}` : ''}
                         </span>
                       )}
                     </div>
                     <div className="pt-1">
                       <span className="text-xs text-ink-muted block">Fiscal / Gestor SMS:</span>
                       <span className="text-xs font-semibold text-ink">
-                        {selectedContract.gestor_responsavel || 'Coordenação Técnica SMS Ubatuba'}
+                        {selectedContract.gestor_responsavel || 'Não informado'}
+                        {pendente('gestor_responsavel') && <ABadge />}
                       </span>
                     </div>
                   </div>
@@ -811,12 +831,14 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       <span className="text-xs text-ink-muted block">Valor Global Vigente:</span>
                       <span className="text-base font-extrabold text-success">
                         {formatCurrency(selectedContract.valor_global)}
+                        {pendente('valor_global') && <ABadge />}
                       </span>
                     </div>
                     <div>
                       <span className="text-xs text-ink-muted block">Repasse Mensal Médio:</span>
                       <span className="text-sm font-bold text-ink">
                         {formatCurrency(selectedContract.valor_mensal)}
+                        {pendente('valor_mensal') && <ABadge />}
                       </span>
                     </div>
                   </div>
@@ -832,7 +854,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       </h4>
                     </div>
                     <div className="text-xs font-semibold text-ink">
-                      {daysLeft !== null && daysLeft > 0 ? (
+                      {daysLeft === null ? (
+                        <span className="text-ink-muted">Vigência não informada</span>
+                      ) : daysLeft !== null && daysLeft > 0 ? (
                         <span>Restam <strong>{daysLeft} dias</strong> de vigência</span>
                       ) : daysLeft !== null && daysLeft === 0 ? (
                         <span>Vigência encerra hoje</span>
@@ -847,12 +871,14 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       <span className="text-ink-muted block text-[11px]">Data de Início</span>
                       <span className="text-sm font-bold text-ink">
                         {formatDate(selectedContract.vigencia_inicio)}
+                        {pendente('vigencia_inicio') && <ABadge />}
                       </span>
                     </div>
                     <div className="p-3 bg-surface rounded-md border border-line">
                       <span className="text-ink-muted block text-[11px]">Data de Término</span>
                       <span className="text-sm font-bold text-ink">
                         {formatDate(selectedContract.vigencia_fim)}
+                        {pendente('vigencia_fim') && <ABadge />}
                       </span>
                     </div>
                   </div>
@@ -1050,8 +1076,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         vigencia_inicio: new Date().toISOString().split('T')[0],
                         valor_acrescimo: 0,
                         valor_supressao: 0,
-                        novo_valor_global: selectedContract.valor_global,
-                        novo_valor_mensal: selectedContract.valor_mensal,
+                        novo_valor_global: selectedContract.valor_global ?? undefined,
+                        novo_valor_mensal: selectedContract.valor_mensal ?? undefined,
                       });
                       setShowAditivoModal(true);
                     }}
@@ -1347,116 +1373,32 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     </div>
                   )}
                 </div>
+
+                <PlanoQualitativoTab contract={selectedContract} modeloId={versaoAtualId} onModelo={setPlanoVersaoId} />
               </div>
             )}
 
             {/* TAB 6: METAS DO PLANO DE TRABALHO */}
             {activeSubTab === 'metas' && (
-              <div className="p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-ink">
-                      Metas Contratuais do Plano de Trabalho
-                    </h3>
-                    <p className="text-xs text-ink-muted">
-                      Atividades e quotas de referência por Cargo ou Equipe aplicadas automaticamente aos vínculos do contrato.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setMetaForm({
-                        codigo_atividade: '',
-                        descricao_atividade: '',
-                        natureza: 'individual',
-                        periodicidade: 'semanal',
-                        quantidade_referencia: '',
-                        ordem: (selectedContract.meta_itens?.length || 0) + 1,
-                        cargo_id: cargos[0]?.id,
-                      });
-                      setShowMetaModal(true);
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-on-primary bg-primary hover:bg-primary-hover rounded-full transition shadow-sm shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Adicionar Meta ao Plano</span>
-                  </button>
-                </div>
-
-                <div className="border border-line rounded-md">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-sunken text-ink-muted border-b border-line">
-                      <tr>
-                        <th className="p-3 font-semibold">Código</th>
-                        <th className="p-3 font-semibold">Descrição da Atividade</th>
-                        <th className="p-3 font-semibold">Cargo / Equipe</th>
-                        <th className="p-3 font-semibold">Natureza</th>
-                        <th className="p-3 font-semibold">Periodicidade</th>
-                        <th className="p-3 font-semibold text-right">Quota Referência</th>
-                        <th className="p-3 font-semibold text-center">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line text-ink">
-                      {selectedContract.meta_itens && selectedContract.meta_itens.length > 0 ? (
-                        selectedContract.meta_itens.map((meta) => (
-                          <tr key={meta.id} className="hover:bg-surface-sunken/50 transition">
-                            <td className="p-3 font-mono font-bold text-accent-ink">
-                              {meta.codigo_atividade}
-                            </td>
-                            <td className="p-3 font-medium">
-                              {meta.descricao_atividade}
-                            </td>
-                            <td className="p-3 font-semibold text-ink">
-                              {meta.cargo_nome ? (
-                                <span className="inline-flex items-center gap-1 text-ink">
-                                  <Briefcase className="w-3 h-3 text-ink-subtle" />
-                                  {meta.cargo_nome}
-                                </span>
-                              ) : meta.tipo_equipe ? (
-                                <span className="inline-flex items-center gap-1 text-accent-ink bg-accent-soft px-2 py-0.5 rounded text-[11px] font-bold">
-                                  <Users className="w-3 h-3" />
-                                  Equipe {meta.tipo_equipe}
-                                </span>
-                              ) : (
-                                'Geral'
-                              )}
-                            </td>
-                            <td className="p-3 capitalize">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
- meta.natureza ==='equipe'
- ?'bg-accent-soft text-accent-ink'
- :'bg-surface-sunken text-ink'
- }`}>
-                                {meta.natureza}
-                              </span>
-                            </td>
-                            <td className="p-3 capitalize text-ink-muted">
-                              {meta.periodicidade}
-                            </td>
-                            <td className="p-3 font-bold text-right font-mono text-success">
-                              {meta.quantidade_referencia !== null ? meta.quantidade_referencia : 'Sem quota'}
-                            </td>
-                            <td className="p-3 text-center">
-                              <button
-                                onClick={() => handleDeleteMetaItem(meta.id)}
-                                className="p-1 text-danger hover:bg-danger-soft rounded transition"
-                                title="Excluir meta do plano"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={7} className="p-6 text-center text-ink-subtle">
-                            Nenhuma meta cadastrada neste plano de trabalho.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <MetasPlanoTab
+                contract={selectedContract}
+                modeloId={versaoAtualId}
+                onModelo={setPlanoVersaoId}
+                onExcluir={handleDeleteMetaItem}
+                onAdicionar={(modeloId) => {
+                  setMetaForm({
+                    modelo_id: modeloId,
+                    codigo_atividade: '',
+                    descricao_atividade: '',
+                    natureza: 'individual',
+                    periodicidade: 'semanal',
+                    quantidade_referencia: '',
+                    ordem: (selectedContract.meta_itens?.length || 0) + 1,
+                    cargo_id: cargos[0]?.id,
+                  });
+                  setShowMetaModal(true);
+                }}
+              />
             )}
 
             {/* TAB 7: MESES DE COMPETÊNCIA */}
@@ -1651,7 +1593,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   <label className="block font-semibold mb-1">Entidade Contratada / Parceira</label>
                   <input
                     type="text"
-                    placeholder="Ex: Instituto de Saúde Pública / Organização Social"
+                    placeholder="Razão social da contratada"
                     value={contractForm.entidade || ''}
                     onChange={(e) => setContractForm({ ...contractForm, entidade: e.target.value })}
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
@@ -1668,14 +1610,24 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
                   />
                 </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">CNES da Contratada</label>
+                  <input
+                    type="text"
+                    placeholder="0000000"
+                    value={contractForm.cnes_entidade || ''}
+                    onChange={(e) => setContractForm({ ...contractForm, cnes_entidade: e.target.value })}
+                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Início da Vigência *</label>
+                  <label className="block font-semibold mb-1">Início da Vigência</label>
                   <input
                     type="date"
-                    required
                     value={contractForm.vigencia_inicio || ''}
                     onChange={(e) => setContractForm({ ...contractForm, vigencia_inicio: e.target.value })}
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
@@ -1683,10 +1635,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1">Término da Vigência *</label>
+                  <label className="block font-semibold mb-1">Término da Vigência</label>
                   <input
                     type="date"
-                    required
                     value={contractForm.vigencia_fim || ''}
                     onChange={(e) => setContractForm({ ...contractForm, vigencia_fim: e.target.value })}
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
@@ -1701,9 +1652,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder="Ex: 28450000.00"
+                    placeholder="A confirmar"
                     value={contractForm.valor_global || ''}
-                    onChange={(e) => setContractForm({ ...contractForm, valor_global: parseFloat(e.target.value) || 0 })}
+                    onChange={(e) => setContractForm({ ...contractForm, valor_global: e.target.value === '' ? null : parseFloat(e.target.value) })}
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
                   />
                 </div>
@@ -1714,9 +1665,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder="Ex: 2370833.33"
+                    placeholder="A confirmar"
                     value={contractForm.valor_mensal || ''}
-                    onChange={(e) => setContractForm({ ...contractForm, valor_mensal: parseFloat(e.target.value) || 0 })}
+                    onChange={(e) => setContractForm({ ...contractForm, valor_mensal: e.target.value === '' ? null : parseFloat(e.target.value) })}
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
                   />
                 </div>
@@ -1726,7 +1677,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                 <label className="block font-semibold mb-1">Fiscal / Gestor Técnico do Contrato (SMS)</label>
                 <input
                   type="text"
-                  placeholder="Ex: Coordenação de Planejamento e Controle / SMS Ubatuba"
+                  placeholder="Nome do fiscal/gestor do contrato"
                   value={contractForm.gestor_responsavel || ''}
                   onChange={(e) => setContractForm({ ...contractForm, gestor_responsavel: e.target.value })}
                   className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
@@ -2257,6 +2208,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   >
                     <option value="individual">Individual (Por Profissional)</option>
                     <option value="equipe">Equipe (Meta Coletiva, ex: eMulti)</option>
+                    <option value="servico">Serviço / Estabelecimento (meta do serviço)</option>
                   </select>
                 </div>
 
@@ -2272,6 +2224,11 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         <option key={cg.id} value={cg.id}>{cg.nome}</option>
                       ))}
                     </select>
+                  </div>
+                ) : metaForm.natureza === 'servico' ? (
+                  <div>
+                    <label className="block font-semibold mb-1">Cargo</label>
+                    <span className="block px-3 py-2 text-ink-muted">Meta do serviço (sem cargo)</span>
                   </div>
                 ) : (
                   <div>
@@ -2325,6 +2282,64 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Versão do plano *</label>
+                  <select
+                    value={metaForm.modelo_id || ''}
+                    onChange={(e) => setMetaForm({ ...metaForm, modelo_id: e.target.value })}
+                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
+                  >
+                    {modelosPlano.map((m) => <option key={m.id} value={m.id}>{rotuloVersao(m)}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Lote</label>
+                  <select
+                    value={metaForm.lote_id || ''}
+                    onChange={(e) => setMetaForm({ ...metaForm, lote_id: e.target.value })}
+                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
+                  >
+                    <option value="">Sem lote</option>
+                    {(selectedContract.lots ?? []).map((l) => <option key={l.id} value={l.id}>Lote {l.numero} — {l.area}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Serviço do plano</label>
+                  <select
+                    value={metaForm.servico || ''}
+                    onChange={(e) => setMetaForm({ ...metaForm, servico: e.target.value })}
+                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
+                  >
+                    <option value="">Qualquer serviço</option>
+                    {SERVICOS_PLANO.filter((sv) => !metaForm.lote_id || sv.lote_id === metaForm.lote_id).map((sv) => <option key={sv.codigo} value={sv.codigo}>{sv.nome}</option>)}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Carga horária (h)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Qualquer"
+                      value={metaForm.carga_horaria_ref || ''}
+                      onChange={(e) => setMetaForm({ ...metaForm, carga_horaria_ref: e.target.value })}
+                      className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Unidade de medida</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: atendimentos"
+                      value={metaForm.unidade_medida || ''}
+                      onChange={(e) => setMetaForm({ ...metaForm, unidade_medida: e.target.value })}
+                      className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block font-semibold mb-1">Descrição Detalhada da Atividade *</label>
                 <input
@@ -2335,6 +2350,28 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   onChange={(e) => setMetaForm({ ...metaForm, descricao_atividade: e.target.value })}
                   className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold mb-1">Texto do plano (observação)</label>
+                  <textarea
+                    rows={2}
+                    value={metaForm.observacao || ''}
+                    onChange={(e) => setMetaForm({ ...metaForm, observacao: e.target.value })}
+                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Fonte (página)</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: p. 312 do PDF"
+                    value={metaForm.fonte_pagina || ''}
+                    onChange={(e) => setMetaForm({ ...metaForm, fonte_pagina: e.target.value })}
+                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">

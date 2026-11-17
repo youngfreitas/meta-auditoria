@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import { calculateMonthlyTarget } from '../domain/redistribution';
+import { aplicarContratoReal } from './seeds/aplicarContratoReal';
 
 // Ensure data folder exists
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -194,21 +194,7 @@ export function initDatabase() {
       vigencia_fim TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS meta_modelo_itens (
-      id TEXT PRIMARY KEY,
-      modelo_id TEXT NOT NULL,
-      cargo_id TEXT, -- NULL if team goal
-      tipo_equipe TEXT, -- e.g. eMulti, ESF, if team goal
-      codigo_atividade TEXT NOT NULL,
-      descricao_atividade TEXT NOT NULL,
-      natureza TEXT NOT NULL CHECK(natureza IN ('individual', 'equipe')),
-      periodicidade TEXT NOT NULL CHECK(periodicidade IN ('semanal', 'mensal')),
-      quantidade_referencia INTEGER, -- NULL if sem quota automatica
-      is_total_resumo INTEGER NOT NULL DEFAULT 0,
-      ordem INTEGER NOT NULL DEFAULT 0,
-      FOREIGN KEY (modelo_id) REFERENCES meta_modelos(id) ON DELETE CASCADE,
-      FOREIGN KEY (cargo_id) REFERENCES cargos(id)
-    );
+    ${META_ITENS_DDL('meta_modelo_itens', true)};
 
     CREATE TABLE IF NOT EXISTS vinculo_metas (
       id TEXT PRIMARY KEY,
@@ -256,6 +242,38 @@ export function initDatabase() {
       justificativa TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      id TEXT PRIMARY KEY,
+      aplicada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS plano_metas_qualitativas (
+      id TEXT PRIMARY KEY,
+      modelo_id TEXT NOT NULL,
+      lote_id TEXT,
+      grupo TEXT,
+      meta TEXT NOT NULL,
+      indicador TEXT,
+      ano_1 TEXT,
+      valor_ano_1 TEXT, -- texto, preserva "≥90%", "60 pacientes", "≥90"
+      ano_2 TEXT,
+      valor_ano_2 TEXT,
+      fonte_pagina TEXT,
+      ordem INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (modelo_id) REFERENCES meta_modelos(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS plano_indicadores (
+      id TEXT PRIMARY KEY,
+      modelo_id TEXT NOT NULL,
+      codigo TEXT NOT NULL, -- C1..C7, M1..M2, B1..B6 (e ACS = 8.4)
+      titulo TEXT NOT NULL,
+      descricao TEXT,
+      criterios TEXT, -- JSON array de textos; só descritivos (sem metas percentuais)
+      fonte_pagina TEXT,
+      FOREIGN KEY (modelo_id) REFERENCES meta_modelos(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_vinculos_competencia ON vinculos_mensais(competencia_id);
     CREATE INDEX IF NOT EXISTS idx_producoes_meta ON producoes_semanais(vinculo_meta_id);
     CREATE INDEX IF NOT EXISTS idx_metas_vinculo ON vinculo_metas(vinculo_id);
@@ -286,136 +304,26 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_logs(user_id);
   `);
 
-  // Schema enhancements for Contratos & Convênios
+  // Schema enhancements for Contratos & Convênios (sem valores padrão fictícios: o que não se sabe fica NULL)
   try { db.exec(`ALTER TABLE contracts ADD COLUMN tipo TEXT DEFAULT 'contrato_gestao'`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN entidade TEXT DEFAULT 'Instituto de Apoio à Saúde Pública / OSS'`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN cnpj TEXT DEFAULT '18.924.512/0001-44'`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN gestor_responsavel TEXT DEFAULT 'Coordenação de Planejamento e Controle / SMS Ubatuba'`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN entidade TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN cnpj TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN gestor_responsavel TEXT`); } catch {}
   try { db.exec(`ALTER TABLE contracts ADD COLUMN status_vigencia TEXT DEFAULT 'vigente'`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN valor_global REAL DEFAULT 28450000`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN valor_mensal REAL DEFAULT 2370833.33`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN plano_trabalho TEXT DEFAULT 'Plano de Trabalho Operacional 2025-2027: Gestão e operacionalização das ações e serviços de Atenção Primária, Especializada, eMulti e Visitas Domiciliares em 4 Lotes Municipais de Ubatuba.'`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN valor_global REAL`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN valor_mensal REAL`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN plano_trabalho TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN cnes_entidade TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN campos_pendentes TEXT`); } catch {} // JSON: campos a confirmar
   try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
+  try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN aditivo_id TEXT`); } catch {} // NULL = plano original
+  try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN fonte_documento TEXT`); } catch {}
   try { db.exec(`ALTER TABLE meta_modelo_itens ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
-
-  // Seed initial TR, Aditivo, and Apostilamento for contrato-69-2025 if not present
-  try {
-    const trExists = db.prepare('SELECT id FROM contract_termo_referencia WHERE contract_id = ?').get('contrato-69-2025');
-    if (!trExists) {
-      db.prepare(`
-        INSERT INTO contract_termo_referencia (
-          id, contract_id, numero_tr, data_aprovacao, responsavel_elaboracao,
-          objeto_detalhado, justificativa_interesse_publico, diretrizes_atendimento,
-          criterios_avaliacao, matriz_riscos, link_documento
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        'tr-contrato-69-2025',
-        'contrato-69-2025',
-        'TR nº 14/2024 - SMS Ubatuba',
-        '2024-11-20',
-        'Comissão Especial de Planejamento e Regulação da SMS Ubatuba',
-        'Operacionalização e execução das ações e serviços públicos de Atenção Primária, Atenção Especializada, Urgência e Vigilância nos 4 Lotes Municipais.',
-        'Garantia do acesso universal, integral e contínuo ao SUS para a população de Ubatuba, em consonância com o Plano Municipal de Saúde.',
-        'Acolhimento humanizado com classificação de risco, atendimento territorializado na ESF, monitoramento contínuo de ACS com população vinculada e registro no e-SUS APS.',
-        'Indicador de cumprimento mínimo de 85% das metas físicas pactuadas quadrimestralmente, apuração semanal com redistribuição e auditoria periódica de produção.',
-        'Riscos mapeados: sazonalidade populacional na temporada de verão, descontinuidade de insumos e rotatividade de profissionais médicos.',
-        'https://ubatuba.sp.gov.br/diario-oficial/tr-14-2024-sms'
-      );
-    }
-
-    const aditivoExists = db.prepare('SELECT id FROM contract_aditivos WHERE contract_id = ?').get('contrato-69-2025');
-    if (!aditivoExists) {
-      db.prepare(`
-        INSERT INTO contract_aditivos (
-          id, contract_id, numero, tipo, data_assinatura, vigencia_inicio, vigencia_fim,
-          valor_acrescimo, valor_supressao, novo_valor_global, novo_valor_mensal,
-          parecer_juridico, publicacao_diario, objeto_justificativa
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        'ta-01-contrato-69-2025',
-        'contrato-69-2025',
-        '1º Termo Aditivo',
-        'prorrogacao_vigencia',
-        '2025-06-15',
-        '2025-07-01',
-        '2027-12-31',
-        1200000.00,
-        0,
-        29650000.00,
-        2470833.33,
-        'Parecer Jurídico PG nº 341/2025',
-        'Diário Oficial de Ubatuba - Edição 2045 de 18/06/2025',
-        'Prorrogação de prazo e inclusão de equipes eMulti e ampliação da cobertura na Atenção Primária à Saúde.'
-      );
-    }
-
-    const apostilamentoExists = db.prepare('SELECT id FROM contract_apostilamentos WHERE contract_id = ?').get('contrato-69-2025');
-    if (!apostilamentoExists) {
-      db.prepare(`
-        INSERT INTO contract_apostilamentos (
-          id, contract_id, numero, tipo, data_emissao, indice_reajuste,
-          percentual_reajuste, impacto_financeiro_mensal, dotacao_orcamentaria,
-          descricao, responsavel_registro
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        'ap-01-contrato-69-2025',
-        'contrato-69-2025',
-        'Apostilamento nº 01/2025',
-        'reajuste_indice',
-        '2025-04-01',
-        'IPCA/IBGE Acumulado (4,51%)',
-        4.51,
-        106924.58,
-        'Dotação Orçamentária: 10.301.0012.2045 - Fonte 01.300.0000 (Fundo Municipal de Saúde)',
-        'Aplicação de reajuste anual de preços por índice oficial expressamente pactuado na Cláusula 12ª do Contrato de Gestão 69/2025 (Art. 136, Lei 14.133/2021).',
-        'Departamento de Contabilidade e Finanças da SMS'
-      );
-    }
-  } catch (e) {
-    console.error('Erro ao popular TR/Aditivo/Apostilamento iniciais:', e);
-  }
+  try { db.exec(`ALTER TABLE units ADD COLUMN servico_plano TEXT`); } catch {} // serviço do plano de trabalho
+  migrateMetaModeloItens();
 
   // Metas do sistema pertencem estritamente aos Contratos & Convênios, Termos Aditivos e Apostilamentos.
   // Conforme diretriz institucional: NUNCA inventar metas arbitrárias para cargos sem respaldo contratual.
-
-  try {
-    // If Fevereiro/2026 has 0 vínculos, copy vínculos and metas from Janeiro/2026
-    const fevVinculos = db.prepare("SELECT COUNT(*) as c FROM vinculos_mensais WHERE competencia_id = '2026-02'").get() as { c: number };
-    if (fevVinculos.c === 0) {
-      const janVinculos = db.prepare("SELECT * FROM vinculos_mensais WHERE competencia_id = '2026-01'").all() as any[];
-      for (const jv of janVinculos) {
-        const newVinculoId = `vinc-${jv.professional_id}-2026-02-${jv.id.split('-').slice(-2, -1)[0] || '1'}`;
-        db.prepare(`
-          INSERT OR IGNORE INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria)
-          VALUES (?, '2026-02', ?, ?, ?, ?, ?)
-        `).run(newVinculoId, jv.professional_id, jv.unit_id, jv.team_id, jv.cargo_id, jv.carga_horaria);
-
-        // Copy population if ACS
-        const acsPop = db.prepare("SELECT populacao FROM acs_populacao WHERE vinculo_id = ?").get(jv.id) as any;
-        if (acsPop !== undefined) {
-          db.prepare(`
-            INSERT OR IGNORE INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by)
-            VALUES (?, ?, '2026-02', ?, 'Copiado de Janeiro/2026')
-          `).run(`pop-${newVinculoId}`, newVinculoId, acsPop?.populacao ?? null);
-        }
-
-        // Copy Metas
-        const janMetas = db.prepare("SELECT * FROM vinculo_metas WHERE vinculo_id = ?").all(jv.id) as any[];
-        for (const jm of janMetas) {
-          const newVmId = `vm-${newVinculoId}-${jm.meta_modelo_item_id}`;
-          db.prepare(`
-            INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-            VALUES (?, '2026-02', ?, NULL, ?, ?, ?, ?, ?, ?, ?)
-          `).run(newVmId, newVinculoId, jm.meta_modelo_item_id, jm.descricao_atividade, jm.periodicidade, jm.quantidade_referencia, jm.meta_mensal, jm.is_total_resumo, jm.ordem);
-        }
-      }
-    }
-  } catch (err) {
-    console.error('Erro na sincronização pós-migração:', err);
-  }
 
   // População vinculada só existe para ACS (CBO 515105): is_acs sempre deriva do CBO.
   try {
@@ -427,343 +335,52 @@ export function initDatabase() {
     console.error('Erro ao normalizar cargos ACS:', err);
   }
 
-  seedInitialData();
+  // Dados reais do Contrato 69/2025 (uma única vez; em banco antigo substitui a demonstração).
+  aplicarContratoReal(db);
 }
 
-function seedInitialData() {
-  const contractCount = db.prepare('SELECT COUNT(*) as count FROM contracts').get() as { count: number };
-  if (contractCount.count > 0) {
-    return; // Already initialized
+
+const META_ITENS_DDL = (name: string, ifNotExists = false) => `
+  CREATE TABLE ${ifNotExists ? 'IF NOT EXISTS ' : ''}${name} (
+    id TEXT PRIMARY KEY,
+    modelo_id TEXT NOT NULL,
+    cargo_id TEXT, -- NULL se meta de equipe ou de serviço
+    tipo_equipe TEXT, -- ex.: eMulti, ESF, se meta de equipe
+    codigo_atividade TEXT NOT NULL,
+    descricao_atividade TEXT NOT NULL,
+    natureza TEXT NOT NULL CHECK(natureza IN ('individual', 'equipe', 'servico')),
+    periodicidade TEXT NOT NULL CHECK(periodicidade IN ('semanal', 'mensal')),
+    quantidade_referencia INTEGER, -- NULL se sem cota automática
+    is_total_resumo INTEGER NOT NULL DEFAULT 0,
+    ordem INTEGER NOT NULL DEFAULT 0,
+    contrato_id TEXT DEFAULT 'contrato-69-2025',
+    lote_id TEXT,
+    servico TEXT, -- código do serviço do plano (APS, EMULTI, CEO, CAPS_AD...); NULL = qualquer serviço
+    carga_horaria_ref INTEGER, -- NULL = qualquer carga horária
+    unidade_medida TEXT,
+    observacao TEXT,
+    fonte_pagina TEXT,
+    FOREIGN KEY (modelo_id) REFERENCES meta_modelos(id) ON DELETE CASCADE,
+    FOREIGN KEY (cargo_id) REFERENCES cargos(id)
+  )`;
+
+/** Recria meta_modelo_itens de bancos antigos (CHECK sem 'servico' e sem as colunas novas). */
+function migrateMetaModeloItens() {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'meta_modelo_itens'").get() as { sql: string } | undefined;
+  if (!row || row.sql.includes("'servico'")) return;
+  const cols = (db.prepare('PRAGMA table_info(meta_modelo_itens)').all() as any[]).map((c) => c.name);
+  const comuns = ['id', 'modelo_id', 'cargo_id', 'tipo_equipe', 'codigo_atividade', 'descricao_atividade', 'natureza',
+    'periodicidade', 'quantidade_referencia', 'is_total_resumo', 'ordem', 'contrato_id'].filter((c) => cols.includes(c));
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec(META_ITENS_DDL('meta_modelo_itens_novo'));
+      db.exec(`INSERT INTO meta_modelo_itens_novo (${comuns.join(', ')}) SELECT ${comuns.join(', ')} FROM meta_modelo_itens`);
+      db.exec('DROP TABLE meta_modelo_itens; ALTER TABLE meta_modelo_itens_novo RENAME TO meta_modelo_itens;');
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
   }
-
-  const tx = db.transaction(() => {
-    // 1. Contract & Lots (Contrato 69/2025 de Ubatuba)
-    db.prepare(`
-      INSERT INTO contracts (id, numero_processo, titulo, vigencia_inicio, vigencia_fim, documento_referencia)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(
-      'contrato-69-2025',
-      'Processo Adm. 142/2025',
-      'Contrato de Gestão 69/2025 - SMS Ubatuba',
-      '2025-01-01',
-      '2027-12-31',
-      'Termo de Referência SMS Ubatuba e Anexo de Metas da Rede Municipal de Saúde'
-    );
-
-    const lots = [
-      { id: 'lote-1', num: 'I', area: 'Atenção Primária à Saúde' },
-      { id: 'lote-2', num: 'II', area: 'Atenção Especializada' },
-      { id: 'lote-3', num: 'III', area: 'Rede de Urgência e Emergência' },
-      { id: 'lote-4', num: 'IV', area: 'Proteção e Bem-Estar Animal' },
-    ];
-    for (const l of lots) {
-      db.prepare(`INSERT INTO contract_lots (id, contract_id, numero, area) VALUES (?, ?, ?, ?)`).run(
-        l.id,
-        'contrato-69-2025',
-        l.num,
-        l.area
-      );
-    }
-
-    // 2. Cargos
-    const cargosList = [
-      { id: 'cargo-acs', nome: 'Agente Comunitário de Saúde', cbo: '515105', is_acs: 1 },
-      { id: 'cargo-medico-esf', nome: 'Médico da ESF', cbo: '225142', is_acs: 0 },
-      { id: 'cargo-enfermeiro-esf', nome: 'Enfermeiro da ESF', cbo: '223565', is_acs: 0 },
-      { id: 'cargo-dentista-esb', nome: 'Cirurgião Dentista da ESB', cbo: '223208', is_acs: 0 },
-      { id: 'cargo-tec-enf', nome: 'Técnico de Enfermagem', cbo: '322205', is_acs: 0 },
-      { id: 'cargo-fisioterapeuta-emulti', nome: 'Fisioterapeuta eMulti', cbo: '223605', is_acs: 0 },
-      { id: 'cargo-cardiologista', nome: 'Médico Cardiologista', cbo: '225120', is_acs: 0 },
-    ];
-    for (const c of cargosList) {
-      db.prepare(`INSERT INTO cargos (id, nome, cbo, is_acs) VALUES (?, ?, ?, ?)`).run(
-        c.id,
-        c.nome,
-        c.cbo,
-        c.is_acs
-      );
-    }
-
-    // 3. Units (Ubatuba Health Units)
-    const unitsList = [
-      { id: 'unit-pereque-acu', nome: 'UBS Perequê-Açu', cnes: '2080121', tipo: 'Atenção Básica', lote: 'lote-1' },
-      { id: 'unit-centro', nome: 'UBS Centro', cnes: '2080130', tipo: 'Atenção Básica', lote: 'lote-1' },
-      { id: 'unit-maranduba', nome: 'UBS Maranduba', cnes: '2080148', tipo: 'Atenção Básica', lote: 'lote-1' },
-      { id: 'unit-ipiranguinha', nome: 'UBS Ipiranguinha', cnes: '2080156', tipo: 'Atenção Básica', lote: 'lote-1' },
-      { id: 'unit-itamambuca', nome: 'UBS Itamambuca', cnes: '2080164', tipo: 'Atenção Básica', lote: 'lote-1' },
-      { id: 'unit-cem', nome: 'Centro de Especialidades Médicas (CEM)', cnes: '2080202', tipo: 'Atenção Especializada', lote: 'lote-2' },
-      { id: 'unit-upa', nome: 'UPA Maranduba 24h', cnes: '2080318', tipo: 'Urgência e Emergência', lote: 'lote-3' },
-      { id: 'unit-ccz', nome: 'Centro de Controle de Zoonoses (CCZ)', cnes: '2080400', tipo: 'Vigilância e Proteção Animal', lote: 'lote-4' },
-    ];
-    for (const u of unitsList) {
-      db.prepare(`INSERT INTO units (id, nome, cnes, tipo_servico, situacao, lote_id) VALUES (?, ?, ?, ?, 'ativo', ?)`).run(
-        u.id,
-        u.nome,
-        u.cnes,
-        u.tipo,
-        u.lote
-      );
-    }
-
-    // 4. Teams
-    const teamsList = [
-      { id: 'team-pereque-1', unit_id: 'unit-pereque-acu', nome: 'Equipe ESF Perequê-Açu I', local: 'EQP-01', ine: '0001423851', tipo: 'ESF' },
-      { id: 'team-pereque-esb', unit_id: 'unit-pereque-acu', nome: 'Equipe ESB Perequê-Açu', local: 'ESB-01', ine: '0001423860', tipo: 'ESB' },
-      { id: 'team-centro-1', unit_id: 'unit-centro', nome: 'Equipe ESF Centro Histórico', local: 'EQP-02', ine: '0001509123', tipo: 'ESF' },
-      { id: 'team-maranduba-1', unit_id: 'unit-maranduba', nome: 'Equipe ESF Maranduba Sul', local: 'EQP-03', ine: '0001518290', tipo: 'ESF' },
-      { id: 'team-emulti-norte', unit_id: 'unit-pereque-acu', nome: 'Equipe eMulti Norte', local: 'EMULTI-01', ine: '0001602410', tipo: 'eMulti' },
-      { id: 'team-cem-ambulatorio', unit_id: 'unit-cem', nome: 'Ambulatório de Especialidades', local: 'AMB-01', ine: '0001705120', tipo: 'Especialidades' },
-    ];
-    for (const t of teamsList) {
-      db.prepare(`INSERT INTO teams (id, unit_id, nome, codigo_local, ine, tipo) VALUES (?, ?, ?, ?, ?, ?)`).run(
-        t.id,
-        t.unit_id,
-        t.nome,
-        t.local,
-        t.ine,
-        t.tipo
-      );
-    }
-
-    // 5. Meta Model
-    db.prepare(`
-      INSERT INTO meta_modelos (id, versao, descricao, vigencia_inicio, vigencia_fim)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(
-      'modelo-base-2026',
-      'v1.0 - Referência 2026',
-      'Metas de Referência do Contrato 69/2025 para Atenção Primária e Especializada',
-      '2026-01-01',
-      '2026-12-31'
-    );
-
-    // Meta items
-    // ACS Items (40h): Visita domiciliar (semanal 40), Grupo educativo (mensal 2), Reunião de equipe (mensal 4), Demandas da unidade (sem quota), Total informado (resumo)
-    const acsItems = [
-      { id: 'item-acs-visita', cargo: 'cargo-acs', cod: 'ACS-01', desc: 'Visita domiciliar', nat: 'individual', per: 'semanal', qtd: 40, resumo: 0, ordem: 1 },
-      { id: 'item-acs-grupo', cargo: 'cargo-acs', cod: 'ACS-02', desc: 'Grupo educativo', nat: 'individual', per: 'mensal', qtd: 2, resumo: 0, ordem: 2 },
-      { id: 'item-acs-reuniao', cargo: 'cargo-acs', cod: 'ACS-03', desc: 'Reunião de equipe', nat: 'individual', per: 'mensal', qtd: 4, resumo: 0, ordem: 3 },
-      { id: 'item-acs-demandas', cargo: 'cargo-acs', cod: 'ACS-04', desc: 'Demandas da unidade', nat: 'individual', per: 'mensal', qtd: null, resumo: 0, ordem: 4 },
-      { id: 'item-acs-total', cargo: 'cargo-acs', cod: 'ACS-TOT', desc: 'Total informado na referência', nat: 'individual', per: 'mensal', qtd: 166, resumo: 1, ordem: 5 },
-    ];
-
-    // Médico ESF Items (40h)
-    const medItems = [
-      { id: 'item-med-consultas', cargo: 'cargo-medico-esf', cod: 'MED-01', desc: 'Consultas médicas agendadas e demanda espontânea', nat: 'individual', per: 'semanal', qtd: 80, resumo: 0, ordem: 1 },
-      { id: 'item-med-visitas', cargo: 'cargo-medico-esf', cod: 'MED-02', desc: 'Atendimento domiciliar', nat: 'individual', per: 'mensal', qtd: 8, resumo: 0, ordem: 2 },
-      { id: 'item-med-reuniao', cargo: 'cargo-medico-esf', cod: 'MED-03', desc: 'Reunião de equipe', nat: 'individual', per: 'mensal', qtd: 4, resumo: 0, ordem: 3 },
-    ];
-
-    // Enfermeiro ESF Items (40h)
-    const enfItems = [
-      { id: 'item-enf-consultas', cargo: 'cargo-enfermeiro-esf', cod: 'ENF-01', desc: 'Consultas de enfermagem e procedimentos clínicos', nat: 'individual', per: 'semanal', qtd: 60, resumo: 0, ordem: 1 },
-      { id: 'item-enf-visitas', cargo: 'cargo-enfermeiro-esf', cod: 'ENF-02', desc: 'Visitas domiciliares de enfermagem', nat: 'individual', per: 'semanal', qtd: 5, resumo: 0, ordem: 2 },
-      { id: 'item-enf-reuniao', cargo: 'cargo-enfermeiro-esf', cod: 'ENF-03', desc: 'Reunião de equipe', nat: 'individual', per: 'mensal', qtd: 4, resumo: 0, ordem: 3 },
-    ];
-
-    // Cirurgião Dentista ESB Items (40h)
-    const dentItems = [
-      { id: 'item-dent-atendimentos', cargo: 'cargo-dentista-esb', cod: 'ODONT-01', desc: 'Atendimentos odontológicos / primeiras consultas', nat: 'individual', per: 'semanal', qtd: 35, resumo: 0, ordem: 1 },
-      { id: 'item-dent-procedimentos', cargo: 'cargo-dentista-esb', cod: 'ODONT-02', desc: 'Procedimentos clínicos odontológicos', nat: 'individual', per: 'semanal', qtd: 70, resumo: 0, ordem: 2 },
-      { id: 'item-dent-reuniao', cargo: 'cargo-dentista-esb', cod: 'ODONT-03', desc: 'Reunião de equipe', nat: 'individual', per: 'mensal', qtd: 4, resumo: 0, ordem: 3 },
-    ];
-
-    // Team goal (Reunião mensal eMulti - cadastrada 1 única vez por equipe)
-    const teamItems = [
-      { id: 'item-team-reuniao-emulti', cargo: null, cod: 'EMULTI-MAT', desc: 'Reunião mensal de matriciamento eMulti', nat: 'equipe', per: 'mensal', qtd: 2, resumo: 0, ordem: 1, tipo_equipe: 'eMulti' },
-    ];
-
-    const allModelItems = [...acsItems, ...medItems, ...enfItems, ...dentItems, ...teamItems];
-    for (const item of allModelItems) {
-      db.prepare(`
-        INSERT INTO meta_modelo_itens (id, modelo_id, cargo_id, tipo_equipe, codigo_atividade, descricao_atividade, natureza, periodicidade, quantidade_referencia, is_total_resumo, ordem)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        item.id,
-        'modelo-base-2026',
-        item.cargo,
-        (item as any).tipo_equipe || null,
-        item.cod,
-        item.desc,
-        item.nat,
-        item.per,
-        item.qtd,
-        item.resumo,
-        item.ordem
-      );
-    }
-
-    // 7. Initial Competências: Janeiro/2026 and Fevereiro/2026
-    db.prepare(`
-      INSERT INTO competencias (id, nome, ano, mes, estado, contrato_id, meta_versao_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('2026-01', 'Janeiro/2026', 2026, 1, 'aberta', 'contrato-69-2025', 'modelo-base-2026');
-
-    db.prepare(`
-      INSERT INTO competencias (id, nome, ano, mes, estado, contrato_id, meta_versao_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('2026-02', 'Fevereiro/2026', 2026, 2, 'em_preparacao', 'contrato-69-2025', 'modelo-base-2026');
-
-    // 8. Professionals & Monthly Vínculos for Janeiro/2026
-    const profsList = [
-      { id: 'prof-acs-luciana', nome: 'Luciana Aparecida dos Santos' },
-      { id: 'prof-acs-marcos', nome: 'Marcos Vinicius de Oliveira' },
-      { id: 'prof-acs-camila', nome: 'Camila Fernandes da Costa' },
-      { id: 'prof-acs-rodrigo', nome: 'Rodrigo Barbosa Mendes' },
-      { id: 'prof-med-carlos', nome: 'Dr. Carlos Eduardo Meirelles' },
-      { id: 'prof-enf-juliana', nome: 'Enfª. Juliana Prado Silveira' },
-      { id: 'prof-dent-marina', nome: 'Dra. Marina Castro Bueno' },
-      { id: 'prof-med-fernanda-multi', nome: 'Dra. Fernanda Lins Albuquerque' }, // Multiple bindings demonstration
-    ];
-    for (const p of profsList) {
-      db.prepare(`INSERT INTO professionals (id, nome_completo, situacao) VALUES (?, ?, 'ativo')`).run(p.id, p.nome);
-    }
-
-    // Vínculos for Janeiro/2026:
-    // ACS 1 (Luciana): UBS Perequê-Açu, Equipe Perequê I, População: 720
-    // ACS 2 (Marcos): UBS Perequê-Açu, Equipe Perequê I, População: NULL (não informada)
-    // ACS 3 (Camila): UBS Perequê-Açu, Equipe Perequê I, População: 0 (explicitamente 0)
-    // ACS 4 (Rodrigo): UBS Centro, Equipe Centro, População: 645
-    // Médico (Dr. Carlos): UBS Perequê-Açu, 40h
-    // Enfermeira (Juliana): UBS Perequê-Açu, 40h
-    // Dentista (Dra. Marina): UBS Perequê-Açu, 40h
-    // Dra. Fernanda: Vínculo 1: UBS Perequê-Açu (20h) + Vínculo 2: CEM Especialidades (20h)
-    const vinculosList = [
-      { id: 'vinc-acs-luciana-jan', comp: '2026-01', prof: 'prof-acs-luciana', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-acs', ch: 40, pop: 720 },
-      { id: 'vinc-acs-marcos-jan', comp: '2026-01', prof: 'prof-acs-marcos', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-acs', ch: 40, pop: null },
-      { id: 'vinc-acs-camila-jan', comp: '2026-01', prof: 'prof-acs-camila', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-acs', ch: 40, pop: 0 },
-      { id: 'vinc-acs-rodrigo-jan', comp: '2026-01', prof: 'prof-acs-rodrigo', unit: 'unit-centro', team: 'team-centro-1', cargo: 'cargo-acs', ch: 40, pop: 645 },
-      { id: 'vinc-med-carlos-jan', comp: '2026-01', prof: 'prof-med-carlos', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-medico-esf', ch: 40, pop: null },
-      { id: 'vinc-enf-juliana-jan', comp: '2026-01', prof: 'prof-enf-juliana', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-enfermeiro-esf', ch: 40, pop: null },
-      { id: 'vinc-dent-marina-jan', comp: '2026-01', prof: 'prof-dent-marina', unit: 'unit-pereque-acu', team: 'team-pereque-esb', cargo: 'cargo-dentista-esb', ch: 40, pop: null },
-      { id: 'vinc-fernanda-esf-jan', comp: '2026-01', prof: 'prof-med-fernanda-multi', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-medico-esf', ch: 20, pop: null },
-      { id: 'vinc-fernanda-cem-jan', comp: '2026-01', prof: 'prof-med-fernanda-multi', unit: 'unit-cem', team: 'team-cem-ambulatorio', cargo: 'cargo-cardiologista', ch: 20, pop: null },
-    ];
-
-    for (const v of vinculosList) {
-      db.prepare(`
-        INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(v.id, v.comp, v.prof, v.unit, v.team, v.cargo, v.ch);
-
-      if (v.cargo === 'cargo-acs') {
-        db.prepare(`
-          INSERT INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by)
-          VALUES (?, ?, ?, ?, 'Carga Inicial')
-        `).run(`pop-${v.id}`, v.id, v.comp, v.pop);
-      }
-    }
-
-    // Attach Metas for each vínculo based on meta items
-    for (const v of vinculosList) {
-      const items = db.prepare(`SELECT * FROM meta_modelo_itens WHERE cargo_id = ? ORDER BY ordem`).all(v.cargo) as any[];
-      for (const item of items) {
-        const metaMensal = calculateMonthlyTarget(item.quantidade_referencia, item.periodicidade) ?? 0;
-        const vmId = `vm-${v.id}-${item.id}`;
-        db.prepare(`
-          INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-          VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          vmId,
-          v.comp,
-          v.id,
-          item.id,
-          item.descricao_atividade,
-          item.periodicidade,
-          item.quantidade_referencia,
-          metaMensal,
-          item.is_total_resumo,
-          item.ordem
-        );
-      }
-    }
-
-    // Attach Team Goal (Reunião eMulti) registered once for the eMulti team!
-    const emultiItem = db.prepare(`SELECT * FROM meta_modelo_itens WHERE natureza = 'equipe' LIMIT 1`).get() as any;
-    if (emultiItem) {
-      db.prepare(`
-        INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-        VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        'vm-team-emulti-norte-jan',
-        '2026-01',
-        'team-emulti-norte',
-        emultiItem.id,
-        emultiItem.descricao_atividade,
-        emultiItem.periodicidade,
-        emultiItem.quantidade_referencia,
-        emultiItem.quantidade_referencia,
-        0,
-        emultiItem.ordem
-      );
-    }
-
-    // 9. Initial Production Data for demonstration matching prompt examples:
-    // For Luciana (ACS), meta visita is 160 (40/semana):
-    // S1 = 15 (as in prompt test case 2: S1 = 15 -> projected S2 = 49, S3 = 48, S4 = 48)
-    const lucianaVisitaMeta = db.prepare(`
-      SELECT id FROM vinculo_metas WHERE vinculo_id = 'vinc-acs-luciana-jan' AND descricao_atividade = 'Visita domiciliar'
-    `).get() as { id: string } | undefined;
-
-    if (lucianaVisitaMeta) {
-      db.prepare(`
-        INSERT INTO producoes_semanais (id, competencia_id, vinculo_meta_id, semana, quantidade, updated_by)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `).run(`prod-${lucianaVisitaMeta.id}-s1`, '2026-01', lucianaVisitaMeta.id, 1, 15, 'Sincronização Inicial');
-    }
-
-    // For Marcos (ACS): S1 = 15, S2 = 0 (as in prompt test case 3: S3 = 73, S4 = 72)
-    const marcosVisitaMeta = db.prepare(`
-      SELECT id FROM vinculo_metas WHERE vinculo_id = 'vinc-acs-marcos-jan' AND descricao_atividade = 'Visita domiciliar'
-    `).get() as { id: string } | undefined;
-
-    if (marcosVisitaMeta) {
-      db.prepare(`
-        INSERT INTO producoes_semanais (id, competencia_id, vinculo_meta_id, semana, quantidade, updated_by)
-        VALUES (?, ?, ?, 1, 15, 'Sincronização Inicial')
-      `).run(`prod-${marcosVisitaMeta.id}-s1`, '2026-01', marcosVisitaMeta.id);
-
-      db.prepare(`
-        INSERT INTO producoes_semanais (id, competencia_id, vinculo_meta_id, semana, quantidade, updated_by)
-        VALUES (?, ?, ?, 2, 0, 'Sincronização Inicial')
-      `).run(`prod-${marcosVisitaMeta.id}-s2`, '2026-01', marcosVisitaMeta.id);
-    }
-
-    // For Dr. Carlos (Médico):
-    const drCarlosConsultasMeta = db.prepare(`
-      SELECT id FROM vinculo_metas WHERE vinculo_id = 'vinc-med-carlos-jan' AND descricao_atividade LIKE 'Consultas%'
-    `).get() as { id: string } | undefined;
-
-    if (drCarlosConsultasMeta) {
-      db.prepare(`
-        INSERT INTO producoes_semanais (id, competencia_id, vinculo_meta_id, semana, quantidade, updated_by)
-        VALUES (?, ?, ?, 1, 78, 'Sincronização Inicial')
-      `).run(`prod-${drCarlosConsultasMeta.id}-s1`, '2026-01', drCarlosConsultasMeta.id);
-
-      db.prepare(`
-        INSERT INTO producoes_semanais (id, competencia_id, vinculo_meta_id, semana, quantidade, updated_by)
-        VALUES (?, ?, ?, 2, 82, 'Sincronização Inicial')
-      `).run(`prod-${drCarlosConsultasMeta.id}-s2`, '2026-01', drCarlosConsultasMeta.id);
-    }
-
-    // Initial audit log
-    db.prepare(`
-      INSERT INTO audit_logs (id, user_id, user_nome, acao, entidade, entidade_id, valor_anterior, valor_novo, justificativa)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      'log-init',
-      'sistema',
-      'Coordenação SMS Ubatuba',
-      'INICIALIZACAO',
-      'SISTEMA',
-      'SMS-UBATUBA',
-      null,
-      'Estrutura do Contrato 69/2025 inicializada',
-      'Configuração padrão da rede'
-    );
-  });
-
-  tx();
 }
 
 const DEMO_USER_ID = /^usr-(admin|gestor|auditor|med-.+|enf-.+|dent-.+|acs-.+)$/;
