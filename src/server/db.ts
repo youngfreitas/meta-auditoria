@@ -288,94 +288,69 @@ export function initDatabase() {
 
   // Schema enhancements for Contratos & Convênios
   try { db.exec(`ALTER TABLE contracts ADD COLUMN tipo TEXT DEFAULT 'contrato_gestao'`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN entidade TEXT DEFAULT 'Instituto de Apoio à Saúde Pública / OSS'`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN cnpj TEXT DEFAULT '18.924.512/0001-44'`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN gestor_responsavel TEXT DEFAULT 'Coordenação de Planejamento e Controle / SMS Ubatuba'`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN entidade TEXT DEFAULT 'Santa Casa de Misericórdia Irmandade Senhor dos Passos de Ubatuba'`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN cnpj TEXT DEFAULT '72.747.967/0001-42'`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN gestor_responsavel TEXT DEFAULT 'Secretaria Municipal de Saúde de Ubatuba'`); } catch {}
   try { db.exec(`ALTER TABLE contracts ADD COLUMN status_vigencia TEXT DEFAULT 'vigente'`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN valor_global REAL DEFAULT 28450000`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN valor_mensal REAL DEFAULT 2370833.33`); } catch {}
-  try { db.exec(`ALTER TABLE contracts ADD COLUMN plano_trabalho TEXT DEFAULT 'Plano de Trabalho Operacional 2025-2027: Gestão e operacionalização das ações e serviços de Atenção Primária, Especializada, eMulti e Visitas Domiciliares em 4 Lotes Municipais de Ubatuba.'`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN valor_global REAL DEFAULT 71309394.43`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN valor_mensal REAL`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN plano_trabalho TEXT DEFAULT 'Contrato de Gestão nº 69/2025 (Dispensa nº 142/2025): gestão, operacionalização e execução dos serviços da rede de saúde de Ubatuba em 4 lotes (APS, Atenção Especializada, Urgência e Emergência, Proteção e Bem-Estar Animal).'`); } catch {}
   try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
   try { db.exec(`ALTER TABLE meta_modelo_itens ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
 
-  // Seed initial TR, Aditivo, and Apostilamento for contrato-69-2025 if not present
+  // Dados do contrato conforme Processo 10.429/2025 (Contrato de Gestão 69/2025, Dispensa 142/2025).
+  // Remove registros fictícios carregados em versões anteriores e grava os dados reais do processo.
   try {
+    db.prepare(`UPDATE contracts SET
+        numero_processo = '10429/2025',
+        titulo = 'Contrato de Gestão nº 69/2025 - Dispensa nº 142/2025',
+        vigencia_inicio = '2025-07-10',
+        vigencia_fim = '2026-07-09',
+        documento_referencia = 'Processo 10.429/2025 - Contrato de Gestão 69/2025 e Anexo I (Termo de Referência - Plano Operativo Anual)',
+        tipo = 'contrato_gestao',
+        entidade = 'Santa Casa de Misericórdia Irmandade Senhor dos Passos de Ubatuba',
+        cnpj = '72.747.967/0001-42',
+        gestor_responsavel = 'Secretaria Municipal de Saúde de Ubatuba',
+        valor_global = 71309394.43,
+        valor_mensal = NULL
+      WHERE id = 'contrato-69-2025' AND (cnpj IS NULL OR cnpj <> '72.747.967/0001-42')`).run();
+    db.prepare(`DELETE FROM contract_termo_referencia WHERE id = 'tr-contrato-69-2025' AND numero_tr = 'TR nº 14/2024 - SMS Ubatuba'`).run();
+    db.prepare(`DELETE FROM contract_aditivos WHERE id = 'ta-01-contrato-69-2025'`).run();
+    db.prepare(`DELETE FROM contract_apostilamentos WHERE id = 'ap-01-contrato-69-2025'`).run();
+
     const trExists = db.prepare('SELECT id FROM contract_termo_referencia WHERE contract_id = ?').get('contrato-69-2025');
     if (!trExists) {
       db.prepare(`
-        INSERT INTO contract_termo_referencia (
-          id, contract_id, numero_tr, data_aprovacao, responsavel_elaboracao,
-          objeto_detalhado, justificativa_interesse_publico, diretrizes_atendimento,
-          criterios_avaliacao, matriz_riscos, link_documento
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO contract_termo_referencia (id, contract_id, numero_tr, objeto_detalhado)
+        VALUES (?, ?, ?, ?)
       `).run(
         'tr-contrato-69-2025',
         'contrato-69-2025',
-        'TR nº 14/2024 - SMS Ubatuba',
-        '2024-11-20',
-        'Comissão Especial de Planejamento e Regulação da SMS Ubatuba',
-        'Operacionalização e execução das ações e serviços públicos de Atenção Primária, Atenção Especializada, Urgência e Vigilância nos 4 Lotes Municipais.',
-        'Garantia do acesso universal, integral e contínuo ao SUS para a população de Ubatuba, em consonância com o Plano Municipal de Saúde.',
-        'Acolhimento humanizado com classificação de risco, atendimento territorializado na ESF, monitoramento contínuo de ACS com população vinculada e registro no e-SUS APS.',
-        'Indicador de cumprimento mínimo de 85% das metas físicas pactuadas quadrimestralmente, apuração semanal com redistribuição e auditoria periódica de produção.',
-        'Riscos mapeados: sazonalidade populacional na temporada de verão, descontinuidade de insumos e rotatividade de profissionais médicos.',
-        'https://ubatuba.sp.gov.br/diario-oficial/tr-14-2024-sms'
+        'Anexo I - Termo de Referência / Plano Operativo Anual',
+        'Fomento e execução de atividades de atuação em regime de gerenciamento complementar com o Poder Público Municipal, objetivando a gestão, operacionalização e execução dos serviços da rede de saúde, pelo período de 12 (doze) meses (Cláusula 1ª do Contrato de Gestão 69/2025).'
       );
     }
 
-    const aditivoExists = db.prepare('SELECT id FROM contract_aditivos WHERE contract_id = ?').get('contrato-69-2025');
-    if (!aditivoExists) {
+    // Apostilamentos (troca de dotação, art. 136 da Lei 14.133/2021, Cláusula 7ª do contrato)
+    const apostilamentos = [
+      { id: 'ap-01-contrato-69-2025', numero: 'Termo de Apostilamento nº 1', data: '2025-09-04', valor: 2000000.00 },
+      { id: 'ap-02-contrato-69-2025', numero: 'Termo de Apostilamento nº 2', data: '2025-09-18', valor: 3000000.00 },
+      { id: 'ap-03-contrato-69-2025', numero: 'Termo de Apostilamento nº 3', data: '2025-10-07', valor: 2676145.61 },
+    ];
+    for (const ap of apostilamentos) {
       db.prepare(`
-        INSERT INTO contract_aditivos (
-          id, contract_id, numero, tipo, data_assinatura, vigencia_inicio, vigencia_fim,
-          valor_acrescimo, valor_supressao, novo_valor_global, novo_valor_mensal,
-          parecer_juridico, publicacao_diario, objeto_justificativa
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT OR IGNORE INTO contract_apostilamentos (
+          id, contract_id, numero, tipo, data_emissao, impacto_financeiro_mensal, descricao
+        ) VALUES (?, 'contrato-69-2025', ?, 'dotacao_orcamentaria', ?, 0, ?)
       `).run(
-        'ta-01-contrato-69-2025',
-        'contrato-69-2025',
-        '1º Termo Aditivo',
-        'prorrogacao_vigencia',
-        '2025-06-15',
-        '2025-07-01',
-        '2027-12-31',
-        1200000.00,
-        0,
-        29650000.00,
-        2470833.33,
-        'Parecer Jurídico PG nº 341/2025',
-        'Diário Oficial de Ubatuba - Edição 2045 de 18/06/2025',
-        'Prorrogação de prazo e inclusão de equipes eMulti e ampliação da cobertura na Atenção Primária à Saúde.'
-      );
-    }
-
-    const apostilamentoExists = db.prepare('SELECT id FROM contract_apostilamentos WHERE contract_id = ?').get('contrato-69-2025');
-    if (!apostilamentoExists) {
-      db.prepare(`
-        INSERT INTO contract_apostilamentos (
-          id, contract_id, numero, tipo, data_emissao, indice_reajuste,
-          percentual_reajuste, impacto_financeiro_mensal, dotacao_orcamentaria,
-          descricao, responsavel_registro
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        'ap-01-contrato-69-2025',
-        'contrato-69-2025',
-        'Apostilamento nº 01/2025',
-        'reajuste_indice',
-        '2025-04-01',
-        'IPCA/IBGE Acumulado (4,51%)',
-        4.51,
-        106924.58,
-        'Dotação Orçamentária: 10.301.0012.2045 - Fonte 01.300.0000 (Fundo Municipal de Saúde)',
-        'Aplicação de reajuste anual de preços por índice oficial expressamente pactuado na Cláusula 12ª do Contrato de Gestão 69/2025 (Art. 136, Lei 14.133/2021).',
-        'Departamento de Contabilidade e Finanças da SMS'
+        ap.id,
+        ap.numero,
+        ap.data,
+        `Troca de dotação no importe de R$ ${ap.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}, conforme requerimento da Secretaria Municipal de Saúde (Cláusula 7ª do Contrato 69/2025; art. 136 da Lei 14.133/2021).`
       );
     }
   } catch (e) {
-    console.error('Erro ao popular TR/Aditivo/Apostilamento iniciais:', e);
+    console.error('Erro ao popular dados do contrato 69/2025:', e);
   }
 
   // Metas do sistema pertencem estritamente aos Contratos & Convênios, Termos Aditivos e Apostilamentos.
@@ -443,11 +418,11 @@ function seedInitialData() {
       VALUES (?, ?, ?, ?, ?, ?)
     `).run(
       'contrato-69-2025',
-      'Processo Adm. 142/2025',
-      'Contrato de Gestão 69/2025 - SMS Ubatuba',
-      '2025-01-01',
-      '2027-12-31',
-      'Termo de Referência SMS Ubatuba e Anexo de Metas da Rede Municipal de Saúde'
+      '10429/2025',
+      'Contrato de Gestão nº 69/2025 - Dispensa nº 142/2025',
+      '2025-07-10',
+      '2026-07-09',
+      'Processo 10.429/2025 - Contrato de Gestão 69/2025 e Anexo I (Termo de Referência - Plano Operativo Anual)'
     );
 
     const lots = [

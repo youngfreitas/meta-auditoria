@@ -650,10 +650,10 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                 setContractForm({
                   tipo: 'contrato_gestao',
                   status_vigencia: 'vigente',
-                  vigencia_inicio: '2025-01-01',
-                  vigencia_fim: '2027-12-31',
-                  valor_global: 28450000,
-                  valor_mensal: 2370833.33,
+                  vigencia_inicio: '',
+                  vigencia_fim: '',
+                  valor_global: 0,
+                  valor_mensal: 0,
                   entidade: '',
                   gestor_responsavel: '',
                 });
