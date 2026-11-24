@@ -47,7 +47,11 @@ export function ImportExportView({ competencia, onRefreshQuadro }: Props) {
     if (!f) return;
     setArquivo(f); setMsgImport(null); setLinhas([]); setResultado(null); setLendo(true);
     try {
-      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      const buf = await f.arrayBuffer();
+      // CSV: decodifica como UTF-8 (sem BOM) e lê tudo como texto, preservando acentos e zeros do CNES.
+      const wb = /\.csv$/i.test(f.name)
+        ? XLSX.read(new TextDecoder('utf-8').decode(buf).replace(/^\uFEFF/, ''), { type: 'string', raw: true })
+        : XLSX.read(buf, { type: 'array' });
       const nomeAba = wb.SheetNames.find((n) => /lan[cç]amento/i.test(n)) || wb.SheetNames[0];
       const brutas = XLSX.utils.sheet_to_json<Record<string, any>>(wb.Sheets[nomeAba], { defval: '' });
       if (!brutas.length) throw new Error('O arquivo está vazio ou não tem linhas de dados.');
@@ -55,7 +59,7 @@ export function ImportExportView({ competencia, onRefreshQuadro }: Props) {
       const quadro = await api.getQuadro(competencia.id);
       const lista: AlvoMeta[] = [];
       for (const u of quadro.unidades) for (const c of u.cargos) for (const p of c.profissionais) for (const a of p.atividades)
-        lista.push({ meta_id: a.id, vinculo_id: p.vinculo_id, profissional: p.nome_completo, unidade: u.nome, atividade: a.descricao_atividade, is_acs: p.is_acs });
+        lista.push({ meta_id: a.id, vinculo_id: p.vinculo_id, profissional: p.nome_completo, unidade: u.nome, atividade: a.descricao_atividade, is_acs: p.is_acs, cnes: u.cnes ?? undefined, cbo: c.cargo_cbo ?? undefined });
       setAlvos(lista); setLinhas(lidas); setResultado(casarLinhas(lidas, lista));
     } catch (err: any) {
       setMsgImport({ tom: 'erro', msg: err.message || 'Não foi possível ler o arquivo. Use o modelo de lançamento em .xlsx.' });
@@ -64,6 +68,12 @@ export function ImportExportView({ competencia, onRefreshQuadro }: Props) {
   };
 
   const comErro = linhas.filter((l) => l.erros.length);
+  const porMotivo: Record<string, LinhaImportacao[]> = {};
+  for (const l of resultado?.semCorrespondencia ?? []) (porMotivo[resultado!.motivos[l.linha] || 'sem correspondência'] ||= []).push(l);
+  const naoCasadas = new Set((resultado?.semCorrespondencia ?? []).map((l) => l.linha));
+  const infoDemanda = linhas.filter((l) => !l.erros.length && !naoCasadas.has(l.linha) && /demanda espont/i.test(l.atividade) && (l.deCidZ760Z01 !== undefined || l.deCiapA98 !== undefined));
+  const somaCid = infoDemanda.reduce((t, l) => t + (l.deCidZ760Z01 ?? 0), 0);
+  const somaCiap = infoDemanda.reduce((t, l) => t + (l.deCiapA98 ?? 0), 0);
   const podeGravar = !!resultado && !encerrada && resultado.updates.length + resultado.populacoes.length > 0 && !gravando;
 
   const gravar = async () => {
@@ -99,7 +109,7 @@ export function ImportExportView({ competencia, onRefreshQuadro }: Props) {
         {aviso ? <p role={aviso.tom === 'erro' ? 'alert' : 'status'} className={`mt-4 text-body ${aviso.tom === 'erro' ? 'text-danger' : 'text-success'}`}>{aviso.msg}</p> : null}
       </Card>
 
-      <Card title="Importar produção" subtitle="Envie o modelo de lançamento preenchido. Você confere tudo antes de gravar.">
+      <Card title="Importar produção" subtitle="Envie o modelo de lançamento preenchido ou o CSV do PEC (semana_1..semana_4). Você confere tudo antes de gravar.">
         {encerrada ? <p className="text-body text-warning mb-3">Esta competência está encerrada: a importação está bloqueada.</p> : null}
         <label className={`inline-flex items-center gap-2 px-4 h-10 rounded-full border border-line bg-surface font-semibold text-ink ${encerrada ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-surface-sunken'}`}>
           <Upload className="w-4 h-4" /> {lendo ? 'Lendo arquivo…' : 'Escolher planilha (.xlsx, .xls ou .csv)'}
@@ -116,21 +126,49 @@ export function ImportExportView({ competencia, onRefreshQuadro }: Props) {
               {resultado.semCorrespondencia.length ? <Badge tone="warning">{resultado.semCorrespondencia.length} sem correspondência</Badge> : null}
               {comErro.length ? <Badge tone="danger">{comErro.length} com erro</Badge> : null}
             </div>
-            {comErro.length || resultado.semCorrespondencia.length ? (
+            {comErro.length ? (
               <Table>
                 <thead><tr><Th>Linha</Th><Th>Profissional / atividade</Th><Th>Problema</Th></tr></thead>
                 <tbody>
-                  {[...comErro.map((l) => ({ l, m: l.erros.join(' ') })), ...resultado.semCorrespondencia.map((l) => ({ l, m: 'Não encontramos este profissional/atividade nesta competência (use o modelo de lançamento para evitar isso).' }))].slice(0, 30).map(({ l, m }) => (
-                    <tr key={`${l.linha}-${m.slice(0, 8)}`}><Td>{l.linha}</Td><Td>{l.profissional || l.codigo}{l.atividade ? ` · ${l.atividade}` : ''}</Td><Td>{m}</Td></tr>
+                  {comErro.slice(0, 30).map((l) => (
+                    <tr key={l.linha}><Td>{l.linha}</Td><Td>{l.profissional || l.codigo}{l.atividade ? ` · ${l.atividade}` : ''}</Td><Td>{l.erros.join(' ')}</Td></tr>
                   ))}
                 </tbody>
               </Table>
+            ) : null}
+            {Object.entries(porMotivo).map(([motivo, ls]) => (
+              <div key={motivo} className="flex flex-col gap-2">
+                <h4 className="text-body-strong text-ink">Não casadas: {motivo} ({ls.length})</h4>
+                <Table>
+                  <thead><tr><Th>Linha</Th><Th>Unidade</Th><Th>CNES</Th><Th>Profissional</Th><Th>Cargo (CBO)</Th><Th>Atividade</Th></tr></thead>
+                  <tbody>
+                    {ls.slice(0, 30).map((l) => (
+                      <tr key={l.linha}><Td>{l.linha}</Td><Td>{l.unidade}</Td><Td>{l.cnes}</Td><Td>{l.profissional || l.codigo}</Td><Td>{l.cbo}</Td><Td>{l.atividade}</Td></tr>
+                    ))}
+                  </tbody>
+                </Table>
+                {ls.length > 30 ? <p className="text-caption text-ink-muted">Mostrando 30 de {ls.length}.</p> : null}
+              </div>
+            ))}
+            {infoDemanda.length ? (
+              <div className="flex flex-col gap-2">
+                <h4 className="text-body-strong text-ink">Demanda espontânea: apenas informativo (não gravado)</h4>
+                <p className="text-caption text-ink-muted">{infoDemanda.length} linha(s) · de_cid_z760_z01: {somaCid} · de_ciap_a98: {somaCiap}</p>
+                <Table>
+                  <thead><tr><Th>Profissional</Th><Th>Unidade</Th><Th>de_cid_z760_z01</Th><Th>de_ciap_a98</Th></tr></thead>
+                  <tbody>
+                    {infoDemanda.slice(0, 30).map((l) => (
+                      <tr key={l.linha}><Td>{l.profissional}</Td><Td>{l.unidade}</Td><Td>{l.deCidZ760Z01 ?? 0}</Td><Td>{l.deCiapA98 ?? 0}</Td></tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
             ) : null}
             <div className="flex flex-wrap gap-2">
               <Button icon={CheckCircle2} disabled={!podeGravar} onClick={gravar}>{gravando ? 'Gravando…' : 'Gravar produção importada'}</Button>
               <Button variant="secondary" onClick={() => { setArquivo(null); setLinhas([]); setResultado(null); }}>Cancelar</Button>
             </div>
-            <p className="text-caption text-ink-muted">Linhas com erro ou sem correspondência são ignoradas; as demais são gravadas. Células em branco não alteram nada.</p>
+            <p className="text-caption text-ink-muted">Linhas com erro ou sem correspondência são ignoradas; as demais são gravadas. Células em branco não alteram nada. Linhas repetidas para a mesma meta são somadas.</p>
           </div>
         ) : null}
       </Card>

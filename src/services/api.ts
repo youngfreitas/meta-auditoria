@@ -175,6 +175,9 @@ export const api = {
   createContratoMeta: (contratoId: string, meta: any) =>
     request(`/api/contratos/${contratoId}/metas`, { method: 'POST', body: meta, erro: 'Erro ao salvar meta do plano' }),
 
+  updateContratoMeta: (contratoId: string, metaId: string, meta: { descricao_atividade: string; periodicidade: string; quantidade_referencia: number | null; user_id?: string; user_nome?: string }) =>
+    request(`/api/contratos/${contratoId}/metas/${metaId}`, { method: 'PUT', body: meta, erro: 'Erro ao editar meta do plano' }),
+
   deleteContratoMeta: (contratoId: string, metaId: string, _user?: Autor) =>
     request(`/api/contratos/${contratoId}/metas/${metaId}`, { method: 'DELETE', erro: 'Erro ao remover meta do plano' }),
 
