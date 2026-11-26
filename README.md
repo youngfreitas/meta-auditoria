@@ -1,5 +1,5 @@
 # Sistema de Gestão e Metas de Saúde — Prefeitura Municipal de Ubatuba
-### Secretaria Municipal de Saúde (SMS Ubatuba) • Contrato de Gestão 69/2025
+### Secretaria Municipal de Saúde (SMS Ubatuba) • Contrato nº 69/2025 (Santa Casa de Misericórdia Irmandade Senhor dos Passos de Ubatuba)
 
 Sistema web full-stack desenvolvido para acompanhar e gerenciar a produção e as metas dos profissionais da rede municipal de saúde de Ubatuba por contrato, lote, unidade, equipe, cargo, profissional e competência mensal, com redistribuição semanal automática de saldos e controle de auditoria.
 
@@ -43,6 +43,14 @@ para i de 1 até 4:
 - Metas coletivas (ex: Reunião mensal da equipe eMulti) são registradas **uma única vez para a equipe** e competência, não multiplicadas pelo número de profissionais.
 - Profissionais com múltiplos vínculos (ex: 20h na UBS e 20h no CEM) possuem acompanhamentos independentes sem duplicação indevida de metas.
 
+### Dados do Contrato 69/2025 e versões do Plano de Trabalho
+O sistema nasce com os **dados reais** do Contrato nº 69/2025 (Processo 10429/2025), sem unidades, profissionais ou produção de demonstração:
+- **Origem:** transcrição fiel (`src/server/seeds/contrato69_2025.ts` e `contrato69_2025_plano.ts`) da planilha de metas do plano de trabalho, feita a partir do Processo 10429/2025 (PDF p. 309–333, contrato original) e do Aditivo do 69/2025 (PDF p. 167–202). Valores como impressos; nada é recalculado ou inventado, e cada meta guarda a página-fonte.
+- **Duas versões de metas:** `Contrato original` e `1º Aditivo`. **O aditivo vale a partir de 10/07/2026**; como a competência é mensal, **Julho/2026 é a primeira competência com as metas do aditivo** (Junho/2026 e anteriores usam o contrato original). A regra está em `src/domain/planoTrabalho.ts` (`ADITIVO_01_INICIO` e `modeloParaCompetencia`). Ao criar uma competência, a versão correta é gravada automaticamente; ao copiar Junho para Julho, as metas são **regeradas** pelo modelo do destino.
+- **Metas por cargo, carga horária e serviço:** o vínculo recebe só as metas do seu cargo, da sua carga horária e do **serviço do plano** da unidade (campo "Serviço do plano de trabalho" no cadastro de unidades; equipes eMulti recebem as metas de eMulti). Metas por estabelecimento do Lote 3 (UPA, PA, Sentinela, Farmácia 24h, SAMU) ficam cadastradas e visíveis no plano, mas não geram lançamento por vínculo.
+- **Campos "A confirmar":** valores, vigência, gestor, data de assinatura e número/prazo final do aditivo não foram lidos dos PDFs (digitalizações). Ficam em branco, marcados como pendentes, para preenchimento pela tela de Contratos.
+- **Carga única:** `src/server/seeds/aplicarContratoReal.ts`, registrada em `schema_migrations` (`003_contrato_69_2025_real`). Em bancos antigos, remove somente os ids da demonstração antiga (nunca o que o usuário cadastrou) e registra a remoção na auditoria. Espelho PostgreSQL: `migrations/003_plano_trabalho_real.sql`.
+
 ### Gestão de Competências e Cópia entre Meses
 - Estados: `em_preparacao`, `aberta`, `encerrada`.
 - **Cópia de Configuração:** Transfere cadastros, lotações e metas, sugerindo a população dos ACS para confirmação. **Nunca copia produção lançada nem saldo não cumprido do mês anterior.**
@@ -61,14 +69,16 @@ para i de 1 até 4:
 ├── data/
 │   └── producao_saude.db          # Banco de dados SQLite persistente em WAL mode
 ├── migrations/
-│   └── 001_initial_schema.sql     # Migração oficial para PostgreSQL em produção
+│   ├── 001_initial_schema.sql     # Migração oficial para PostgreSQL em produção
+│   └── 003_plano_trabalho_real.sql # Plano de trabalho real (versões, qualitativas, indicadores)
 ├── src/
 │   ├── domain/
 │   │   ├── redistribution.ts      # Serviço puro de cálculo e redistribuição semanal
 │   │   ├── redistribution.test.ts # Testes unitários dos critérios 1 a 9
 │   │   └── business_rules.test.ts # Testes unitários das regras de negócio
 │   ├── server/
-│   │   └── db.ts                  # Esquema relacional, índices e carga inicial de Ubatuba
+│   │   ├── db.ts                  # Esquema relacional, índices e migrações
+│   │   └── seeds/                 # Dados reais do Contrato 69/2025 e carga idempotente
 │   ├── components/
 │   │   ├── Header.tsx             # Cabeçalho institucional, seletor de mês e perfil
 │   │   ├── AcompanhamentoView.tsx # Grade de 15 colunas, cards mobile e colagem Excel

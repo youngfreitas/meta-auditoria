@@ -9,15 +9,16 @@ interface Props {
 }
 
 const n = (v: number) => v.toLocaleString('pt-BR');
-const dinheiro = (v?: number) => (v ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : '—');
-const data = (d?: string) => (d ? d.split('-').reverse().join('/') : '—');
+const dinheiro = (v?: number | null) => (v ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : 'não informado');
+const data = (d?: string | null) => (d ? d.split('-').reverse().join('/') : 'Não informado');
 const curto = (s: string, m = 14) => (s.length > m ? `${s.slice(0, m - 1)}…` : s.replace(/^(UBS|Unidade|Centro de)\s+/i, ''));
 const ESTADO: Record<string, { tone: 'success' | 'warning' | 'neutral'; label: string }> = {
   aberta: { tone: 'success', label: 'Aberta' }, em_preparacao: { tone: 'warning', label: 'Em preparação' }, encerrada: { tone: 'neutral', label: 'Encerrada' },
 };
 const tomPct = (p: number) => (p >= 50 ? 'brand' : 'warning') as 'brand' | 'warning';
 
-function diasRestantes(fim: string) {
+function diasRestantes(fim?: string | null): number | null {
+  if (!fim) return null;
   const d = Math.ceil((new Date(`${fim}T23:59:59`).getTime() - Date.now()) / 86400000);
   return d;
 }
@@ -39,7 +40,9 @@ function ContratoCard({ contrato, onAbrir }: { contrato: VisaoContrato; onAbrir:
       actions={comp ? <Button icon="clipboard-check" onClick={() => onAbrir(comp.id)}>Abrir acompanhamento</Button> : null}
     >
       <div className="flex flex-wrap items-center gap-2 mb-5">
-        <Badge tone={dias < 0 ? 'danger' : dias < 90 ? 'warning' : 'success'}>{dias < 0 ? 'Vigência encerrada' : dias < 90 ? `Vence em ${dias} dia(s)` : 'Vigente'}</Badge>
+        {dias === null
+          ? <Badge tone="warning">Vigência a confirmar</Badge>
+          : <Badge tone={dias < 0 ? 'danger' : dias < 90 ? 'warning' : 'success'}>{dias < 0 ? 'Vigência encerrada' : dias < 90 ? `Vence em ${dias} dia(s)` : 'Vigente'}</Badge>}
         <Badge tone="neutral" icon={false}>Vigência {data(contrato.vigencia_inicio)} a {data(contrato.vigencia_fim)}</Badge>
         <Badge tone="neutral" icon={false}>{contrato.unidades} unidade(s)</Badge>
         <Badge tone="neutral" icon={false}>{contrato.aditivos} aditivo(s) · {contrato.apostilamentos} apostilamento(s)</Badge>

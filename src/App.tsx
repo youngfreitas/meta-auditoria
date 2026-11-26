@@ -146,6 +146,33 @@ function Shell() {
     <CompetenciaBar competencias={competencias} value={selectedCompetencia?.id ?? ''} onChange={setSelectedCompetenciaId} />
   );
 
+  // Contratos e Cadastros não dependem de competência: ficam acessíveis mesmo com o sistema sem nenhuma
+  // (é por eles que se cria a primeira competência).
+  const contratosView = (
+    <ContratosView
+      competencias={competencias}
+      contracts={contracts}
+      currentUser={currentUser}
+      onRefresh={atualizarDados}
+      onSelectCompetencia={(id) => {
+        setSelectedCompetenciaId(id);
+        setSelectedContratoId(competencias.find((c) => c.id === id)?.contrato_id ?? null);
+        handleNavigateTab('acompanhamento');
+      }}
+    />
+  );
+  const cadastrosView = (
+    <CadastrosView
+      contracts={contracts}
+      currentUser={currentUser}
+      competencias={competencias}
+      activeCompetenciaId={selectedCompetenciaId}
+      onRefreshAll={atualizarDados}
+      subtab={activeSubtab}
+      filtro={activeFiltro}
+    />
+  );
+
   return (
     <div className="ma-page min-h-screen text-ink flex flex-col font-sans">
       <Header
@@ -203,31 +230,9 @@ function Shell() {
               }} />
             )}
 
-            {activeTab === 'contratos' && (
-              <ContratosView
-                competencias={competencias}
-                contracts={contracts}
-                currentUser={currentUser}
-                onRefresh={atualizarDados}
-                onSelectCompetencia={(id) => {
-                  setSelectedCompetenciaId(id);
-                  setSelectedContratoId(competencias.find((c) => c.id === id)?.contrato_id ?? null);
-                  handleNavigateTab('acompanhamento');
-                }}
-              />
-            )}
+            {activeTab === 'contratos' && contratosView}
 
-            {activeTab === 'cadastros' && (
-              <CadastrosView
-                contracts={contracts}
-                currentUser={currentUser}
-                competencias={competencias}
-                activeCompetenciaId={selectedCompetenciaId}
-                onRefreshAll={atualizarDados}
-                subtab={activeSubtab}
-                filtro={activeFiltro}
-              />
-            )}
+            {activeTab === 'cadastros' && cadastrosView}
 
             {activeTab === 'inconsistencias' && (
               <div className="flex flex-col gap-6">
@@ -253,16 +258,22 @@ function Shell() {
               </div>
             )}
           </>
+        ) : activeTab === 'contratos' ? (
+          contratosView
+        ) : activeTab === 'cadastros' ? (
+          cadastrosView
         ) : (
-          <div className="ma-card text-center">
+          <div className="ma-card text-center flex flex-col gap-3 items-center">
             <p className="text-body-strong text-ink">Nenhuma competência cadastrada no sistema.</p>
+            <p className="text-body text-ink-muted">Crie a primeira em Gestão › Contratos › Meses de Competência. A versão das metas (contrato original ou aditivo) é escolhida automaticamente pelo mês.</p>
+            <button type="button" className="px-4 py-2 text-xs font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full" onClick={() => handleNavigateTab('contratos')}>Abrir Contratos</button>
           </div>
         )}
       </main>
 
       <footer className="border-t border-line py-6 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 flex flex-col sm:flex-row items-center justify-between gap-2 text-caption text-ink-muted">
-          <span>SMS Ubatuba · Contrato de Gestão 69/2025</span>
+          <span>SMS Ubatuba · Contrato nº 69/2025</span>
           <span>Fuso: America/Sao_Paulo</span>
         </div>
       </footer>

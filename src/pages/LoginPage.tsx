@@ -57,7 +57,7 @@ export function LoginPage() {
         </div>
       </main>
       <footer className="relative z-10 px-4 py-6 text-center text-caption text-ink-muted">
-        Prefeitura de Ubatuba · SMS · Contrato de Gestão 69/2025
+        Prefeitura de Ubatuba · SMS · Contrato nº 69/2025
       </footer>
     </div>
   );
