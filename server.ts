@@ -558,6 +558,38 @@ app.post('/api/contratos/:id/metas', (req, res) => {
   res.json({ success: true, id: itemId, modelo_id: modelo.id });
 });
 
+app.put('/api/contratos/:id/metas/:metaId', (req, res) => {
+  const { id, metaId } = req.params;
+  const { descricao_atividade, periodicidade, quantidade_referencia } = req.body;
+  if (!descricao_atividade || !String(descricao_atividade).trim()) {
+    return res.status(400).json({ error: 'A descrição da atividade é obrigatória.' });
+  }
+  const atual = db.prepare('SELECT * FROM meta_modelo_itens WHERE id = ?').get(metaId) as any;
+  if (!atual) return res.status(404).json({ error: 'Meta do plano não encontrada.' });
+
+  const desc = String(descricao_atividade).trim();
+  const per = periodicidade === 'mensal' ? 'mensal' : 'semanal';
+  const qtd = quantidade_referencia !== undefined && quantidade_referencia !== null && quantidade_referencia !== ''
+    ? parseInt(quantidade_referencia, 10) : null;
+
+  db.transaction(() => {
+    db.prepare('UPDATE meta_modelo_itens SET descricao_atividade = ?, periodicidade = ?, quantidade_referencia = ? WHERE id = ?')
+      .run(desc, per, Number.isNaN(qtd as number) ? null : qtd, metaId);
+    // O quadro lê de vinculo_metas: propaga o novo nome às competências não encerradas.
+    db.prepare(`
+      UPDATE vinculo_metas SET descricao_atividade = ?
+      WHERE meta_modelo_item_id = ?
+        AND competencia_id IN (SELECT id FROM competencias WHERE estado != 'encerrada')
+    `).run(desc, metaId);
+  })();
+
+  recordAudit(req, 'EDICAO_META_PLANO', 'META_PLANO_TRABALHO', metaId,
+    { descricao: atual.descricao_atividade, periodicidade: atual.periodicidade, quantidade_referencia: atual.quantidade_referencia },
+    { contrato_id: id, descricao: desc, periodicidade: per, quantidade_referencia: qtd });
+
+  res.json({ success: true });
+});
+
 app.delete('/api/contratos/:id/metas/:metaId', (req, res) => {
   const { id, metaId } = req.params;
   
