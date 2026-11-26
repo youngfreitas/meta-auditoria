@@ -298,6 +298,61 @@ export function initDatabase() {
   try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
   try { db.exec(`ALTER TABLE meta_modelo_itens ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
 
+
+  // Metas do sistema pertencem estritamente aos Contratos & Convênios, Termos Aditivos e Apostilamentos.
+  // Conforme diretriz institucional: NUNCA inventar metas arbitrárias para cargos sem respaldo contratual.
+
+  try {
+    // If Fevereiro/2026 has 0 vínculos, copy vínculos and metas from Janeiro/2026
+    const fevVinculos = db.prepare("SELECT COUNT(*) as c FROM vinculos_mensais WHERE competencia_id = '2026-02'").get() as { c: number };
+    if (fevVinculos.c === 0) {
+      const janVinculos = db.prepare("SELECT * FROM vinculos_mensais WHERE competencia_id = '2026-01'").all() as any[];
+      for (const jv of janVinculos) {
+        const newVinculoId = `vinc-${jv.professional_id}-2026-02-${jv.id.split('-').slice(-2, -1)[0] || '1'}`;
+        db.prepare(`
+          INSERT OR IGNORE INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria)
+          VALUES (?, '2026-02', ?, ?, ?, ?, ?)
+        `).run(newVinculoId, jv.professional_id, jv.unit_id, jv.team_id, jv.cargo_id, jv.carga_horaria);
+
+        // Copy population if ACS
+        const acsPop = db.prepare("SELECT populacao FROM acs_populacao WHERE vinculo_id = ?").get(jv.id) as any;
+        if (acsPop !== undefined) {
+          db.prepare(`
+            INSERT OR IGNORE INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by)
+            VALUES (?, ?, '2026-02', ?, 'Copiado de Janeiro/2026')
+          `).run(`pop-${newVinculoId}`, newVinculoId, acsPop?.populacao ?? null);
+        }
+
+        // Copy Metas
+        const janMetas = db.prepare("SELECT * FROM vinculo_metas WHERE vinculo_id = ?").all(jv.id) as any[];
+        for (const jm of janMetas) {
+          const newVmId = `vm-${newVinculoId}-${jm.meta_modelo_item_id}`;
+          db.prepare(`
+            INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
+            VALUES (?, '2026-02', ?, NULL, ?, ?, ?, ?, ?, ?, ?)
+          `).run(newVmId, newVinculoId, jm.meta_modelo_item_id, jm.descricao_atividade, jm.periodicidade, jm.quantidade_referencia, jm.meta_mensal, jm.is_total_resumo, jm.ordem);
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Erro na sincronização pós-migração:', err);
+  }
+
+  // População vinculada só existe para ACS (CBO 515105): is_acs sempre deriva do CBO.
+  try {
+    db.exec(`UPDATE cargos SET is_acs = CASE WHEN TRIM(COALESCE(cbo, '')) = '515105' THEN 1 ELSE 0 END`);
+    db.exec(`DELETE FROM acs_populacao WHERE vinculo_id IN (
+      SELECT v.id FROM vinculos_mensais v JOIN cargos c ON c.id = v.cargo_id WHERE c.is_acs = 0
+    )`);
+  } catch (err) {
+    console.error('Erro ao normalizar cargos ACS:', err);
+  }
+
+  seedInitialData();
+  popularDadosContrato69();
+}
+
+function popularDadosContrato69() {
   // Dados do contrato conforme Processo 10.429/2025 (Contrato de Gestão 69/2025, Dispensa 142/2025).
   // Remove registros fictícios carregados em versões anteriores e grava os dados reais do processo.
   try {
@@ -352,57 +407,6 @@ export function initDatabase() {
   } catch (e) {
     console.error('Erro ao popular dados do contrato 69/2025:', e);
   }
-
-  // Metas do sistema pertencem estritamente aos Contratos & Convênios, Termos Aditivos e Apostilamentos.
-  // Conforme diretriz institucional: NUNCA inventar metas arbitrárias para cargos sem respaldo contratual.
-
-  try {
-    // If Fevereiro/2026 has 0 vínculos, copy vínculos and metas from Janeiro/2026
-    const fevVinculos = db.prepare("SELECT COUNT(*) as c FROM vinculos_mensais WHERE competencia_id = '2026-02'").get() as { c: number };
-    if (fevVinculos.c === 0) {
-      const janVinculos = db.prepare("SELECT * FROM vinculos_mensais WHERE competencia_id = '2026-01'").all() as any[];
-      for (const jv of janVinculos) {
-        const newVinculoId = `vinc-${jv.professional_id}-2026-02-${jv.id.split('-').slice(-2, -1)[0] || '1'}`;
-        db.prepare(`
-          INSERT OR IGNORE INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria)
-          VALUES (?, '2026-02', ?, ?, ?, ?, ?)
-        `).run(newVinculoId, jv.professional_id, jv.unit_id, jv.team_id, jv.cargo_id, jv.carga_horaria);
-
-        // Copy population if ACS
-        const acsPop = db.prepare("SELECT populacao FROM acs_populacao WHERE vinculo_id = ?").get(jv.id) as any;
-        if (acsPop !== undefined) {
-          db.prepare(`
-            INSERT OR IGNORE INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by)
-            VALUES (?, ?, '2026-02', ?, 'Copiado de Janeiro/2026')
-          `).run(`pop-${newVinculoId}`, newVinculoId, acsPop?.populacao ?? null);
-        }
-
-        // Copy Metas
-        const janMetas = db.prepare("SELECT * FROM vinculo_metas WHERE vinculo_id = ?").all(jv.id) as any[];
-        for (const jm of janMetas) {
-          const newVmId = `vm-${newVinculoId}-${jm.meta_modelo_item_id}`;
-          db.prepare(`
-            INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-            VALUES (?, '2026-02', ?, NULL, ?, ?, ?, ?, ?, ?, ?)
-          `).run(newVmId, newVinculoId, jm.meta_modelo_item_id, jm.descricao_atividade, jm.periodicidade, jm.quantidade_referencia, jm.meta_mensal, jm.is_total_resumo, jm.ordem);
-        }
-      }
-    }
-  } catch (err) {
-    console.error('Erro na sincronização pós-migração:', err);
-  }
-
-  // População vinculada só existe para ACS (CBO 515105): is_acs sempre deriva do CBO.
-  try {
-    db.exec(`UPDATE cargos SET is_acs = CASE WHEN TRIM(COALESCE(cbo, '')) = '515105' THEN 1 ELSE 0 END`);
-    db.exec(`DELETE FROM acs_populacao WHERE vinculo_id IN (
-      SELECT v.id FROM vinculos_mensais v JOIN cargos c ON c.id = v.cargo_id WHERE c.is_acs = 0
-    )`);
-  } catch (err) {
-    console.error('Erro ao normalizar cargos ACS:', err);
-  }
-
-  seedInitialData();
 }
 
 function seedInitialData() {
