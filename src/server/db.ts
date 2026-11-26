@@ -256,6 +256,40 @@ export function initDatabase() {
       justificativa TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      id TEXT PRIMARY KEY,
+      aplicada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS plano_metas_qualitativas (
+      id TEXT PRIMARY KEY,
+      modelo_id TEXT NOT NULL,
+      lote_id TEXT,
+      grupo TEXT,
+      meta TEXT NOT NULL,
+      indicador TEXT,
+      ano_1 TEXT,
+      valor_ano_1 TEXT, -- texto, preserva "≥90%", "60 pacientes", "≥90"
+      ano_2 TEXT,
+      valor_ano_2 TEXT,
+      fonte_pagina TEXT,
+      ordem INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (modelo_id) REFERENCES meta_modelos(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS plano_indicadores (
+      id TEXT PRIMARY KEY,
+      modelo_id TEXT NOT NULL,
+      codigo TEXT NOT NULL, -- C1..C7, M1..M2, B1..B6 (e ACS = 8.4)
+      titulo TEXT NOT NULL,
+      descricao TEXT,
+      criterios TEXT, -- JSON array de textos; só descritivos (sem metas percentuais)
+      fonte_pagina TEXT,
+      FOREIGN KEY (modelo_id) REFERENCES meta_modelos(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_vinculos_competencia ON vinculos_mensais(competencia_id);
+    CREATE INDEX IF NOT EXISTS idx_producoes_meta ON producoes_semanais(vinculo_meta_id);
     CREATE INDEX IF NOT EXISTS idx_vinculos_competencia ON vinculos_mensais(competencia_id);
     CREATE INDEX IF NOT EXISTS idx_producoes_meta ON producoes_semanais(vinculo_meta_id);
     CREATE INDEX IF NOT EXISTS idx_metas_vinculo ON vinculo_metas(vinculo_id);
@@ -297,6 +331,12 @@ export function initDatabase() {
   try { db.exec(`ALTER TABLE contracts ADD COLUMN plano_trabalho TEXT DEFAULT 'Contrato de Gestão nº 69/2025 (Dispensa nº 142/2025): gestão, operacionalização e execução dos serviços da rede de saúde de Ubatuba em 4 lotes (APS, Atenção Especializada, Urgência e Emergência, Proteção e Bem-Estar Animal).'`); } catch {}
   try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
   try { db.exec(`ALTER TABLE meta_modelo_itens ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN cnes_entidade TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN campos_pendentes TEXT`); } catch {} // JSON: campos a confirmar
+  try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN aditivo_id TEXT`); } catch {} // NULL = plano original
+  try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN fonte_documento TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE units ADD COLUMN servico_plano TEXT`); } catch {} // serviço do plano de trabalho
+  migrateMetaModeloItens();
 
 
   // Metas do sistema pertencem estritamente aos Contratos & Convênios, Termos Aditivos e Apostilamentos.
@@ -350,6 +390,49 @@ export function initDatabase() {
 
   seedInitialData();
   popularDadosContrato69();
+}
+
+const META_ITENS_DDL = (name: string, ifNotExists = false) => `
+  CREATE TABLE ${ifNotExists ? 'IF NOT EXISTS ' : ''}${name} (
+    id TEXT PRIMARY KEY,
+    modelo_id TEXT NOT NULL,
+    cargo_id TEXT, -- NULL se meta de equipe ou de serviço
+    tipo_equipe TEXT, -- ex.: eMulti, ESF, se meta de equipe
+    codigo_atividade TEXT NOT NULL,
+    descricao_atividade TEXT NOT NULL,
+    natureza TEXT NOT NULL CHECK(natureza IN ('individual', 'equipe', 'servico')),
+    periodicidade TEXT NOT NULL CHECK(periodicidade IN ('semanal', 'mensal')),
+    quantidade_referencia INTEGER, -- NULL se sem cota automática
+    is_total_resumo INTEGER NOT NULL DEFAULT 0,
+    ordem INTEGER NOT NULL DEFAULT 0,
+    contrato_id TEXT DEFAULT 'contrato-69-2025',
+    lote_id TEXT,
+    servico TEXT, -- código do serviço do plano (APS, EMULTI, CEO, CAPS_AD...); NULL = qualquer serviço
+    carga_horaria_ref INTEGER, -- NULL = qualquer carga horária
+    unidade_medida TEXT,
+    observacao TEXT,
+    fonte_pagina TEXT,
+    FOREIGN KEY (modelo_id) REFERENCES meta_modelos(id) ON DELETE CASCADE,
+    FOREIGN KEY (cargo_id) REFERENCES cargos(id)
+  )`;
+
+/** Recria meta_modelo_itens de bancos antigos (CHECK sem 'servico' e sem as colunas novas). */
+function migrateMetaModeloItens() {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'meta_modelo_itens'").get() as { sql: string } | undefined;
+  if (!row || row.sql.includes("'servico'")) return;
+  const cols = (db.prepare('PRAGMA table_info(meta_modelo_itens)').all() as any[]).map((c) => c.name);
+  const comuns = ['id', 'modelo_id', 'cargo_id', 'tipo_equipe', 'codigo_atividade', 'descricao_atividade', 'natureza',
+    'periodicidade', 'quantidade_referencia', 'is_total_resumo', 'ordem', 'contrato_id'].filter((c) => cols.includes(c));
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec(META_ITENS_DDL('meta_modelo_itens_novo'));
+      db.exec(`INSERT INTO meta_modelo_itens_novo (${comuns.join(', ')}) SELECT ${comuns.join(', ')} FROM meta_modelo_itens`);
+      db.exec('DROP TABLE meta_modelo_itens; ALTER TABLE meta_modelo_itens_novo RENAME TO meta_modelo_itens;');
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
 }
 
 function popularDadosContrato69() {
