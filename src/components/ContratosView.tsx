@@ -181,7 +181,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
     (c) => c.contrato_id === selectedContract?.id
   );
 
-  const formatCurrency = (val?: number) => {
+  const formatCurrency = (val?: number | null) => {
     if (!val && val !== 0) return 'R$ 0,00';
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
   };
@@ -1073,8 +1073,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         vigencia_inicio: new Date().toISOString().split('T')[0],
                         valor_acrescimo: 0,
                         valor_supressao: 0,
-                        novo_valor_global: selectedContract.valor_global,
-                        novo_valor_mensal: selectedContract.valor_mensal,
+                        novo_valor_global: selectedContract.valor_global ?? undefined,
+                        novo_valor_mensal: selectedContract.valor_mensal ?? undefined,
                       });
                       setShowAditivoModal(true);
                     }}
