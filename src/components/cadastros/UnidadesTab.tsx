@@ -7,6 +7,7 @@ import { Input, Select } from '../../ui/Input';
 import { Modal } from '../../ui/Modal';
 import { Badge } from '../../ui/Badge';
 import { Table, Th, Td } from '../../ui/Table';
+import { SERVICOS_PLANO } from '../../domain/planoTrabalho';
 import { FormErro, Toolbar, Vazio, norm, type TabProps } from './shared';
 
 export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtroInicial }: TabProps) {
@@ -59,6 +60,10 @@ export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtr
             <Input label="CNES (7 dígitos, opcional)" maxLength={7} className="font-mono" value={form.cnes ?? ''} onChange={(e) => setForm({ ...form, cnes: e.target.value })} />
             <Select label="Lote contratual" value={form.lote_id ?? ''} onChange={(e) => setForm({ ...form, lote_id: e.target.value })}>
               {lotes.map((l) => <option key={l.id} value={l.id}>Lote {l.numero} · {l.area} ({l.contrato})</option>)}
+            </Select>
+            <Select label="Serviço do plano de trabalho (define as metas dos vínculos)" value={form.servico_plano ?? ''} onChange={(e) => setForm({ ...form, servico_plano: e.target.value || null })}>
+              <option value="">Não definido{form.lote_id === 'lote-1' ? ' (será tratada como APS)' : ''}</option>
+              {SERVICOS_PLANO.filter((sv) => !form.lote_id || sv.lote_id === form.lote_id).map((sv) => <option key={sv.codigo} value={sv.codigo}>{sv.nome}</option>)}
             </Select>
             <Input label="Tipo de serviço" value={form.tipo_servico ?? ''} onChange={(e) => setForm({ ...form, tipo_servico: e.target.value })} />
             <Select label="Situação" value={form.situacao ?? 'ativo'} onChange={(e) => setForm({ ...form, situacao: e.target.value as any })}>

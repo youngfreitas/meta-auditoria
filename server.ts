@@ -8,7 +8,8 @@ import { db, initDatabase } from './src/server/db';
 import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/redistribution';
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
 import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
-import { gerarMetasDoVinculo, limparPopulacao } from './src/server/vinculos';
+import { gerarMetasDoVinculo, gerarMetasDaEquipe, limparPopulacao } from './src/server/vinculos';
+import { modeloParaCompetencia } from './src/domain/planoTrabalho';
 import { registerDadosRoutes } from './src/server/routes-dados';
 import { registerVisaoGeralRoutes } from './src/server/visaoGeral';
 import { registerExportRoutes } from './src/server/exportacao';
@@ -59,7 +60,9 @@ app.get('/api/inconsistencias', (req, res) => {
       c.termo_referencia = db.prepare('SELECT * FROM contract_termo_referencia WHERE contract_id = ?').get(c.id) || null;
       c.aditivos = db.prepare('SELECT * FROM contract_aditivos WHERE contract_id = ? ORDER BY data_assinatura DESC').all(c.id);
       c.apostilamentos = db.prepare('SELECT * FROM contract_apostilamentos WHERE contract_id = ? ORDER BY data_emissao DESC').all(c.id);
-      c.meta_itens = db.prepare('SELECT * FROM meta_modelo_itens WHERE contrato_id = ? ORDER BY ordem').all(c.id);
+      c.meta_itens = db.prepare(
+        "SELECT * FROM meta_modelo_itens WHERE contrato_id = ? AND modelo_id = ? AND natureza != 'servico' ORDER BY ordem"
+      ).all(c.id, comp.meta_versao_id);
     }
 
     // 2. Network entities
@@ -137,13 +140,19 @@ app.post('/api/competencias', (req, res) => {
     return res.status(400).json({ error: 'Competência com este identificador já existe' });
   }
 
+  // Versão das metas: a pedida (se existir) ou a que vale para o mês (original até Jun/2026, aditivo a partir de Jul/2026).
+  const modelos = db.prepare('SELECT id, vigencia_inicio FROM meta_modelos WHERE contrato_id = ?').all(contrato_id) as any[];
+  const pedido = meta_versao_id ? modelos.find((m) => m.id === meta_versao_id) : null;
+  const modelo = pedido || modeloParaCompetencia(Number(ano), Number(mes), modelos) || modelos[0];
+  if (!modelo) return res.status(400).json({ error: 'Este contrato não tem nenhuma versão de metas (plano de trabalho) cadastrada.' });
+
   db.prepare(`
     INSERT INTO competencias (id, nome, ano, mes, estado, contrato_id, meta_versao_id)
     VALUES (?, ?, ?, ?, 'em_preparacao', ?, ?)
-  `).run(id, nome, ano, mes, contrato_id, meta_versao_id || 'modelo-base-2026');
+  `).run(id, nome, ano, mes, contrato_id, modelo.id);
 
-  recordAudit(req, 'CRIACAO', 'COMPETENCIA', id, null, { nome, ano, mes });
-  res.json({ success: true, id });
+  recordAudit(req, 'CRIACAO', 'COMPETENCIA', id, null, { nome, ano, mes, meta_versao_id: modelo.id });
+  res.json({ success: true, id, meta_versao_id: modelo.id });
 });
 
 // Change status (Aberta, Encerrada, Reaberta)
@@ -188,6 +197,8 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
   if (!sourceComp) return res.status(404).json({ error: 'Competência de origem não encontrada' });
 
   const sourceVinculos = db.prepare('SELECT * FROM vinculos_mensais WHERE competencia_id = ?').all(source_competencia_id) as any[];
+  // Versões diferentes (ex.: Junho → Julho/2026): as metas são regeradas pelo modelo do destino, não copiadas.
+  const regerar = sourceComp.meta_versao_id !== targetComp.meta_versao_id;
 
   const tx = db.transaction(() => {
     let copiedCount = 0;
@@ -212,8 +223,9 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
           `).run(`pop-${newVinculoId}`, newVinculoId, id, acsPop?.populacao ?? null, `Sugerido de ${sourceComp.nome}`);
         }
 
-        // Copy goals for this vinculo
-        const sourceMetas = db.prepare('SELECT * FROM vinculo_metas WHERE vinculo_id = ?').all(v.id) as any[];
+        // Copy goals for this vinculo (ou regera pelo modelo do destino)
+        const sourceMetas = regerar ? [] : db.prepare('SELECT * FROM vinculo_metas WHERE vinculo_id = ?').all(v.id) as any[];
+        if (regerar) gerarMetasDoVinculo(newVinculoId, id);
         for (const m of sourceMetas) {
           const newMetaId = `vm-${newVinculoId}-${m.meta_modelo_item_id}`;
           db.prepare(`
@@ -239,8 +251,11 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
 
     // Copy team goals
     const sourceTeamMetas = db.prepare('SELECT * FROM vinculo_metas WHERE competencia_id = ? AND team_id IS NOT NULL').all(source_competencia_id) as any[];
-    for (const tm of sourceTeamMetas) {
-      const newTeamMetaId = `vm-${tm.team_id}-${id}`;
+    if (regerar) {
+      for (const teamId of new Set(sourceTeamMetas.map((tm) => tm.team_id as string))) gerarMetasDaEquipe(teamId, id);
+    }
+    for (const tm of regerar ? [] : sourceTeamMetas) {
+      const newTeamMetaId = `vm-${tm.team_id}-${id}-${tm.meta_modelo_item_id}`;
       const exists = db.prepare('SELECT id FROM vinculo_metas WHERE id = ?').get(newTeamMetaId);
       if (!exists) {
         db.prepare(`
@@ -267,14 +282,50 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
 
   const count = tx();
   recordAudit(req, 'COPIA_CONFIGURACAO', 'COMPETENCIA', id, { origem: source_competencia_id }, { vinculos_copiados: count });
-  res.json({ success: true, vinculos_copiados: count });
+  res.json({ success: true, vinculos_copiados: count, metas_regeradas: regerar });
 });
 
 // 3. Cadastros (Contratos, Unidades, Equipes, Cargos, Profissionais)
 // 3. Cadastros & Contratos / Convênios
+/** Campos do contrato que podem ficar "a confirmar" (não lidos dos documentos); recalculados a cada gravação. */
+const CAMPOS_CONFIRMAVEIS = ['valor_global', 'valor_mensal', 'vigencia_inicio', 'vigencia_fim', 'gestor_responsavel'] as const;
+function calcularPendentes(c: Record<string, any>): string[] {
+  return CAMPOS_CONFIRMAVEIS.filter((k) => c[k] === null || c[k] === undefined || c[k] === '' || c[k] === 0);
+}
+
+/** Versões do plano de trabalho do contrato, com itens, metas qualitativas e indicadores. */
+function carregarPlano(contratoId: string) {
+  const modelos = db.prepare(
+    `SELECT * FROM meta_modelos WHERE contrato_id = ? ORDER BY COALESCE(vigencia_inicio, '') ASC, id ASC`
+  ).all(contratoId) as any[];
+  const metas_qualitativas: any[] = [];
+  const indicadores: any[] = [];
+  for (const m of modelos) {
+    m.itens = db.prepare(`
+      SELECT i.*, cg.nome AS cargo_nome, cg.cbo AS cargo_cbo
+      FROM meta_modelo_itens i
+      LEFT JOIN cargos cg ON cg.id = i.cargo_id
+      WHERE i.modelo_id = ?
+      ORDER BY i.ordem ASC, i.descricao_atividade ASC
+    `).all(m.id);
+    metas_qualitativas.push(...db.prepare('SELECT * FROM plano_metas_qualitativas WHERE modelo_id = ? ORDER BY ordem').all(m.id));
+    for (const ind of db.prepare('SELECT * FROM plano_indicadores WHERE modelo_id = ? ORDER BY rowid').all(m.id) as any[]) {
+      let criterios: string[] = [];
+      try { criterios = JSON.parse(ind.criterios || '[]'); } catch { /* texto inválido: sem critérios */ }
+      indicadores.push({ ...ind, criterios });
+    }
+  }
+  return { modelos, metas_qualitativas, indicadores };
+}
+
+function parsePendentes(valor: unknown): string[] {
+  try { const v = JSON.parse(String(valor || '[]')); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+
 app.get('/api/contratos', (req, res) => {
   const contracts = db.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all() as any[];
   for (const c of contracts) {
+    c.campos_pendentes = parsePendentes(c.campos_pendentes);
     c.lots = db.prepare('SELECT * FROM contract_lots WHERE contract_id = ? ORDER BY numero').all(c.id);
     c.competencias = db.prepare(`
       SELECT comp.*,
@@ -291,6 +342,7 @@ app.get('/api/contratos', (req, res) => {
       WHERE m.contrato_id = ? OR m.contrato_id IS NULL
       ORDER BY m.ordem ASC, m.descricao_atividade ASC
     `).all(c.id);
+    Object.assign(c, carregarPlano(c.id));
     c.termo_referencia = db.prepare('SELECT * FROM contract_termo_referencia WHERE contract_id = ?').get(c.id) || null;
     c.aditivos = db.prepare('SELECT * FROM contract_aditivos WHERE contract_id = ? ORDER BY data_assinatura DESC, created_at DESC').all(c.id);
     c.apostilamentos = db.prepare('SELECT * FROM contract_apostilamentos WHERE contract_id = ? ORDER BY data_emissao DESC, created_at DESC').all(c.id);
@@ -306,6 +358,7 @@ app.post('/api/contratos', (req, res) => {
     tipo,
     entidade,
     cnpj,
+    cnes_entidade,
     gestor_responsavel,
     vigencia_inicio,
     vigencia_fim,
@@ -317,9 +370,19 @@ app.post('/api/contratos', (req, res) => {
     lots,
   } = req.body;
 
-  if (!numero_processo || !titulo || !vigencia_inicio || !vigencia_fim) {
-    return res.status(400).json({ error: 'Número/Processo, Título e Datas de Vigência são obrigatórios.' });
+  if (!numero_processo || !titulo) {
+    return res.status(400).json({ error: 'Número/Processo e Título são obrigatórios.' });
   }
+  // Vigência e valores podem ficar em branco (a confirmar); datas, se informadas, devem ser AAAA-MM-DD.
+  const dataOk = (d: unknown) => d === undefined || d === null || d === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(d));
+  if (!dataOk(vigencia_inicio) || !dataOk(vigencia_fim)) {
+    return res.status(400).json({ error: 'Datas de vigência inválidas (use AAAA-MM-DD).' });
+  }
+  const numOuNulo = (v: unknown) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const pendentes = calcularPendentes({
+    valor_global: numOuNulo(valor_global), valor_mensal: numOuNulo(valor_mensal),
+    vigencia_inicio: vigencia_inicio || '', vigencia_fim: vigencia_fim || '', gestor_responsavel: gestor_responsavel || null,
+  });
 
   const contractId = id || `contrato-${Date.now()}`;
   const isEditing = !!id;
@@ -327,17 +390,18 @@ app.post('/api/contratos', (req, res) => {
   const tx = db.transaction(() => {
     db.prepare(`
       INSERT INTO contracts (
-        id, numero_processo, titulo, tipo, entidade, cnpj, gestor_responsavel,
+        id, numero_processo, titulo, tipo, entidade, cnpj, cnes_entidade, gestor_responsavel,
         vigencia_inicio, vigencia_fim, status_vigencia, valor_global, valor_mensal,
-        documento_referencia, plano_trabalho
+        documento_referencia, plano_trabalho, campos_pendentes
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         numero_processo = excluded.numero_processo,
         titulo = excluded.titulo,
         tipo = excluded.tipo,
         entidade = excluded.entidade,
         cnpj = excluded.cnpj,
+        cnes_entidade = excluded.cnes_entidade,
         gestor_responsavel = excluded.gestor_responsavel,
         vigencia_inicio = excluded.vigencia_inicio,
         vigencia_fim = excluded.vigencia_fim,
@@ -345,7 +409,8 @@ app.post('/api/contratos', (req, res) => {
         valor_global = excluded.valor_global,
         valor_mensal = excluded.valor_mensal,
         documento_referencia = excluded.documento_referencia,
-        plano_trabalho = excluded.plano_trabalho
+        plano_trabalho = excluded.plano_trabalho,
+        campos_pendentes = excluded.campos_pendentes
     `).run(
       contractId,
       numero_processo,
@@ -353,14 +418,16 @@ app.post('/api/contratos', (req, res) => {
       tipo || 'contrato_gestao',
       entidade || null,
       cnpj || null,
+      cnes_entidade || null,
       gestor_responsavel || null,
-      vigencia_inicio,
-      vigencia_fim,
+      vigencia_inicio || '',
+      vigencia_fim || '',
       status_vigencia || 'vigente',
-      Number(valor_global) || 0,
-      Number(valor_mensal) || 0,
+      numOuNulo(valor_global),
+      numOuNulo(valor_mensal),
       documento_referencia || null,
-      plano_trabalho || null
+      plano_trabalho || null,
+      JSON.stringify(pendentes)
     );
 
     if (Array.isArray(lots) && lots.length > 0) {
@@ -399,6 +466,7 @@ app.delete('/api/contratos/:id', (req, res) => {
   }
 
   db.prepare('DELETE FROM contract_lots WHERE contract_id = ?').run(id);
+  db.prepare('DELETE FROM meta_modelos WHERE contrato_id = ?').run(id); // itens, qualitativas e indicadores em cascata
   db.prepare('DELETE FROM meta_modelo_itens WHERE contrato_id = ?').run(id);
   db.prepare('DELETE FROM contracts WHERE id = ?').run(id);
 
@@ -408,19 +476,21 @@ app.delete('/api/contratos/:id', (req, res) => {
 
 app.get('/api/contratos/:id/metas', (req, res) => {
   const { id } = req.params;
-  const items = db.prepare(`
-    SELECT m.*, cg.nome as cargo_nome
-    FROM meta_modelo_itens m
-    LEFT JOIN cargos cg ON cg.id = m.cargo_id
-    WHERE m.contrato_id = ? OR m.contrato_id IS NULL
-    ORDER BY m.ordem ASC, m.descricao_atividade ASC
-  `).all(id);
-  res.json(items);
+  const contrato = db.prepare('SELECT campos_pendentes FROM contracts WHERE id = ?').get(id) as any;
+  if (!contrato) return res.status(404).json({ error: 'Contrato não encontrado' });
+  res.json({ ...carregarPlano(id), campos_pendentes: parsePendentes(contrato.campos_pendentes) });
 });
 
 app.post('/api/contratos/:id/metas', (req, res) => {
   const { id } = req.params;
   const {
+    modelo_id,
+    lote_id,
+    servico,
+    carga_horaria_ref,
+    unidade_medida,
+    observacao,
+    fonte_pagina,
     cargo_id,
     tipo_equipe,
     codigo_atividade,
@@ -434,35 +504,90 @@ app.post('/api/contratos/:id/metas', (req, res) => {
   if (!codigo_atividade || !descricao_atividade) {
     return res.status(400).json({ error: 'Código e Descrição da atividade são obrigatórios.' });
   }
+  if (natureza && !['individual', 'equipe', 'servico'].includes(natureza)) {
+    return res.status(400).json({ error: 'Natureza inválida.' });
+  }
+
+  // Versão do plano: a informada ou, na falta, a mais recente do contrato.
+  const modelos = db.prepare(
+    `SELECT id FROM meta_modelos WHERE contrato_id = ? ORDER BY COALESCE(vigencia_inicio, '') DESC`
+  ).all(id) as any[];
+  const modelo = modelo_id ? modelos.find((m) => m.id === modelo_id) : modelos[0];
+  if (!modelo) return res.status(400).json({ error: 'Versão do plano de trabalho não encontrada neste contrato.' });
+  if (lote_id && !db.prepare('SELECT 1 FROM contract_lots WHERE id = ? AND contract_id = ?').get(lote_id, id)) {
+    return res.status(400).json({ error: 'Lote não pertence a este contrato.' });
+  }
+  const inteiroOuNulo = (v: unknown) => (v === undefined || v === null || v === '' || !Number.isFinite(parseInt(String(v), 10)) ? null : parseInt(String(v), 10));
 
   const itemId = `meta-${Date.now()}`;
   db.prepare(`
     INSERT INTO meta_modelo_itens (
       id, modelo_id, contrato_id, cargo_id, tipo_equipe, codigo_atividade,
-      descricao_atividade, natureza, periodicidade, quantidade_referencia, is_total_resumo, ordem
+      descricao_atividade, natureza, periodicidade, quantidade_referencia, is_total_resumo, ordem,
+      lote_id, servico, carga_horaria_ref, unidade_medida, observacao, fonte_pagina
     )
-    VALUES (?, 'modelo-base-2026', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     itemId,
+    modelo.id,
     id,
     cargo_id || null,
     tipo_equipe || null,
     codigo_atividade,
     descricao_atividade,
     natureza || 'individual',
-    periodicidade || 'semanal',
-    quantidade_referencia ? parseInt(quantidade_referencia, 10) : null,
-    ordem ? parseInt(ordem, 10) : 1
+    periodicidade === 'mensal' ? 'mensal' : 'semanal',
+    inteiroOuNulo(quantidade_referencia),
+    inteiroOuNulo(ordem) ?? 1,
+    lote_id || null,
+    servico || null,
+    inteiroOuNulo(carga_horaria_ref),
+    unidade_medida || null,
+    observacao || null,
+    fonte_pagina || null
   );
 
   recordAudit(req, 'CRIACAO_META_PLANO', 'META_PLANO_TRABALHO', itemId, null, {
     contrato_id: id,
+    modelo_id: modelo.id,
     codigo: codigo_atividade,
     descricao: descricao_atividade,
     quantidade_referencia,
   });
 
-  res.json({ success: true, id: itemId });
+  res.json({ success: true, id: itemId, modelo_id: modelo.id });
+});
+
+app.put('/api/contratos/:id/metas/:metaId', (req, res) => {
+  const { id, metaId } = req.params;
+  const { descricao_atividade, periodicidade, quantidade_referencia } = req.body;
+  if (!descricao_atividade || !String(descricao_atividade).trim()) {
+    return res.status(400).json({ error: 'A descrição da atividade é obrigatória.' });
+  }
+  const atual = db.prepare('SELECT * FROM meta_modelo_itens WHERE id = ?').get(metaId) as any;
+  if (!atual) return res.status(404).json({ error: 'Meta do plano não encontrada.' });
+
+  const desc = String(descricao_atividade).trim();
+  const per = periodicidade === 'mensal' ? 'mensal' : 'semanal';
+  const qtd = quantidade_referencia !== undefined && quantidade_referencia !== null && quantidade_referencia !== ''
+    ? parseInt(quantidade_referencia, 10) : null;
+
+  db.transaction(() => {
+    db.prepare('UPDATE meta_modelo_itens SET descricao_atividade = ?, periodicidade = ?, quantidade_referencia = ? WHERE id = ?')
+      .run(desc, per, Number.isNaN(qtd as number) ? null : qtd, metaId);
+    // O quadro lê de vinculo_metas: propaga o novo nome às competências não encerradas.
+    db.prepare(`
+      UPDATE vinculo_metas SET descricao_atividade = ?
+      WHERE meta_modelo_item_id = ?
+        AND competencia_id IN (SELECT id FROM competencias WHERE estado != 'encerrada')
+    `).run(desc, metaId);
+  })();
+
+  recordAudit(req, 'EDICAO_META_PLANO', 'META_PLANO_TRABALHO', metaId,
+    { descricao: atual.descricao_atividade, periodicidade: atual.periodicidade, quantidade_referencia: atual.quantidade_referencia },
+    { contrato_id: id, descricao: desc, periodicidade: per, quantidade_referencia: qtd });
+
+  res.json({ success: true });
 });
 
 app.delete('/api/contratos/:id/metas/:metaId', (req, res) => {
@@ -703,7 +828,7 @@ app.get('/api/unidades', (req, res) => {
 });
 
 app.post('/api/unidades', (req, res) => {
-  const { id, nome, cnes, tipo_servico, situacao, lote_id } = req.body;
+  const { id, nome, cnes, tipo_servico, situacao, lote_id, servico_plano } = req.body;
   if (!nome || !lote_id) return res.status(400).json({ error: 'Nome e lote são obrigatórios' });
   if (!db.prepare('SELECT id FROM contract_lots WHERE id = ?').get(lote_id)) {
     return res.status(400).json({ error: 'Lote contratual não encontrado' });
@@ -713,15 +838,16 @@ app.post('/api/unidades', (req, res) => {
   const unitId = id || `unit-${Date.now()}`;
 
   db.prepare(`
-    INSERT INTO units (id, nome, cnes, tipo_servico, situacao, lote_id)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO units (id, nome, cnes, tipo_servico, situacao, lote_id, servico_plano)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       nome = excluded.nome,
       cnes = excluded.cnes,
       tipo_servico = excluded.tipo_servico,
       situacao = excluded.situacao,
-      lote_id = excluded.lote_id
-  `).run(unitId, nome, cleanCnes, tipo_servico || 'Atenção Básica', situacao || 'ativo', lote_id);
+      lote_id = excluded.lote_id,
+      servico_plano = excluded.servico_plano
+  `).run(unitId, nome, cleanCnes, tipo_servico || 'Atenção Básica', situacao || 'ativo', lote_id, servico_plano || null);
 
   recordAudit(req, id ? 'EDICAO' : 'CRIACAO', 'UNIDADE', unitId, null, { nome, cnes: cleanCnes });
   res.json({ success: true, id: unitId });

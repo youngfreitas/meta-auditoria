@@ -108,6 +108,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
   // Meta Target Modal (Plano de Trabalho)
   const [showMetaModal, setShowMetaModal] = useState<boolean>(false);
+  const [editandoMetaId, setEditandoMetaId] = useState<string | null>(null);
   const [metaForm, setMetaForm] = useState<{
     cargo_id?: string;
     tipo_equipe?: string;
@@ -180,7 +181,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
     (c) => c.contrato_id === selectedContract?.id
   );
 
-  const formatCurrency = (val?: number) => {
+  const formatCurrency = (val?: number | null) => {
     if (!val && val !== 0) return 'R$ 0,00';
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
   };
@@ -400,6 +401,28 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
     if (!selectedContract) return;
     if (!metaForm.codigo_atividade || !metaForm.descricao_atividade) {
       setFeedback({ text: 'Informe o código e a descrição da meta.', type: 'error' });
+      return;
+    }
+
+    if (editandoMetaId) {
+      try {
+        setLoading(true);
+        await api.updateContratoMeta(selectedContract.id, editandoMetaId, {
+          descricao_atividade: metaForm.descricao_atividade,
+          periodicidade: metaForm.periodicidade,
+          quantidade_referencia: metaForm.quantidade_referencia ? parseInt(metaForm.quantidade_referencia, 10) : null,
+          user_id: currentUser?.id || 'usr-admin',
+          user_nome: currentUser?.nome || 'Usuário',
+        });
+        setFeedback({ text: 'Meta do plano atualizada.', type: 'success' });
+        setShowMetaModal(false);
+        setEditandoMetaId(null);
+        onRefresh();
+      } catch (err: any) {
+        setFeedback({ text: err.message, type: 'error' });
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -650,10 +673,10 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                 setContractForm({
                   tipo: 'contrato_gestao',
                   status_vigencia: 'vigente',
-                  vigencia_inicio: '2025-01-01',
-                  vigencia_fim: '2027-12-31',
-                  valor_global: 28450000,
-                  valor_mensal: 2370833.33,
+                  vigencia_inicio: '',
+                  vigencia_fim: '',
+                  valor_global: 0,
+                  valor_mensal: 0,
                   entidade: '',
                   gestor_responsavel: '',
                 });
@@ -1050,8 +1073,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         vigencia_inicio: new Date().toISOString().split('T')[0],
                         valor_acrescimo: 0,
                         valor_supressao: 0,
-                        novo_valor_global: selectedContract.valor_global,
-                        novo_valor_mensal: selectedContract.valor_mensal,
+                        novo_valor_global: selectedContract.valor_global ?? undefined,
+                        novo_valor_mensal: selectedContract.valor_mensal ?? undefined,
                       });
                       setShowAditivoModal(true);
                     }}
@@ -1364,6 +1387,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   </div>
                   <button
                     onClick={() => {
+                      setEditandoMetaId(null);
                       setMetaForm({
                         codigo_atividade: '',
                         descricao_atividade: '',
@@ -1435,7 +1459,27 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                             <td className="p-3 font-bold text-right font-mono text-success">
                               {meta.quantidade_referencia !== null ? meta.quantidade_referencia : 'Sem quota'}
                             </td>
-                            <td className="p-3 text-center">
+                            <td className="p-3 text-center whitespace-nowrap">
+                              <button
+                                onClick={() => {
+                                  setEditandoMetaId(meta.id);
+                                  setMetaForm({
+                                    cargo_id: meta.cargo_id || undefined,
+                                    tipo_equipe: meta.tipo_equipe || undefined,
+                                    codigo_atividade: meta.codigo_atividade,
+                                    descricao_atividade: meta.descricao_atividade,
+                                    natureza: meta.natureza === 'equipe' ? 'equipe' : 'individual',
+                                    periodicidade: meta.periodicidade === 'mensal' ? 'mensal' : 'semanal',
+                                    quantidade_referencia: meta.quantidade_referencia != null ? String(meta.quantidade_referencia) : '',
+                                    ordem: meta.ordem || 1,
+                                  });
+                                  setShowMetaModal(true);
+                                }}
+                                className="p-1 text-ink-muted hover:bg-surface-sunken rounded transition mr-1"
+                                title="Editar meta do plano"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
                               <button
                                 onClick={() => handleDeleteMetaItem(meta.id)}
                                 className="p-1 text-danger hover:bg-danger-soft rounded transition"
@@ -2239,7 +2283,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <Target className="w-4 h-4 text-accent-ink" />
-                Adicionar Meta Contratual ao Plano de Trabalho
+                {editandoMetaId ? 'Editar Meta do Plano de Trabalho' : 'Adicionar Meta Contratual ao Plano de Trabalho'}
               </h3>
               <button onClick={() => setShowMetaModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
                 Fechar
@@ -2247,11 +2291,13 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
             </div>
 
             <form onSubmit={handleSaveMetaItem} className="space-y-3.5 text-xs">
+              {editandoMetaId ? <p className="text-ink-muted">Cargo, natureza e código não mudam na edição. Alterar a descrição atualiza também as competências não encerradas.</p> : null}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">Natureza da Meta *</label>
                   <select
                     value={metaForm.natureza}
+                    disabled={!!editandoMetaId}
                     onChange={(e) => setMetaForm({ ...metaForm, natureza: e.target.value as any })}
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
                   >
@@ -2265,6 +2311,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     <label className="block font-semibold mb-1">Cargo Vinculado *</label>
                     <select
                       value={metaForm.cargo_id || ''}
+                    disabled={!!editandoMetaId}
                       onChange={(e) => setMetaForm({ ...metaForm, cargo_id: e.target.value })}
                       className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
                     >
@@ -2280,6 +2327,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       type="text"
                       placeholder="Ex: eMulti, ESF, EMAD"
                       value={metaForm.tipo_equipe || ''}
+                    disabled={!!editandoMetaId}
                       onChange={(e) => setMetaForm({ ...metaForm, tipo_equipe: e.target.value })}
                       className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
                     />
@@ -2295,6 +2343,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     required
                     placeholder="Ex: MED-01"
                     value={metaForm.codigo_atividade}
+                    disabled={!!editandoMetaId}
                     onChange={(e) => setMetaForm({ ...metaForm, codigo_atividade: e.target.value })}
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono font-bold"
                   />
@@ -2350,7 +2399,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   disabled={loading}
                   className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
                 >
-                  {loading ? 'Adicionando...' : 'Adicionar Meta ao Contrato'}
+                  {loading ? 'Salvando...' : editandoMetaId ? 'Salvar alterações' : 'Adicionar Meta ao Contrato'}
                 </button>
               </div>
             </form>
