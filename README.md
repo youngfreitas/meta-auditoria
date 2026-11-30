@@ -51,6 +51,12 @@ O sistema nasce com os **dados reais** do Contrato nº 69/2025 (Processo 10429/2
 - **Campos "A confirmar":** valores, vigência, gestor, data de assinatura e número/prazo final do aditivo não foram lidos dos PDFs (digitalizações). Ficam em branco, marcados como pendentes, para preenchimento pela tela de Contratos.
 - **Carga única:** `src/server/seeds/aplicarContratoReal.ts`, registrada em `schema_migrations` (`003_contrato_69_2025_real`). Em bancos antigos, remove somente os ids da demonstração antiga (nunca o que o usuário cadastrou) e registra a remoção na auditoria. Espelho PostgreSQL: `migrations/003_plano_trabalho_real.sql`.
 
+### Competências e produção já preenchidas nas planilhas (Lote I)
+Na primeira subida do servidor, `src/server/seeds/cargasIniciais.ts` aplica (uma única vez, registrado em `schema_migrations`):
+- `003_contrato_69_2025_real` — contrato e plano de trabalho reais (versões original e 1º aditivo);
+- `004_planilhas_lote1_jul2025_nov2026` — cria as competências **Jul/2025 a Mar/2026 e Nov/2026** (estado `aberta`) com as 24 unidades (21 UBS + 3 eMulti), equipes, profissionais, vínculos e a **produção semanal** das planilhas "LOTE I · Contrato 69/2025 · Metas <mês>". Os dados estão em `src/server/seeds/planilhas/lote1_jul2025_nov2026.json`; as metas são geradas pelo plano de trabalho (não vêm da planilha).
+- Linhas de produção sem meta correspondente no plano (ex.: "Reunião por equipe" lançada por pessoa na eMulti; dentista de 5 h) não são gravadas e ficam registradas na auditoria. Competência que já tenha vínculos não é alterada.
+
 ### Gestão de Competências e Cópia entre Meses
 - Estados: `em_preparacao`, `aberta`, `encerrada`.
 - **Cópia de Configuração:** Transfere cadastros, lotações e metas, sugerindo a população dos ACS para confirmação. **Nunca copia produção lançada nem saldo não cumprido do mês anterior.**
