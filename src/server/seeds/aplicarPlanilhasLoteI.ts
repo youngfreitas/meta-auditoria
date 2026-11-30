@@ -239,6 +239,18 @@ export function aplicarPlanilhasLoteI(db: Db, dados: DadosPlanilhas = carregarDa
       resumo.competencias[compId] = stats;
     }
 
+    // Meses sem planilha (Abr–Out/2026): competências vazias, prontas para receber vínculos (ex.: "Copiar" de Mar/2026).
+    for (let mes = 4; mes <= 10; mes++) {
+      const compId = `2026-${String(mes).padStart(2, '0')}`;
+      if (db.prepare('SELECT 1 FROM competencias WHERE id = ?').get(compId)) continue;
+      const modelo = modeloParaCompetencia(2026, mes, modelos);
+      if (!modelo) continue;
+      db.prepare(`
+        INSERT INTO competencias (id, nome, ano, mes, estado, contrato_id, meta_versao_id)
+        VALUES (?, ?, 2026, ?, 'aberta', ?, ?)`).run(compId, `${MESES[mes - 1]}/2026`, mes, CONTRATO_ID, modelo.id);
+      resumo.competencias[compId] = { vinculos: 0, producaoGravada: 0, celulas: 0 };
+    }
+
     db.prepare(`
       INSERT INTO audit_logs (id, user_id, user_nome, acao, entidade, entidade_id, valor_anterior, valor_novo, justificativa)
       VALUES (?, 'sistema', 'Sistema', 'CARGA_PLANILHAS_LOTE_I', 'COMPETENCIA', ?, NULL, ?, ?)`)
