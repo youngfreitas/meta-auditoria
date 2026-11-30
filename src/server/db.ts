@@ -4,6 +4,8 @@ import fs from 'fs';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { calculateMonthlyTarget } from '../domain/redistribution';
+import { executarMigracoes } from './migracoes';
+import { aplicarContratoReal } from './seeds/aplicarContratoReal';
 
 // Ensure data folder exists
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -390,6 +392,8 @@ export function initDatabase() {
 
   seedInitialData();
   popularDadosContrato69();
+  executarMigracoes(db, undefined, DB_PATH);
+  aplicarContratoReal(db);
 }
 
 const META_ITENS_DDL = (name: string, ifNotExists = false) => `
