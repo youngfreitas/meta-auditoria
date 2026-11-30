@@ -55,6 +55,13 @@ interface ContratosViewProps {
   onSelectCompetencia: (id: string) => void;
 }
 
+const instrumentTypes: Record<string, string> = {
+  contrato_gestao: 'Contrato de gestão',
+  contrato_servico: 'Contrato de prestação de serviços',
+  convenio: 'Convênio',
+  termo_parceria: 'Termo de parceria',
+};
+
 export const ContratosView: React.FC<ContratosViewProps> = ({
   contracts,
   competencias,
@@ -62,9 +69,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   onRefresh,
   onSelectCompetencia,
 }) => {
-  const [selectedContractId, setSelectedContractId] = useState<string>(
-    contracts[0]?.id || ''
-  );
+  const [selectedContractId, setSelectedContractId] = useState<string>('');
   const [activeSubTab, setActiveSubTab] = useState<
     | 'visao_geral'
     | 'termo_referencia'
@@ -147,12 +152,6 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   const [planoTextDraft, setPlanoTextDraft] = useState<string>('');
 
   useEffect(() => {
-    if (contracts.length > 0 && !selectedContractId) {
-      setSelectedContractId(contracts[0].id);
-    }
-  }, [contracts]);
-
-  useEffect(() => {
     const fetchCargos = async () => {
       try {
         const c = await api.getCargos();
@@ -164,7 +163,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
     fetchCargos();
   }, []);
 
-  const selectedContract = contracts.find((c) => c.id === selectedContractId) || contracts[0];
+  const selectedContract = contracts.find((c) => c.id === selectedContractId);
 
   useEffect(() => {
     if (selectedContract) {
@@ -662,29 +661,23 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
           </div>
         </div>
 
-        {/* Contract Selector Tabs */}
-        <div className="px-5 pt-3 border-b border-line flex items-center gap-2 flex-wrap">
-          {contracts.map((c) => {
-            const isSelected = c.id === selectedContract?.id;
-            return (
-              <button
-                key={c.id}
-                onClick={() => setSelectedContractId(c.id)}
-                className={`flex items-center gap-2 py-2.5 px-3.5 text-xs font-bold rounded-t-md border-b-2 transition whitespace-nowrap ${
- isSelected
- ?'border-accent-ink text-accent-ink bg-accent-soft/50'
- :'border-transparent text-ink-muted hover:text-ink hover:bg-surface-sunken'
- }`}
-              >
-                <FileCheck className="w-4 h-4" />
-                <span>{c.titulo}</span>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-line text-ink">
-                  {c.numero_processo}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {selectedContract && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
+            <button
+              type="button"
+              id="voltar-aos-instrumentos"
+              onClick={() => {
+                setSelectedContractId('');
+                requestAnimationFrame(() => document.getElementById(`instrumento-${selectedContract.id}`)?.focus());
+              }}
+              className="inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-semibold text-accent-ink hover:bg-accent-soft focus-visible:outline-2"
+            >
+              <ArrowRight aria-hidden="true" className="size-4 rotate-180" />
+              Voltar aos instrumentos
+            </button>
+            <span className="min-w-0 break-words text-sm font-semibold text-ink">{selectedContract.titulo}</span>
+          </div>
+        )}
 
         {selectedContract ? (
           <div>
@@ -1578,9 +1571,47 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="p-12 text-center text-ink-subtle">
-            Nenhum contrato cadastrado.
-          </div>
+          <section aria-label="Seleção de contratos e convênios" className="p-5">
+            {contracts.length === 0 ? (
+              <p className="py-8 text-center text-sm text-ink-muted">Nenhum contrato ou convênio cadastrado.</p>
+            ) : (
+              <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {contracts.map((contract) => {
+                  const Icon = contract.tipo === 'convenio' ? Users : FileSignature;
+                  return (
+                    <button
+                      type="button"
+                      key={contract.id}
+                      id={`instrumento-${contract.id}`}
+                      title={contract.titulo}
+                      onClick={() => {
+                        setActiveSubTab('visao_geral');
+                        setEditingPlanoText(false);
+                        setSelectedContractId(contract.id);
+                        requestAnimationFrame(() => document.getElementById('voltar-aos-instrumentos')?.focus());
+                      }}
+                      className="group relative isolate flex h-full min-h-56 min-w-0 flex-col items-start overflow-hidden rounded-xl border border-line bg-surface p-5 text-left shadow-sm hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-accent-ink motion-safe:transition motion-safe:hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <Icon aria-hidden="true" className="pointer-events-none absolute -right-4 -top-5 -z-10 size-32 -rotate-12 text-accent-ink opacity-[0.06]" />
+                      <span className="flex items-center gap-2 text-xs font-semibold text-accent-ink">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft">
+                          <Icon aria-hidden="true" className="size-5" />
+                        </span>
+                        {instrumentTypes[contract.tipo || 'contrato_gestao'] || 'Instrumento'}
+                      </span>
+                      <span className="my-3 block break-words text-base font-bold leading-snug text-ink">{contract.titulo}</span>
+                      {contract.numero_processo && (
+                        <span className="break-words text-xs text-ink-muted">{/^processo\b/i.test(contract.numero_processo) ? contract.numero_processo : `Processo ${contract.numero_processo}`}</span>
+                      )}
+                      <span className="mt-auto flex w-full items-center justify-between pt-4 text-sm font-semibold text-accent-ink">
+                        Abrir instrumento <ArrowRight aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         )}
       </div>
 
