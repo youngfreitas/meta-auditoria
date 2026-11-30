@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
 import dotenv from 'dotenv';
 import { db, initDatabase } from './src/server/db';
+import { aplicarCargasIniciais } from './src/server/seeds/cargasIniciais';
 import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/redistribution';
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
 import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
@@ -24,6 +25,7 @@ const __dirname = path.dirname(__filename);
 
 // Initialize DB schema & seed data
 initDatabase();
+aplicarCargasIniciais(db);
 bootstrapDev();
 
 const app = express();
