@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Competencia, Contract } from '../types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -16,10 +17,12 @@ interface Props {
   /** Quando informado, mostra o contrato escolhido e o botão para trocá-lo. */
   contrato?: Contract | null;
   onTrocarContrato?: () => void;
+  /** Botões extras ao lado de "Trocar contrato". */
+  acoes?: ReactNode;
 }
 
 /** Seletor de competência exibido dentro das abas (não mais no menu principal). */
-export function CompetenciaBar({ competencias, value, onChange, contrato, onTrocarContrato }: Props) {
+export function CompetenciaBar({ competencias, value, onChange, contrato, onTrocarContrato, acoes }: Props) {
   const atual = competencias.find((c) => c.id === value);
   const estado = atual ? ESTADOS[atual.estado] : undefined;
   const varios = new Set(competencias.map((c) => c.contrato_id)).size > 1;
@@ -41,6 +44,7 @@ export function CompetenciaBar({ competencias, value, onChange, contrato, onTroc
           </Select>
           {estado ? <Badge tone={estado.tone} icon={estado.tone === 'neutral' ? false : undefined}>{estado.label}</Badge> : null}
         </div>
+        {acoes}
         {onTrocarContrato ? <Button variant="secondary" icon="file-text" onClick={onTrocarContrato}>Trocar contrato</Button> : null}
       </div>
     </div>

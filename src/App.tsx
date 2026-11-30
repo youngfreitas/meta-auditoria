@@ -4,7 +4,10 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { Button } from './ui/Button';
 import { Header } from './components/Header';
+import { Sidebar, type SidebarItem } from './ui/Sidebar';
+import { ClipboardCheck, LayoutDashboard, FileText, TriangleAlert, FileSpreadsheet, ShieldCheck } from 'lucide-react';
 import { AcompanhamentoView } from './components/AcompanhamentoView';
 import { VisaoGeralView } from './components/VisaoGeralView';
 import { ContratosView } from './components/ContratosView';
@@ -53,6 +56,7 @@ function Shell() {
   const [selectedCompetenciaId, setSelectedCompetenciaId] = useState<string>('2026-01');
   // Acompanhamento só carrega profissionais depois de escolher o contrato/convênio.
   const [selectedContratoId, setSelectedContratoId] = useState<string | null>(null);
+  const [menuAberto, setMenuAberto] = useState<boolean>(false);
   const [showTrocarSenha, setShowTrocarSenha] = useState<boolean>(false);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -142,6 +146,16 @@ function Shell() {
     setSelectedContratoId(c.id);
   };
 
+  const itensMenu: SidebarItem[] = [
+    { id: 'acompanhamento', label: 'Acompanhamento', icon: ClipboardCheck },
+    { id: 'dashboard', label: 'Visão geral', icon: LayoutDashboard },
+    { id: 'contratos', label: 'Contratos e convênios', icon: FileText },
+    { id: 'inconsistencias', label: 'Inconsistências e alertas', icon: TriangleAlert,
+      badge: inconsistenciasResumo?.total || 0, badgeTone: (inconsistenciasResumo?.criticas || 0) > 0 ? 'danger' : 'warning' },
+    { id: 'import_export', label: 'Importação e exportação', icon: FileSpreadsheet },
+    ...(pode('admin.usuarios') ? [{ id: 'administracao', label: 'Administração', icon: ShieldCheck }] : []),
+  ];
+
   const barraCompetencia = (
     <CompetenciaBar competencias={competencias} value={selectedCompetencia?.id ?? ''} onChange={setSelectedCompetenciaId} />
   );
@@ -176,18 +190,18 @@ function Shell() {
   return (
     <div className="ma-page min-h-screen text-ink flex flex-col font-sans">
       <Header
-        activeTab={activeTab}
-        activeSubtab={activeSubtab}
-        onNavigate={handleNavigateTab}
         onChangePassword={() => setShowTrocarSenha(true)}
         darkMode={darkMode}
         onToggleDarkMode={toggleDarkMode}
-        inconsistenciasResumo={inconsistenciasResumo}
+        onAbrirMenu={() => setMenuAberto(true)}
       />
+      <div className="ma-shell">
+      <Sidebar items={itensMenu} value={activeTab} onChange={(id) => handleNavigateTab(id)} aberto={menuAberto} onFechar={() => setMenuAberto(false)} />
 
       {currentUser?.trocar_senha ? <TrocarSenhaModal obrigatoria /> : null}
       {showTrocarSenha && !currentUser?.trocar_senha ? <TrocarSenhaModal onClose={() => setShowTrocarSenha(false)} /> : null}
 
+      <div className="ma-shell__main">
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-6">
         {activeTab === 'administracao' && pode('admin.usuarios') ? (
           <AdminView />
@@ -209,6 +223,7 @@ function Shell() {
                     onChange={setSelectedCompetenciaId}
                     contrato={selectedContrato}
                     onTrocarContrato={() => setSelectedContratoId(null)}
+                    acoes={pode('cadastro.rede') ? <Button variant="secondary" onClick={() => handleNavigateTab('cadastros')}>Cadastros da rede</Button> : null}
                   />
                   <AcompanhamentoView
                     competencia={selectedCompetencia}
@@ -277,6 +292,8 @@ function Shell() {
           <span>Fuso: America/Sao_Paulo</span>
         </div>
       </footer>
+      </div>
+      </div>
     </div>
   );
 }

@@ -1,30 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, FileSpreadsheet, LogOut, Moon, KeyRound, Sun, Users2, Briefcase, UserCheck, Link2, Layers } from 'lucide-react';
+import { LogOut, Moon, KeyRound, Sun, Menu } from 'lucide-react';
 import { rotuloPerfil } from '../domain/permissoes';
 import { useAuth } from '../auth/AuthContext';
-import type { InconsistenciasResumo } from '../types';
-import { Avatar, Badge, IconButton, NavMenu, type NavMenuGroup } from '../ui';
+import { Avatar, Badge, IconButton } from '../ui';
 import { Icon } from '../ui';
 
 interface HeaderProps {
-  activeTab: string;
-  activeSubtab?: string;
-  onNavigate: (tab: string, subtab?: string) => void;
   onChangePassword: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
-  inconsistenciasResumo?: InconsistenciasResumo | null;
+  /** Abre a gaveta do menu lateral (celular). */
+  onAbrirMenu: () => void;
 }
 
-export function Header({
-  activeTab, activeSubtab, onNavigate, onChangePassword,
-  darkMode, onToggleDarkMode, inconsistenciasResumo,
-}: HeaderProps) {
-  const { user, pode, logout } = useAuth();
+export function Header({ onChangePassword, darkMode, onToggleDarkMode, onAbrirMenu }: HeaderProps) {
+  const { user, logout } = useAuth();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const total = inconsistenciasResumo?.total || 0;
-  const criticas = inconsistenciasResumo?.criticas || 0;
 
   useEffect(() => {
     if (!menu) return;
@@ -35,44 +27,17 @@ export function Header({
     return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
   }, [menu]);
 
-  // Ids dos itens do menu: "tab" ou "tab:subtab" (atalhos de Cadastros).
-  const groups: NavMenuGroup[] = [
-    { id: 'operacao', label: 'Operação', icon: 'clipboard-check', items: [
-      { id: 'acompanhamento', label: 'Acompanhamento', icon: 'clipboard-check' },
-      { id: 'dashboard', label: 'Visão geral', icon: 'layout-dashboard' },
-    ] },
-    { id: 'gestao', label: 'Gestão', icon: Layers, items: [
-      { id: 'contratos', label: 'Contratos e convênios', icon: 'file-text' },
-      { id: 'cadastros:unidades', label: 'Unidades', icon: Building2, section: 'Cadastros da rede' },
-      { id: 'cadastros:equipes', label: 'Equipes', icon: Users2 },
-      { id: 'cadastros:cargos', label: 'Cargos e CBOs', icon: Briefcase },
-      { id: 'cadastros:profissionais', label: 'Profissionais', icon: UserCheck },
-      { id: 'cadastros:vinculos', label: 'Vínculos', icon: Link2 },
-    ] },
-    { id: 'controle', label: 'Controle', icon: 'triangle-alert', items: [
-      { id: 'inconsistencias', label: 'Inconsistências e alertas', icon: 'triangle-alert', badge: total, badgeTone: criticas > 0 ? 'danger' : 'warning' },
-      { id: 'import_export', label: 'Importação e exportação', icon: FileSpreadsheet },
-    ] },
-    // Administração só aparece para o Operador (o servidor também exige).
-    ...(pode('admin.usuarios') ? [{ id: 'sistema', label: 'Sistema', icon: 'shield-check' as const, items: [
-      { id: 'administracao', label: 'Administração', icon: 'shield-check' as const },
-    ] }] : []),
-  ];
-  const valorAtivo = activeTab === 'cadastros' ? `cadastros:${activeSubtab || 'profissionais'}` : activeTab;
-  const aoEscolher = (id: string) => { const [tab, sub] = id.split(':'); onNavigate(tab, sub); };
-
   return (
     <header className="sticky top-0 z-40 bg-surface-glass backdrop-blur-md border-b border-line" style={{ WebkitBackdropFilter: 'blur(16px)' }}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+      <div className="px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-3 h-16">
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center shrink-0 gap-2">
+            <span className="lg:hidden"><IconButton icon={Menu} label="Abrir menu" variant="secondary" onClick={onAbrirMenu} /></span>
             <img src="/brand/horizontal-cor.svg" alt="Meta Auditoria" className="h-8 w-auto dark:hidden" />
             <img src="/brand/horizontal-negativo.svg" alt="Meta Auditoria" className="h-8 w-auto hidden dark:block" />
             <span className="mx-3 h-8 w-px bg-line hidden sm:block" aria-hidden="true" />
             <img src="/brand/prefeitura-ubatuba.png" alt="Prefeitura de Ubatuba" title="Prefeitura de Ubatuba" className="h-9 w-auto hidden sm:block" />
           </div>
-
-          <NavMenu groups={groups} value={valorAtivo} onChange={aoEscolher} />
 
           <div className="flex items-center gap-2 sm:gap-3">
             <IconButton icon={darkMode ? Sun : Moon} label={darkMode ? 'Ativar tema claro' : 'Ativar tema escuro'} variant="secondary" onClick={onToggleDarkMode} />
