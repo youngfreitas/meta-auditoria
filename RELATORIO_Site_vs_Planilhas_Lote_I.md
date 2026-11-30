@@ -101,3 +101,21 @@ Legenda: ✅ equivalente · 🟡 parcial · ❌ não existe · ➕ o site faz a 
 - As fórmulas das colunas E–J do cabeçalho das planilhas (meta semanal, falta cumprir, %) seguem a mesma regra do site? Elas não estão no arquivo de contexto.
 - As semanas das planilhas seguem o calendário fixo de 7 dias, ou têm datas próprias por mês?
 - Os meses de 2025 e jan–mar/2026 devem ser carregados no site agora, ou só a partir de nov/2026?
+
+## 7. Achados com o site no ar (verificação posterior)
+
+Depois que a porta ficou pública, acessei a API do Codespace logado como `dev` e comparei com o código. O site responde, mas **está rodando só com dados de demonstração**, não com o Contrato 69/2025 real.
+
+| Verificação | O que o site mostra | O que deveria mostrar |
+|---|---|---|
+| Competências | Só Jan/2026 (aberta) e Fev/2026 (em preparação) | Jul/2025 a Mar/2026 e Nov/2026, como nas planilhas |
+| Pessoas | 8 profissionais, 9 vínculos | Lote I completo (21 UBS + eMulti Sul/Oeste/Centro) |
+| Unidades / equipes | 8 unidades e 6 equipes de exemplo (UBS Centro, UPA Maranduba 24h…) | As 21 UBS e as eMulti reais |
+| Plano de trabalho | 1 versão (`modelo-base-2026`), 15 metas de exemplo, sem aditivo, sem metas qualitativas nem indicadores | Contrato original + 1º Aditivo (a partir de jul/2026) |
+| Diagnóstico | 9 inconsistências, 6 críticas (equipes sem médico/enfermeiro, vínculo sem meta, contrato "vigência expirada") | Quase nenhuma, com dados reais |
+
+**Causa provável (confirmada no código).** O arquivo `src/server/seeds/aplicarContratoReal.ts` carrega os dados reais, mas **nada o chama**: `db.ts` executa só `seedInitialData()` (a demonstração). A chamada se perdeu nas junções de branches. As correções recentes (`0780d66` e `387cab0`) mexeram no `db.ts` mas não religaram a carga.
+
+**Correção proposta (antes da Fase 0).** Chamar `aplicarContratoReal` depois de criar o esquema em `db.ts` e conferir o registro `003_contrato_69_2025_real` em `schema_migrations`. Em seguida, recriar o banco do Codespace (ou deixar a carga remover a demonstração pelos ids conhecidos) e refazer a validação. Só depois disso a comparação linha a linha com as planilhas faz sentido.
+
+Itens "(validar)" da seção 2 que ficam pendentes até a carga real: 10, 14, 27 e 28.
