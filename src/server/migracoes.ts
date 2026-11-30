@@ -270,7 +270,7 @@ function backup(db: Db, dbPath: string): string | null {
 
 /**
  * Aplica as migrações pendentes em ordem. Cada uma roda numa transação própria, com FKs
- * desligadas (necessário para reconstruir tabelas) e `foreign_key_check` ao final;
+ * desligadas (necessário para reconstruir tabelas) e `foreign_key_check` (só falha se a migração criar violações novas);
  * qualquer falha desfaz a migração e interrompe o processo.
  */
 export function executarMigracoes(db: Db, migracoes: Migracao[] = MIGRACOES, dbPath = ''): string[] {
@@ -284,9 +284,12 @@ export function executarMigracoes(db: Db, migracoes: Migracao[] = MIGRACOES, dbP
     db.pragma('foreign_keys = OFF');
     try {
       db.transaction(() => {
+        // Violações que já existiam no banco (dados órfãos antigos) não bloqueiam; só as criadas pela migração.
+        const antes = db.prepare('PRAGMA foreign_key_check').all().length;
         m.up(db);
-        const quebras = db.prepare('PRAGMA foreign_key_check').all();
-        if (quebras.length > 0) throw new Error(`Migração ${m.id}: ${quebras.length} violação(ões) de chave estrangeira`);
+        const depois = db.prepare('PRAGMA foreign_key_check').all().length;
+        if (depois > antes) throw new Error(`Migração ${m.id}: criou ${depois - antes} violação(ões) de chave estrangeira`);
+        if (antes > 0) console.warn(`Aviso: o banco já tinha ${antes} registro(s) com chave estrangeira inválida antes da migração ${m.id}.`);
         db.prepare('INSERT INTO schema_migrations (id) VALUES (?)').run(m.id);
       })();
     } finally {

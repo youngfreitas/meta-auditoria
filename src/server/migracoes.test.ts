@@ -30,6 +30,15 @@ test('falha desfaz a migração e não a registra', () => {
   assert.equal(db.pragma('foreign_keys', { simple: true }), 1);
 });
 
+test('violação de FK que já existia não bloqueia a migração', () => {
+  const db = novoDb();
+  db.exec('CREATE TABLE p (id INTEGER PRIMARY KEY); CREATE TABLE f (p_id INTEGER REFERENCES p(id))');
+  db.pragma('foreign_keys = OFF'); db.exec('INSERT INTO f VALUES (7)'); db.pragma('foreign_keys = ON');
+  const w = console.warn; console.warn = () => {};
+  assert.deepEqual(executarMigracoes(db, [{ id: '001_ok', up: (d) => d.exec('CREATE TABLE z (n)') }]), ['001_ok']);
+  console.warn = w;
+});
+
 test('rejeita migração que deixa FK quebrada', () => {
   const db = novoDb();
   db.exec('CREATE TABLE p (id INTEGER PRIMARY KEY); CREATE TABLE f (p_id INTEGER REFERENCES p(id))');
