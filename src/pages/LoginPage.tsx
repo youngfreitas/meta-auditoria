@@ -1,3 +1,4 @@
+import { Marca } from '../ui/Marca';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { Lock, User } from 'lucide-react';
@@ -26,23 +27,16 @@ export function LoginPage() {
   };
 
   return (
-    <div className="ma-page ma-login min-h-screen flex flex-col">
-      <img src="/brand/prefeitura-ubatuba.png" alt="" aria-hidden="true" className="ma-login__marca" />
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md flex flex-col items-center text-center">
-          <div className="ma-login__logos">
-            <img src="/brand/horizontal-cor.svg" alt="Meta Auditoria" className="h-11 w-auto dark:hidden" />
-            <img src="/brand/horizontal-negativo.svg" alt="Meta Auditoria" className="h-11 w-auto hidden dark:block" />
-            <span className="h-11 w-px bg-line" aria-hidden="true" />
-            <img src="/brand/prefeitura-ubatuba.png" alt="Prefeitura de Ubatuba" className="h-14 w-auto" />
-          </div>
-          <p className="ma-login__kicker">Secretaria Municipal de Saúde · Ubatuba</p>
-          <h1 className="text-heading-1 sm:text-display-md text-ink mb-2">Acompanhamento de Metas</h1>
-          <p className="text-body-lg text-ink-muted mb-8">Metas, produção e contratos da rede de saúde em um só lugar.</p>
-
-          <form onSubmit={enviar} className="ma-card ma-login__card flex flex-col gap-5 w-full text-left" noValidate>
+    <div className="ma-login">
+      <section className="ma-login__intro">
+        <Marca />
+        <h1>Metas da rede de saúde</h1>
+        <p>Produção e contratos da Secretaria Municipal de Saúde de Ubatuba.</p>
+      </section>
+      <main className="ma-login__side">
+          <form onSubmit={enviar} className="ma-card ma-login__card flex flex-col justify-center gap-5 w-full text-left" noValidate>
             <div>
-              <h2 className="text-title text-ink">Entrar</h2>
+              <h2 className="text-ink mb-2">Entrar</h2>
               <p className="text-caption text-ink-muted">Use o login e a senha fornecidos pela coordenação.</p>
             </div>
             <Input label="Login" name="login" icon={User} autoComplete="username" autoFocus value={usuario}
@@ -54,11 +48,8 @@ export function LoginPage() {
               {enviando ? 'Entrando…' : 'Entrar'}
             </Button>
           </form>
-        </div>
+        <p className="text-caption text-ink-muted text-center">Prefeitura de Ubatuba · Secretaria Municipal de Saúde</p>
       </main>
-      <footer className="relative z-10 px-4 py-6 text-center text-caption text-ink-muted">
-        Prefeitura de Ubatuba · SMS · Contrato nº 69/2025
-      </footer>
     </div>
   );
 }

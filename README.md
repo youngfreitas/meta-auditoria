@@ -168,7 +168,7 @@ Os testes automatizados cobrem todos os 20 critérios de aceite:
 
 **Variáveis de ambiente** (veja `.env.example`): `OPERADOR_LOGIN`, `OPERADOR_NOME`, `OPERADOR_PASSWORD` (as antigas `DEV_*` ainda são aceitas). O Operador é criado na primeira execução se não houver nenhum; sem `OPERADOR_PASSWORD` uma senha aleatória é impressa uma vez no console e a troca é obrigatória no primeiro acesso. Perfis: **Operador** (tudo, inclusive Administração e contratos), **Auditor** (cadastros da rede, competências, ajuste de metas) e **Acompanhamento** (consulta, produção, importação e exportação). A matriz fica em `src/domain/permissoes.ts` e é aplicada no servidor (`src/server/permissoesRotas.ts`; mutação sem regra é negada). O Operador troca o perfil de um usuário em Administração.
 
-**Design system.** Tokens em `src/styles/tokens.css` (tema claro em `:root`, escuro em `.dark`), mapeados para utilitários Tailwind em `src/index.css` (`bg-surface`, `text-ink`, `text-heading-1`…). Componentes em `src/ui/`; fontes em `public/fonts`, logos em `public/brand`.
+**Design system.** Cores e fontes em `src/styles/theme.css` (tema claro em `:root`, escuro em `.dark`), mapeados para utilitários Tailwind em `src/index.css` (`bg-surface`, `text-ink`, `text-heading-1`…). Componentes em `src/ui/`; fontes em `public/fonts`, logos em `public/brand`.
 
 **Matriz de permissões** (`src/domain/permissoes.ts`):
 

@@ -33,13 +33,12 @@ export function CompetenciaBar({ competencias, value, onChange, contrato, onTroc
       {contrato ? (
         <div className="ma-compbar__contrato">
           <div className="text-caption text-ink-muted">Contrato / convênio</div>
-          <div className="text-body-strong text-ink truncate">{contrato.titulo}{lote ? ` · Lote ${lote.numero} (${lote.area})` : ''}</div>
+          <div className="text-title text-ink">{contrato.titulo}{lote ? ` · Lote ${lote.numero} (${lote.area})` : ''}</div>
         </div>
       ) : null}
       <div className="ma-compbar__acoes">
         <div className="ma-compbar__campo">
-          <span className="ma-compbar__rotulo" id="rot-competencia">Competência</span>
-          <Select aria-labelledby="rot-competencia" value={value} onChange={(e) => onChange(e.target.value)}>
+          <Select label="Competência" value={value} onChange={(e) => onChange(e.target.value)}>
             {competencias.map((c) => (
               <option key={c.id} value={c.id}>{c.nome}{varios && c.contrato_titulo ? ` · ${c.contrato_titulo}` : ''}</option>
             ))}

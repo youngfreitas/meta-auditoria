@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Icon, type IconLike } from './Icon';
 import { cx } from './cx';
 
@@ -19,17 +19,17 @@ function Field({ id, label, hint, error, className, children }: FieldExtras & { 
   );
 }
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldExtras { icon?: IconLike; fieldClassName?: string }
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldExtras { icon?: IconLike; fieldClassName?: string; inputRef?: Ref<HTMLInputElement> }
 
 /** Campo de texto com rótulo, ícone, dica e erro. */
-export function Input({ label, hint, error, icon, className, fieldClassName, id, ...rest }: InputProps) {
+export function Input({ label, hint, error, icon, className, fieldClassName, id, inputRef, ...rest }: InputProps) {
   const auto = useId();
   const fid = id || auto;
   return (
     <Field id={fid} label={label} hint={hint} error={error} className={fieldClassName}>
       <div className={cx('ma-input', className)}>
         {icon ? <Icon name={icon} size={18} /> : null}
-        <input id={fid} aria-invalid={!!error} {...rest} />
+        <input ref={inputRef} id={fid} aria-invalid={!!error} {...rest} />
       </div>
     </Field>
   );

@@ -13,7 +13,7 @@ export function ProfissionaisEnquadrados({ contratoId }: { contratoId: string })
   }, [contratoId]);
 
   return (
-    <section aria-labelledby="enq-titulo" className="p-4 rounded-md bg-surface-sunken border border-line/80">
+    <section aria-labelledby="enq-titulo" className="p-4 rounded-lg bg-surface-sunken">
       <h3 id="enq-titulo" className="text-xs uppercase font-bold text-ink-subtle tracking-wider mb-2">Profissionais enquadrados{lista ? ` (${lista.length})` : ''}</h3>
       {lista === null ? <p className="text-body text-ink-muted">Carregando…</p>
         : lista.length === 0 ? <p className="text-body text-ink-muted">Nenhum profissional enquadrado neste contrato. O enquadramento é feito em Cadastros › Profissionais.</p>

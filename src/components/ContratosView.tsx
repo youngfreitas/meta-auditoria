@@ -1,3 +1,5 @@
+import { Button, IconButton, Input, Modal, Select, Textarea, Tabs } from '../ui';
+import { Table } from '../ui/Table';
 import React, { useState, useEffect } from 'react';
 import { NovaCompetenciaModal } from './NovaCompetenciaModal';
 import { ProfissionaisEnquadrados } from './cadastros/ProfissionaisEnquadrados';
@@ -528,78 +530,16 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="bg-surface rounded-lg p-4 border border-line shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-md bg-accent-soft text-accent-ink flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider block">
-              Contratos & Convênios
-            </span>
-            <span className="text-xl font-extrabold text-ink">
-              {contracts.length} Cadastrado{contracts.length > 1 ? 's' : ''}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-surface rounded-lg p-4 border border-line shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-md bg-accent-soft text-accent-ink flex items-center justify-center shrink-0">
-            <ScrollText className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider block">
-              Termos de Referência
-            </span>
-            <span className="text-xl font-extrabold text-ink">
-              {contracts.filter((c) => !!c.termo_referencia).length} Ativo{contracts.filter((c) => !!c.termo_referencia).length > 1 ? 's' : ''}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-surface rounded-lg p-4 border border-line shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-md bg-accent-soft text-accent-ink flex items-center justify-center shrink-0">
-            <FileSignature className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider block">
-              Termos Aditivos
-            </span>
-            <span className="text-xl font-extrabold text-ink">
-              {contracts.reduce((acc, c) => acc + (c.aditivos?.length || 0), 0)} Registrados
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-surface rounded-lg p-4 border border-line shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-md bg-warning-soft text-warning flex items-center justify-center shrink-0">
-            <BookmarkCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider block">
-              Apostilamentos
-            </span>
-            <span className="text-xl font-extrabold text-ink">
-              {contracts.reduce((acc, c) => acc + (c.apostilamentos?.length || 0), 0)} Registrados
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-surface rounded-lg p-4 border border-line shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 rounded-md bg-success-soft text-success flex items-center justify-center shrink-0">
-            <DollarSign className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider block">
-              Valor Global Ativo
-            </span>
-            <span className="text-sm font-extrabold text-ink truncate block">
-              {formatCurrency(contracts.reduce((acc, c) => acc + (c.valor_global || 0), 0))}
-            </span>
-          </div>
-        </div>
-      </div>
+      {/* Indicadores dos instrumentos */}
+      <section className="ma-card ma-card--dark ma-herostats" aria-label="Resumo dos instrumentos">
+        <dl>
+          <div className="ma-herostats__main"><dt>Valor global ativo</dt><dd>{formatCurrency(contracts.reduce((acc, c) => acc + (c.valor_global || 0), 0))}</dd></div>
+          <div><dt>Contratos e convênios</dt><dd>{contracts.length}</dd></div>
+          <div><dt>Termos de referência</dt><dd>{contracts.filter((c) => !!c.termo_referencia).length}</dd></div>
+          <div><dt>Termos aditivos</dt><dd>{contracts.reduce((acc, c) => acc + (c.aditivos?.length || 0), 0)}</dd></div>
+          <div><dt>Apostilamentos</dt><dd>{contracts.reduce((acc, c) => acc + (c.apostilamentos?.length || 0), 0)}</dd></div>
+        </dl>
+      </section>
 
       {feedback && (
         <div
@@ -613,34 +553,22 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
             {feedback.type === 'success' ? <CheckCircle className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
             <span>{feedback.text}</span>
           </div>
-          <button onClick={() => setFeedback(null)} className="text-xs font-bold hover:underline">
+          <Button variant="ghost" onClick={() => setFeedback(null)}>
             Fechar
-          </button>
+          </Button>
         </div>
       )}
 
       {/* Main Container */}
-      <div className="bg-surface rounded-lg border border-line shadow-sm overflow-hidden">
+      <div className="ma-card !p-0 overflow-hidden">
         {/* Header with Contract Switcher & New Button */}
         <div className="p-5 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-sunken/50">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-accent-soft text-accent-ink uppercase">
-                Contratos e Convênios
-              </span>
-              <span className="text-xs text-ink-subtle">•</span>
-              <span className="text-xs font-medium text-ink-muted">
-                Instrumentos Jurídicos, Termos de Referência, Aditivos e Apostilamentos
-              </span>
-            </div>
-            <h2 className="text-lg font-bold text-ink">
-              Gestão Contratual & Regulamentação
-            </h2>
+            <h2 className="text-heading-2 text-ink">Instrumentos de gestão</h2>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => {
+            <Button variant={selectedContract ? 'secondary' : 'primary'} icon={Plus} onClick={() => {
                 setContractForm({
                   tipo: 'contrato_gestao',
                   status_vigencia: 'vigente',
@@ -652,29 +580,18 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   gestor_responsavel: '',
                 });
                 setShowContractModal(true);
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full transition shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Novo Contrato ou Convênio</span>
-            </button>
+              }}>Novo Contrato ou Convênio</Button>
           </div>
         </div>
 
         {selectedContract && (
           <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-            <button
-              type="button"
-              id="voltar-aos-instrumentos"
-              onClick={() => {
+            <Button variant="ghost" size="sm" icon="chevron-left" type="button" id="voltar-aos-instrumentos" onClick={() => {
                 setSelectedContractId('');
                 requestAnimationFrame(() => document.getElementById(`instrumento-${selectedContract.id}`)?.focus());
-              }}
-              className="inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-semibold text-accent-ink hover:bg-accent-soft focus-visible:outline-2"
-            >
-              <ArrowRight aria-hidden="true" className="size-4 rotate-180" />
+              }}>
               Voltar aos instrumentos
-            </button>
+            </Button>
             <span className="min-w-0 break-words text-sm font-semibold text-ink">{selectedContract.titulo}</span>
           </div>
         )}
@@ -683,63 +600,25 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
           <div>
             {/* Sub-tabs inside selected contract */}
             <div className="px-5 pt-2 border-b border-line bg-surface-sunken/30 flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center space-x-1 sm:space-x-2 flex-wrap">
-                {[
-                  { id: 'visao_geral', label: 'Visão Geral', icon: Info },
-                  { id: 'termo_referencia', label: 'Termo de Referência (TR)', icon: ScrollText, badge: tr ? 'OK' : undefined },
-                  { id: 'aditivos', label: 'Termos Aditivos', icon: FileSignature, badge: aditivos.length },
-                  { id: 'apostilamentos', label: 'Apostilamentos', icon: BookmarkCheck, badge: apostilamentos.length },
-                  { id: 'plano_trabalho', label: 'Plano & Lotes', icon: FileText },
-                  { id: 'metas', label: 'Metas do Plano', icon: Target, badge: selectedContract.meta_itens?.length },
-                  { id: 'competencias', label: 'Meses de Competência', icon: Calendar, badge: contractCompetencias.length },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  const active = activeSubTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => setActiveSubTab(item.id as any)}
-                      className={`flex items-center gap-1.5 py-2.5 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap ${
- active
- ?'border-accent-ink text-accent-ink'
- :'border-transparent text-ink-muted hover:text-ink'
- }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{item.label}</span>
-                      {item.badge !== undefined && (
-                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
- item.badge ==='OK'
- ?'bg-success-soft text-success'
- :'bg-line text-ink'
- }`}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+              <div className="py-2 min-w-0">
+                <Tabs variant="segmented" value={activeSubTab} onChange={(id) => setActiveSubTab(id as typeof activeSubTab)} items={[
+                  { id: 'visao_geral', label: 'Visão geral' },
+                  { id: 'termo_referencia', label: 'Termo de Referência', count: tr ? 1 : undefined },
+                  { id: 'aditivos', label: 'Termos aditivos', count: aditivos.length },
+                  { id: 'apostilamentos', label: 'Apostilamentos', count: apostilamentos.length },
+                  { id: 'plano_trabalho', label: 'Plano e lotes' },
+                  { id: 'metas', label: 'Metas do plano', count: selectedContract.meta_itens?.length },
+                  { id: 'competencias', label: 'Meses de competência', count: contractCompetencias.length },
+                ]} />
               </div>
 
               <div className="flex items-center gap-1.5 py-1">
-                <button
-                  onClick={() => {
+                <Button variant="secondary" size="sm" icon={Edit3} onClick={() => {
                     setContractForm(selectedContract);
                     setShowContractModal(true);
-                  }}
-                  className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-sunken rounded-sm transition"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Editar Contrato</span>
-                </button>
+                  }}>Editar Contrato</Button>
                 {contracts.length > 1 && (
-                  <button
-                    onClick={() => handleDeleteContract(selectedContract.id)}
-                    className="p-1 text-danger hover:bg-danger-soft rounded-sm transition"
-                    title="Excluir contrato"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <IconButton size="sm" icon={Trash2} label="Excluir contrato" className="!text-danger" onClick={() => handleDeleteContract(selectedContract.id)} />
                 )}
               </div>
             </div>
@@ -876,20 +755,14 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => {
+                  <Button size="sm" icon={Edit3} className="shrink-0" onClick={() => {
                       setTrForm(tr || {
                         numero_tr: `TR nº ${new Date().getFullYear()}`,
                         responsavel_elaboracao: 'Comissão Especial de Planejamento da SMS',
                         data_aprovacao: new Date().toISOString().split('T')[0],
                       });
                       setShowTrModal(true);
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-on-primary bg-primary hover:bg-primary-hover rounded-full transition shadow-sm shrink-0"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                    <span>{tr ? 'Editar Termo de Referência' : 'Cadastrar Termo de Referência'}</span>
-                  </button>
+                    }}>{tr ? 'Editar Termo de Referência' : 'Cadastrar Termo de Referência'}</Button>
                 </div>
 
                 {tr ? (
@@ -910,7 +783,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       </div>
                       <div className="p-4 bg-surface-sunken rounded-md border border-line">
                         <span className="text-[10px] font-bold uppercase text-ink-subtle block">Elaboração Técnica</span>
-                        <span className="text-xs font-semibold text-ink truncate block">
+                        <span className="text-xs font-semibold text-ink wrap-anywhere block">
                           {tr.responsavel_elaboracao || 'SMS Ubatuba'}
                         </span>
                       </div>
@@ -992,19 +865,16 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     <p className="text-xs text-ink-muted max-w-md mx-auto mt-1 mb-4">
                       O Termo de Referência documenta o planejamento da contratação, objeto, diretrizes e matriz de riscos.
                     </p>
-                    <button
-                      onClick={() => {
+                    <Button onClick={() => {
                         setTrForm({
                           numero_tr: `TR nº 14/2024 - SMS Ubatuba`,
                           responsavel_elaboracao: 'Comissão Especial de Planejamento da SMS',
                           data_aprovacao: new Date().toISOString().split('T')[0],
                         });
                         setShowTrModal(true);
-                      }}
-                      className="px-4 py-2 text-xs font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full transition shadow-sm"
-                    >
+                      }}>
                       Cadastrar Termo de Referência
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
@@ -1029,8 +899,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => {
+                  <Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
                       setAditivoForm({
                         numero: `${aditivos.length + 1}º Termo Aditivo`,
                         tipo: 'prorrogacao_vigencia',
@@ -1042,12 +911,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         novo_valor_mensal: selectedContract.valor_mensal ?? undefined,
                       });
                       setShowAditivoModal(true);
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-on-primary bg-primary hover:bg-primary-hover rounded-full transition shadow-sm shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Novo Termo Aditivo</span>
-                  </button>
+                    }}>Novo Termo Aditivo</Button>
                 </div>
 
                 {aditivos.length > 0 ? (
@@ -1055,7 +919,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     {aditivos.map((aditivo) => (
                       <div
                         key={aditivo.id}
-                        className="p-5 rounded-lg bg-surface border border-line shadow-sm space-y-3 hover:border-accent-ink/30 transition"
+                        className="p-5 ma-card space-y-3 hover:border-accent-ink/30 transition"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
                           <div className="flex items-center gap-2">
@@ -1068,13 +932,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                           </div>
                           <div className="flex items-center gap-3 text-xs text-ink-muted">
                             <span>Assinado em: <strong>{formatDate(aditivo.data_assinatura)}</strong></span>
-                            <button
-                              onClick={() => handleDeleteAditivo(aditivo.id)}
-                              className="p-1 text-danger hover:bg-danger-soft rounded transition"
-                              title="Excluir Aditivo"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <IconButton size="sm" icon={Trash2} label="Excluir Aditivo" className="!text-danger" onClick={() => handleDeleteAditivo(aditivo.id)} />
                           </div>
                         </div>
 
@@ -1161,8 +1019,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => {
+                  <Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
                       setApostilamentoForm({
                         numero: `Apostilamento nº 0${apostilamentos.length + 1}/${new Date().getFullYear()}`,
                         tipo: 'reajuste_indice',
@@ -1172,12 +1029,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         impacto_financeiro_mensal: 0,
                       });
                       setShowApostilamentoModal(true);
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-ink-inverse bg-warning hover:brightness-95 rounded-md transition shadow-sm shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Novo Termo de Apostilamento</span>
-                  </button>
+                    }}>Novo Termo de Apostilamento</Button>
                 </div>
 
                 {apostilamentos.length > 0 ? (
@@ -1185,7 +1037,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     {apostilamentos.map((ap) => (
                       <div
                         key={ap.id}
-                        className="p-5 rounded-lg bg-surface border border-line shadow-sm space-y-3 hover:border-warning/30 transition"
+                        className="p-5 ma-card space-y-3 hover:border-warning/30 transition"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
                           <div className="flex items-center gap-2">
@@ -1198,13 +1050,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                           </div>
                           <div className="flex items-center gap-3 text-xs text-ink-muted">
                             <span>Registrado em: <strong>{formatDate(ap.data_emissao)}</strong></span>
-                            <button
-                              onClick={() => handleDeleteApostilamento(ap.id)}
-                              className="p-1 text-danger hover:bg-danger-soft rounded transition"
-                              title="Excluir Apostilamento"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <IconButton size="sm" icon={Trash2} label="Excluir Apostilamento" className="!text-danger" onClick={() => handleDeleteApostilamento(ap.id)} />
                           </div>
                         </div>
 
@@ -1230,7 +1076,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                           {ap.responsavel_registro && (
                             <div className="p-2.5 bg-surface-sunken rounded-md">
                               <span className="text-[10px] text-ink-subtle block font-bold uppercase">Setor / Responsável</span>
-                              <span className="font-semibold text-ink truncate block">
+                              <span className="font-semibold text-ink wrap-anywhere block">
                                 {ap.responsavel_registro}
                               </span>
                             </div>
@@ -1295,40 +1141,24 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       </p>
                     </div>
                     {!editingPlanoText ? (
-                      <button
-                        onClick={() => setEditingPlanoText(true)}
-                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-accent-ink hover:bg-accent-soft rounded-sm transition"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Editar Diretrizes</span>
-                      </button>
+                      <Button variant="ghost" size="sm" icon={Edit3} onClick={() => setEditingPlanoText(true)}>Editar Diretrizes</Button>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => setEditingPlanoText(false)}
-                          className="px-3 py-1 text-xs text-ink-muted hover:text-ink"
-                        >
+                        <Button variant="ghost" size="sm" onClick={() => setEditingPlanoText(false)}>
                           Cancelar
-                        </button>
-                        <button
-                          onClick={handleSavePlanoText}
-                          disabled={loading}
-                          className="px-3 py-1 text-xs font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full transition"
-                        >
+                        </Button>
+                        <Button size="sm" onClick={handleSavePlanoText} disabled={loading}>
                           Salvar Diretrizes
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
 
                   {editingPlanoText ? (
-                    <textarea
-                      rows={6}
-                      value={planoTextDraft}
+                    <Textarea aria-label="Diretrizes do plano de trabalho" rows={6} value={planoTextDraft}
                       onChange={(e) => setPlanoTextDraft(e.target.value)}
                       placeholder="Descreva as atribuições, obrigações e diretrizes operacionais do plano de trabalho..."
-                      className="w-full p-3.5 text-xs bg-surface-sunken border border-line rounded-md focus:ring-2 focus:ring-focus-ring focus:outline-none font-sans"
-                    />
+                      />
                   ) : (
                     <div className="p-4 bg-surface-sunken/80 rounded-md border border-line text-xs text-ink leading-relaxed whitespace-pre-wrap">
                       {selectedContract.plano_trabalho || 'Nenhum plano de trabalho cadastrado.'}
@@ -1350,8 +1180,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       Atividades e quotas de referência por Cargo aplicadas automaticamente aos vínculos do contrato.
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
+                  <Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
                       setEditandoMetaId(null);
                       setMetaForm({
                         codigo_atividade: '',
@@ -1363,16 +1192,11 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         cargo_id: cargos[0]?.id,
                       });
                       setShowMetaModal(true);
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-on-primary bg-primary hover:bg-primary-hover rounded-full transition shadow-sm shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Adicionar Meta ao Plano</span>
-                  </button>
+                    }}>Adicionar Meta ao Plano</Button>
                 </div>
 
                 <div className="border border-line rounded-md">
-                  <table className="w-full text-left text-xs">
+                  <Table>
                     <thead className="bg-surface-sunken text-ink-muted border-b border-line">
                       <tr>
                         <th className="p-3 font-semibold">Código</th>
@@ -1416,8 +1240,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                               {meta.quantidade_referencia !== null ? meta.quantidade_referencia : 'Sem quota'}
                             </td>
                             <td className="p-3 text-center whitespace-nowrap">
-                              <button
-                                onClick={() => {
+                              <IconButton size="sm" icon={Edit3} label="Editar meta do plano" onClick={() => {
                                   setEditandoMetaId(meta.id);
                                   setMetaForm({
                                     cargo_id: meta.cargo_id || undefined,
@@ -1429,19 +1252,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                                     ordem: meta.ordem || 1,
                                   });
                                   setShowMetaModal(true);
-                                }}
-                                className="p-1 text-ink-muted hover:bg-surface-sunken rounded transition mr-1"
-                                title="Editar meta do plano"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteMetaItem(meta.id)}
-                                className="p-1 text-danger hover:bg-danger-soft rounded transition"
-                                title="Excluir meta do plano"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                                }} />
+                              <IconButton size="sm" icon={Trash2} label="Excluir meta do plano" className="!text-danger" onClick={() => handleDeleteMetaItem(meta.id)} />
                             </td>
                           </tr>
                         ))
@@ -1453,7 +1265,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         </tr>
                       )}
                     </tbody>
-                  </table>
+                  </Table>
                 </div>
               </div>
             )}
@@ -1470,13 +1282,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       Crie meses para este contrato para gerenciar profissionais e registrar a produção semanal.
                     </p>
                   </div>
-                  <button
-                    onClick={() => setShowCompModal(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-on-primary bg-primary hover:bg-primary-hover rounded-full transition shadow-sm shrink-0"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Nova Competência para este Contrato</span>
-                  </button>
+                  <Button size="sm" icon={Plus} className="shrink-0" onClick={() => setShowCompModal(true)}>Nova Competência para este Contrato</Button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1487,7 +1293,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     return (
                       <div
                         key={comp.id}
-                        className="p-5 rounded-lg bg-surface border border-line shadow-sm hover:border-accent-ink/30 transition flex flex-col justify-between"
+                        className="p-5 ma-card hover:border-accent-ink/30 transition flex flex-col justify-between"
                       >
                         <div>
                           <div className="flex items-center justify-between mb-3">
@@ -1528,39 +1334,20 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         </div>
 
                         <div className="space-y-2 pt-2">
-                          <button
-                            onClick={() => onSelectCompetencia(comp.id)}
-                            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-primary hover:bg-primary-hover text-on-primary rounded-full text-xs font-bold transition shadow-sm"
-                          >
-                            <span>Abrir no Acompanhamento</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
+                          <Button variant="dark" iconRight={ArrowRight} className="w-full" onClick={() => onSelectCompetencia(comp.id)}>Abrir no Acompanhamento</Button>
 
                           <div className="flex items-center justify-between gap-2 pt-1">
-                            <button
-                              onClick={() => {
+                            <Button variant="secondary" size="sm" icon={Copy} className="flex-1" onClick={() => {
                                 setCopyTargetId(comp.id);
                                 const otherComps = competencias.filter((c) => c.id !== comp.id);
                                 if (otherComps.length > 0) setCopySourceId(otherComps[0].id);
                                 setShowCopyModal(true);
-                              }}
-                              className="flex-1 flex items-center justify-center gap-1 py-1.5 text-[11px] font-semibold text-ink hover:bg-surface-sunken rounded-sm transition border border-line"
-                              title="Copiar vínculos do mês anterior"
-                            >
-                              <Copy className="w-3 h-3 text-ink-muted" />
-                              <span>Copiar Vínculos</span>
-                            </button>
+                              }} title="Copiar vínculos do mês anterior">Copiar Vínculos</Button>
 
-                            <button
-                              onClick={() => {
+                            <Button variant="secondary" size="sm" className="flex-1" onClick={() => {
                                 setStatusModalComp(comp);
                                 setTargetStatus(isAberta ? 'encerrada' : 'aberta');
-                              }}
-                              className="flex-1 flex items-center justify-center gap-1 py-1.5 text-[11px] font-semibold text-ink hover:bg-surface-sunken rounded-sm transition border border-line"
-                            >
-                              {isAberta ? <Lock className="w-3 h-3 text-warning" /> : <Unlock className="w-3 h-3 text-success" />}
-                              <span>{isAberta ? 'Encerrar' : isEncerrada ? 'Reabrir' : 'Abrir Mês'}</span>
-                            </button>
+                              }}>{isAberta ? <Lock className="w-3 h-3 text-warning" /> : <Unlock className="w-3 h-3 text-success" />} <span>{isAberta ? 'Encerrar' : isEncerrada ? 'Reabrir' : 'Abrir Mês'}</span></Button>
                           </div>
                         </div>
                       </div>
@@ -1590,7 +1377,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         setSelectedContractId(contract.id);
                         requestAnimationFrame(() => document.getElementById('voltar-aos-instrumentos')?.focus());
                       }}
-                      className="group relative isolate flex h-full min-h-56 min-w-0 flex-col items-start overflow-hidden rounded-xl border border-line bg-surface p-5 text-left shadow-sm hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-accent-ink motion-safe:transition motion-safe:hover:-translate-y-0.5 hover:shadow-md"
+                      className="group relative isolate flex h-full min-h-56 min-w-0 flex-col items-start overflow-hidden ma-card !p-5 text-left hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-accent-ink motion-safe:transition motion-safe:hover:-translate-y-0.5"
                     >
                       <Icon aria-hidden="true" className="pointer-events-none absolute -right-4 -top-5 -z-10 size-32 -rotate-12 text-accent-ink opacity-[0.06]" />
                       <span className="flex items-center gap-2 text-xs font-semibold text-accent-ink">
@@ -1617,774 +1404,230 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 1: CONTRATO (CRIAR / EDITAR) */}
       {showContractModal && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <FileText className="w-4 h-4 text-accent-ink" />
-                {contractForm.id ? 'Editar Contrato ou Convênio' : 'Cadastrar Novo Contrato / Convênio'}
-              </h3>
-              <button onClick={() => setShowContractModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
-                Fechar
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveContract} className="space-y-3.5 text-xs">
+        <Modal title={<>{contractForm.id ? 'Editar Contrato ou Convênio' : 'Cadastrar Novo Contrato / Convênio'}</>} size="md" onClose={() => setShowContractModal(false)}>
+<form onSubmit={handleSaveContract} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Tipo de Instrumento *</label>
-                  <select
-                    value={contractForm.tipo || 'contrato_gestao'}
-                    onChange={(e) => setContractForm({ ...contractForm, tipo: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                  >
-                    <option value="contrato_gestao">Contrato de Gestão (OSS)</option>
+                <Select label="Tipo de Instrumento *" value={contractForm.tipo || 'contrato_gestao'} onChange={(e) => setContractForm({ ...contractForm, tipo: e.target.value as any })}>
+<option value="contrato_gestao">Contrato de Gestão (OSS)</option>
                     <option value="convenio">Convênio Municipal / SUS</option>
                     <option value="termo_parceria">Termo de Parceria (OSCIP)</option>
                     <option value="contrato_servico">Contrato de Prestação de Serviços</option>
-                  </select>
-                </div>
+</Select>
 
-                <div>
-                  <label className="block font-semibold mb-1">Status de Vigência *</label>
-                  <select
-                    value={contractForm.status_vigencia || 'vigente'}
-                    onChange={(e) => setContractForm({ ...contractForm, status_vigencia: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                  >
-                    <option value="vigente">Vigente (Ativo)</option>
+                <Select label="Status de Vigência *" value={contractForm.status_vigencia || 'vigente'} onChange={(e) => setContractForm({ ...contractForm, status_vigencia: e.target.value as any })}>
+<option value="vigente">Vigente (Ativo)</option>
                     <option value="em_renovacao">Em Renovação / Termo Aditivo</option>
                     <option value="encerrado">Encerrado</option>
-                  </select>
-                </div>
+</Select>
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Número / Processo Administrativo *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Contrato 69/2025 - Processo Adm. 142/2025"
-                  value={contractForm.numero_processo || ''}
-                  onChange={(e) => setContractForm({ ...contractForm, numero_processo: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Input label="Número / Processo Administrativo *" type="text" required placeholder="Ex: Contrato 69/2025 - Processo Adm. 142/2025" value={contractForm.numero_processo || ''} onChange={(e) => setContractForm({ ...contractForm, numero_processo: e.target.value })} />
 
-              <div>
-                <label className="block font-semibold mb-1">Título / Objeto do Contrato *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Gestão e Operacionalização da Atenção Básica e Especializada de Ubatuba"
-                  value={contractForm.titulo || ''}
-                  onChange={(e) => setContractForm({ ...contractForm, titulo: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
+              <Input label="Título / Objeto do Contrato *" type="text" required placeholder="Ex: Gestão e Operacionalização da Atenção Básica e Especializada de Ubatuba" value={contractForm.titulo || ''} onChange={(e) => setContractForm({ ...contractForm, titulo: e.target.value })} />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input label="Entidade Contratada / Parceira" type="text" placeholder="Ex: Instituto de Saúde Pública / Organização Social" value={contractForm.entidade || ''} onChange={(e) => setContractForm({ ...contractForm, entidade: e.target.value })} />
+
+                <Input label="CNPJ da Contratada" className="font-mono" type="text" placeholder="00.000.000/0000-00" value={contractForm.cnpj || ''} onChange={(e) => setContractForm({ ...contractForm, cnpj: e.target.value })} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Entidade Contratada / Parceira</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Instituto de Saúde Pública / Organização Social"
-                    value={contractForm.entidade || ''}
-                    onChange={(e) => setContractForm({ ...contractForm, entidade: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Início da Vigência *" type="date" required value={contractForm.vigencia_inicio || ''} onChange={(e) => setContractForm({ ...contractForm, vigencia_inicio: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">CNPJ da Contratada</label>
-                  <input
-                    type="text"
-                    placeholder="00.000.000/0000-00"
-                    value={contractForm.cnpj || ''}
-                    onChange={(e) => setContractForm({ ...contractForm, cnpj: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
-                  />
-                </div>
+                <Input label="Término da Vigência *" type="date" required value={contractForm.vigencia_fim || ''} onChange={(e) => setContractForm({ ...contractForm, vigencia_fim: e.target.value })} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Início da Vigência *</label>
-                  <input
-                    type="date"
-                    required
-                    value={contractForm.vigencia_inicio || ''}
-                    onChange={(e) => setContractForm({ ...contractForm, vigencia_inicio: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Valor Global Vigente (R$)" className="font-mono" type="number" step="0.01" min="0" placeholder="Ex: 28450000.00" value={contractForm.valor_global || ''} onChange={(e) => setContractForm({ ...contractForm, valor_global: parseFloat(e.target.value) || 0 })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Término da Vigência *</label>
-                  <input
-                    type="date"
-                    required
-                    value={contractForm.vigencia_fim || ''}
-                    onChange={(e) => setContractForm({ ...contractForm, vigencia_fim: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Repasse Mensal Médio (R$)" className="font-mono" type="number" step="0.01" min="0" placeholder="Ex: 2370833.33" value={contractForm.valor_mensal || ''} onChange={(e) => setContractForm({ ...contractForm, valor_mensal: parseFloat(e.target.value) || 0 })} />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Valor Global Vigente (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Ex: 28450000.00"
-                    value={contractForm.valor_global || ''}
-                    onChange={(e) => setContractForm({ ...contractForm, valor_global: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
-                  />
-                </div>
+              <Input label="Fiscal / Gestor Técnico do Contrato (SMS)" type="text" placeholder="Ex: Coordenação de Planejamento e Controle / SMS Ubatuba" value={contractForm.gestor_responsavel || ''} onChange={(e) => setContractForm({ ...contractForm, gestor_responsavel: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Repasse Mensal Médio (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Ex: 2370833.33"
-                    value={contractForm.valor_mensal || ''}
-                    onChange={(e) => setContractForm({ ...contractForm, valor_mensal: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Fiscal / Gestor Técnico do Contrato (SMS)</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Coordenação de Planejamento e Controle / SMS Ubatuba"
-                  value={contractForm.gestor_responsavel || ''}
-                  onChange={(e) => setContractForm({ ...contractForm, gestor_responsavel: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Documento Técnico de Referência</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Termo de Referência SMS Ubatuba - Anexo de Metas Quantitativas"
-                  value={contractForm.documento_referencia || ''}
-                  onChange={(e) => setContractForm({ ...contractForm, documento_referencia: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Input label="Documento Técnico de Referência" type="text" placeholder="Ex: Termo de Referência SMS Ubatuba - Anexo de Metas Quantitativas" value={contractForm.documento_referencia || ''} onChange={(e) => setContractForm({ ...contractForm, documento_referencia: e.target.value })} />
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setShowContractModal(false)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
+                <Button variant="secondary" type="button" onClick={() => setShowContractModal(false)}>
                   Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Salvando...' : 'Salvar Contrato / Convênio'}
-                </button>
+                </Button>
+                <Button type="submit" disabled={loading}>{loading ? 'Salvando...' : 'Salvar Contrato / Convênio'}</Button>
               </div>
             </form>
-          </div>
-        </div>
+</Modal>
       )}
 
       {/* MODAL 2: TERMO DE REFERÊNCIA (TR) */}
       {showTrModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-2xl w-full border border-line shadow-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <ScrollText className="w-5 h-5 text-accent-ink" />
-                Cadastrar / Atualizar Termo de Referência (TR)
-              </h3>
-              <button onClick={() => setShowTrModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
-                Fechar
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveTr} className="space-y-3.5 text-xs">
+        <Modal title="Cadastrar / Atualizar Termo de Referência (TR)" size="lg" onClose={() => setShowTrModal(false)}>
+<form onSubmit={handleSaveTr} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block font-semibold mb-1">Número de Identificação do TR *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: TR nº 14/2024 - SMS Ubatuba"
-                    value={trForm.numero_tr || ''}
-                    onChange={(e) => setTrForm({ ...trForm, numero_tr: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono font-bold"
-                  />
-                </div>
+                <Input label="Número de Identificação do TR *" fieldClassName="sm:col-span-2" className="font-mono" type="text" required placeholder="Ex: TR nº 14/2024 - SMS Ubatuba" value={trForm.numero_tr || ''} onChange={(e) => setTrForm({ ...trForm, numero_tr: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Data de Aprovação</label>
-                  <input
-                    type="date"
-                    value={trForm.data_aprovacao || ''}
-                    onChange={(e) => setTrForm({ ...trForm, data_aprovacao: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Data de Aprovação" type="date" value={trForm.data_aprovacao || ''} onChange={(e) => setTrForm({ ...trForm, data_aprovacao: e.target.value })} />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Comissão / Responsável Técnico pela Elaboração</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Comissão Especial de Gestão e Planejamento da SMS Ubatuba"
-                  value={trForm.responsavel_elaboracao || ''}
-                  onChange={(e) => setTrForm({ ...trForm, responsavel_elaboracao: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Input label="Comissão / Responsável Técnico pela Elaboração" type="text" placeholder="Ex: Comissão Especial de Gestão e Planejamento da SMS Ubatuba" value={trForm.responsavel_elaboracao || ''} onChange={(e) => setTrForm({ ...trForm, responsavel_elaboracao: e.target.value })} />
 
-              <div>
-                <label className="block font-semibold mb-1">Objeto Detalhado da Contratação</label>
-                <textarea
-                  rows={3}
-                  placeholder="Detalhamento técnico do objeto a ser executado no âmbito da rede municipal..."
-                  value={trForm.objeto_detalhado || ''}
-                  onChange={(e) => setTrForm({ ...trForm, objeto_detalhado: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Textarea label="Objeto Detalhado da Contratação" rows={3} placeholder="Detalhamento técnico do objeto a ser executado no âmbito da rede municipal..." value={trForm.objeto_detalhado || ''} onChange={(e) => setTrForm({ ...trForm, objeto_detalhado: e.target.value })} />
 
-              <div>
-                <label className="block font-semibold mb-1">Justificativa e Interesse Público</label>
-                <textarea
-                  rows={2}
-                  placeholder="Motivação que justifica a realização do contrato de gestão ou convênio..."
-                  value={trForm.justificativa_interesse_publico || ''}
-                  onChange={(e) => setTrForm({ ...trForm, justificativa_interesse_publico: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Textarea label="Justificativa e Interesse Público" rows={2} placeholder="Motivação que justifica a realização do contrato de gestão ou convênio..." value={trForm.justificativa_interesse_publico || ''} onChange={(e) => setTrForm({ ...trForm, justificativa_interesse_publico: e.target.value })} />
 
-              <div>
-                <label className="block font-semibold mb-1">Diretrizes Operacionais de Atendimento</label>
-                <textarea
-                  rows={2}
-                  placeholder="Parâmetros de acolhimento humanizado, cobertura ESF, acompanhamento de ACS..."
-                  value={trForm.diretrizes_atendimento || ''}
-                  onChange={(e) => setTrForm({ ...trForm, diretrizes_atendimento: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Textarea label="Diretrizes Operacionais de Atendimento" rows={2} placeholder="Parâmetros de acolhimento humanizado, cobertura ESF, acompanhamento de ACS..." value={trForm.diretrizes_atendimento || ''} onChange={(e) => setTrForm({ ...trForm, diretrizes_atendimento: e.target.value })} />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Critérios de Avaliação & SLAs</label>
-                  <textarea
-                    rows={2}
-                    placeholder="Ex: Cumprimento mínimo de 85% das metas físicas quadrimestrais..."
-                    value={trForm.criterios_avaliacao || ''}
-                    onChange={(e) => setTrForm({ ...trForm, criterios_avaliacao: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Textarea label="Critérios de Avaliação & SLAs" rows={2} placeholder="Ex: Cumprimento mínimo de 85% das metas físicas quadrimestrais..." value={trForm.criterios_avaliacao || ''} onChange={(e) => setTrForm({ ...trForm, criterios_avaliacao: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Matriz de Riscos & Contingências</label>
-                  <textarea
-                    rows={2}
-                    placeholder="Riscos mapeados: absenteísmo, sazonalidade de alta temporada..."
-                    value={trForm.matriz_riscos || ''}
-                    onChange={(e) => setTrForm({ ...trForm, matriz_riscos: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Textarea label="Matriz de Riscos & Contingências" rows={2} placeholder="Riscos mapeados: absenteísmo, sazonalidade de alta temporada..." value={trForm.matriz_riscos || ''} onChange={(e) => setTrForm({ ...trForm, matriz_riscos: e.target.value })} />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Link do Documento Publicado (Diário Oficial)</label>
-                <input
-                  type="url"
-                  placeholder="https://ubatuba.sp.gov.br/diario-oficial/..."
-                  value={trForm.link_documento || ''}
-                  onChange={(e) => setTrForm({ ...trForm, link_documento: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
-                />
-              </div>
+              <Input label="Link do Documento Publicado (Diário Oficial)" className="font-mono" type="url" placeholder="https://ubatuba.sp.gov.br/diario-oficial/..." value={trForm.link_documento || ''} onChange={(e) => setTrForm({ ...trForm, link_documento: e.target.value })} />
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setShowTrModal(false)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
+                <Button variant="secondary" type="button" onClick={() => setShowTrModal(false)}>
                   Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Gravando...' : 'Salvar Termo de Referência'}
-                </button>
+                </Button>
+                <Button type="submit" disabled={loading}>{loading ? 'Gravando...' : 'Salvar Termo de Referência'}</Button>
               </div>
             </form>
-          </div>
-        </div>
+</Modal>
       )}
 
       {/* MODAL 3: TERMO ADITIVO */}
       {showAditivoModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <FileSignature className="w-5 h-5 text-accent-ink" />
-                Registrar Novo Termo Aditivo
-              </h3>
-              <button onClick={() => setShowAditivoModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
-                Fechar
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveAditivo} className="space-y-3.5 text-xs">
+        <Modal title="Registrar Novo Termo Aditivo" size="md" onClose={() => setShowAditivoModal(false)}>
+<form onSubmit={handleSaveAditivo} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Identificação do Aditivo *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: 1º Termo Aditivo"
-                    value={aditivoForm.numero || ''}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, numero: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-bold"
-                  />
-                </div>
+                <Input label="Identificação do Aditivo *" type="text" required placeholder="Ex: 1º Termo Aditivo" value={aditivoForm.numero || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, numero: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Tipo de Modificação Bilateral *</label>
-                  <select
-                    value={aditivoForm.tipo || 'prorrogacao_vigencia'}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, tipo: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                  >
-                    <option value="prorrogacao_vigencia">Prorrogação de Prazo de Vigência</option>
+                <Select label="Tipo de Modificação Bilateral *" value={aditivoForm.tipo || 'prorrogacao_vigencia'} onChange={(e) => setAditivoForm({ ...aditivoForm, tipo: e.target.value as any })}>
+<option value="prorrogacao_vigencia">Prorrogação de Prazo de Vigência</option>
                     <option value="acrescimo_valor">Acréscimo de Valor e Metas (+ até 25%)</option>
                     <option value="supressao_valor">Supressão de Valor e Metas (- até 25%)</option>
                     <option value="alteracao_qualitativa">Alteração Qualitativa do Objeto</option>
                     <option value="reequilibrio">Reequilíbrio Econômico-Financeiro (Revisão)</option>
                     <option value="misto">Misto (Prorrogação + Ajuste Financeiro)</option>
-                  </select>
-                </div>
+</Select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Data da Assinatura *</label>
-                  <input
-                    type="date"
-                    required
-                    value={aditivoForm.data_assinatura || ''}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, data_assinatura: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Data da Assinatura *" type="date" required value={aditivoForm.data_assinatura || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, data_assinatura: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Início da Vigência do Aditivo</label>
-                  <input
-                    type="date"
-                    value={aditivoForm.vigencia_inicio || ''}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, vigencia_inicio: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Início da Vigência do Aditivo" type="date" value={aditivoForm.vigencia_inicio || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, vigencia_inicio: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1 text-accent-ink">
-                    Nova Vigência Final do Contrato
-                  </label>
-                  <input
-                    type="date"
-                    value={aditivoForm.vigencia_fim || ''}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, vigencia_fim: e.target.value })}
-                    className="w-full px-3 py-2 bg-accent-soft border border-accent-ink/30 rounded-sm font-bold"
-                  />
-                </div>
+                <Input label="Nova Vigência Final do Contrato" type="date" value={aditivoForm.vigencia_fim || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, vigencia_fim: e.target.value })} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Acréscimo de Valor (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    value={aditivoForm.valor_acrescimo || ''}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, valor_acrescimo: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
-                  />
-                </div>
+                <Input label="Acréscimo de Valor (R$)" className="font-mono" type="number" step="0.01" min="0" placeholder="0.00" value={aditivoForm.valor_acrescimo || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, valor_acrescimo: parseFloat(e.target.value) || 0 })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Novo Valor Global do Contrato (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Ex: 29650000.00"
-                    value={aditivoForm.novo_valor_global || ''}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, novo_valor_global: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono font-bold text-success"
-                  />
-                </div>
+                <Input label="Novo Valor Global do Contrato (R$)" className="font-mono" type="number" step="0.01" min="0" placeholder="Ex: 29650000.00" value={aditivoForm.novo_valor_global || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, novo_valor_global: parseFloat(e.target.value) || 0 })} />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Novo Repasse Mensal (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  placeholder="Ex: 2470833.33"
-                  value={aditivoForm.novo_valor_mensal || ''}
-                  onChange={(e) => setAditivoForm({ ...aditivoForm, novo_valor_mensal: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
-                />
-              </div>
+              <Input label="Novo Repasse Mensal (R$)" className="font-mono" type="number" step="0.01" min="0" placeholder="Ex: 2470833.33" value={aditivoForm.novo_valor_mensal || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, novo_valor_mensal: parseFloat(e.target.value) || 0 })} />
 
-              <div>
-                <label className="block font-semibold mb-1">Objeto e Justificativa Detalhada *</label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="Descreva as alterações contratuais pactuadas e a fundamentação fático-jurídica..."
-                  value={aditivoForm.objeto_justificativa || ''}
-                  onChange={(e) => setAditivoForm({ ...aditivoForm, objeto_justificativa: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Textarea label="Objeto e Justificativa Detalhada *" rows={3} required placeholder="Descreva as alterações contratuais pactuadas e a fundamentação fático-jurídica..." value={aditivoForm.objeto_justificativa || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, objeto_justificativa: e.target.value })} />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Parecer Jurídico Prévio</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Parecer PG nº 341/2025"
-                    value={aditivoForm.parecer_juridico || ''}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, parecer_juridico: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Parecer Jurídico Prévio" type="text" placeholder="Ex: Parecer PG nº 341/2025" value={aditivoForm.parecer_juridico || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, parecer_juridico: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Publicação no Diário Oficial</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Edição 2045 de 18/06/2025"
-                    value={aditivoForm.publicacao_diario || ''}
-                    onChange={(e) => setAditivoForm({ ...aditivoForm, publicacao_diario: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Publicação no Diário Oficial" type="text" placeholder="Ex: Edição 2045 de 18/06/2025" value={aditivoForm.publicacao_diario || ''} onChange={(e) => setAditivoForm({ ...aditivoForm, publicacao_diario: e.target.value })} />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setShowAditivoModal(false)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
+                <Button variant="secondary" type="button" onClick={() => setShowAditivoModal(false)}>
                   Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Registrando...' : 'Confirmar e Registrar Aditivo'}
-                </button>
+                </Button>
+                <Button type="submit" disabled={loading}>{loading ? 'Registrando...' : 'Confirmar e Registrar Aditivo'}</Button>
               </div>
             </form>
-          </div>
-        </div>
+</Modal>
       )}
 
       {/* MODAL 4: TERMO DE APOSTILAMENTO */}
       {showApostilamentoModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-xl w-full border border-line shadow-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <BookmarkCheck className="w-5 h-5 text-warning" />
-                Registrar Termo de Apostilamento (Apostila Unilateral)
-              </h3>
-              <button onClick={() => setShowApostilamentoModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
-                Fechar
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveApostilamento} className="space-y-3.5 text-xs">
+        <Modal title="Registrar Termo de Apostilamento (Apostila Unilateral)" size="md" onClose={() => setShowApostilamentoModal(false)}>
+<form onSubmit={handleSaveApostilamento} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Número do Apostilamento *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Apostilamento nº 01/2025"
-                    value={apostilamentoForm.numero || ''}
-                    onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, numero: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-bold font-mono"
-                  />
-                </div>
+                <Input label="Número do Apostilamento *" className="font-mono" type="text" required placeholder="Ex: Apostilamento nº 01/2025" value={apostilamentoForm.numero || ''} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, numero: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Tipo de Apostilamento *</label>
-                  <select
-                    value={apostilamentoForm.tipo || 'reajuste_indice'}
-                    onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, tipo: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                  >
-                    <option value="reajuste_indice">Reajuste de Preços por Índice Contratual (IPCA/INPC)</option>
+                <Select label="Tipo de Apostilamento *" value={apostilamentoForm.tipo || 'reajuste_indice'} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, tipo: e.target.value as any })}>
+<option value="reajuste_indice">Reajuste de Preços por Índice Contratual (IPCA/INPC)</option>
                     <option value="repactuacao">Repactuação de Preços (Acordo/Convenção Coletiva)</option>
                     <option value="dotacao_orcamentaria">Atualização de Dotação Orçamentária / Empenho</option>
                     <option value="atualizacao_cadastral">Atualização Cadastral / Conta Bancária</option>
                     <option value="outro">Outro Registro Administrativo Unilateral</option>
-                  </select>
-                </div>
+</Select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Data da Emissão / Registro *</label>
-                  <input
-                    type="date"
-                    required
-                    value={apostilamentoForm.data_emissao || ''}
-                    onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, data_emissao: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Data da Emissão / Registro *" type="date" required value={apostilamentoForm.data_emissao || ''} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, data_emissao: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Índice Aplicado</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: IPCA Acumulado 12m"
-                    value={apostilamentoForm.indice_reajuste || ''}
-                    onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, indice_reajuste: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Índice Aplicado" type="text" placeholder="Ex: IPCA Acumulado 12m" value={apostilamentoForm.indice_reajuste || ''} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, indice_reajuste: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Percentual (%)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Ex: 4.51"
-                    value={apostilamentoForm.percentual_reajuste || ''}
-                    onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, percentual_reajuste: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono font-bold"
-                  />
-                </div>
+                <Input label="Percentual (%)" className="font-mono" type="number" step="0.01" placeholder="Ex: 4.51" value={apostilamentoForm.percentual_reajuste || ''} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, percentual_reajuste: parseFloat(e.target.value) || 0 })} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Impacto Financeiro no Repasse Mensal (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Ex: 106924.58"
-                    value={apostilamentoForm.impacto_financeiro_mensal || ''}
-                    onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, impacto_financeiro_mensal: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono font-bold text-success"
-                  />
-                </div>
+                <Input label="Impacto Financeiro no Repasse Mensal (R$)" className="font-mono" type="number" step="0.01" min="0" placeholder="Ex: 106924.58" value={apostilamentoForm.impacto_financeiro_mensal || ''} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, impacto_financeiro_mensal: parseFloat(e.target.value) || 0 })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Responsável / Setor Registrador</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Departamento de Finanças / Fundo Municipal de Saúde"
-                    value={apostilamentoForm.responsavel_registro || ''}
-                    onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, responsavel_registro: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                  />
-                </div>
+                <Input label="Responsável / Setor Registrador" type="text" placeholder="Ex: Departamento de Finanças / Fundo Municipal de Saúde" value={apostilamentoForm.responsavel_registro || ''} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, responsavel_registro: e.target.value })} />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Descrição e Justificativa Administrativa *</label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="Descreva a ocorrência registrada na apostila, cláusula contratual de previsão..."
-                  value={apostilamentoForm.descricao || ''}
-                  onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, descricao: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Textarea label="Descrição e Justificativa Administrativa *" rows={3} required placeholder="Descreva a ocorrência registrada na apostila, cláusula contratual de previsão..." value={apostilamentoForm.descricao || ''} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, descricao: e.target.value })} />
 
-              <div>
-                <label className="block font-semibold mb-1">Dotação Orçamentária / Nota de Empenho</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Dotação 10.301.0012.2045 - Fonte 01.300.0000 - Empenho 2025NE00341"
-                  value={apostilamentoForm.dotacao_orcamentaria || ''}
-                  onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, dotacao_orcamentaria: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono"
-                />
-              </div>
+              <Input label="Dotação Orçamentária / Nota de Empenho" className="font-mono" type="text" placeholder="Ex: Dotação 10.301.0012.2045 - Fonte 01.300.0000 - Empenho 2025NE00341" value={apostilamentoForm.dotacao_orcamentaria || ''} onChange={(e) => setApostilamentoForm({ ...apostilamentoForm, dotacao_orcamentaria: e.target.value })} />
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setShowApostilamentoModal(false)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
+                <Button variant="secondary" type="button" onClick={() => setShowApostilamentoModal(false)}>
                   Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-ink-inverse bg-warning hover:brightness-95 rounded-sm shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Registrando...' : 'Registrar Apostilamento'}
-                </button>
+                </Button>
+                <Button type="submit" disabled={loading}>{loading ? 'Registrando...' : 'Registrar Apostilamento'}</Button>
               </div>
             </form>
-          </div>
-        </div>
+</Modal>
       )}
 
       {/* MODAL 5: ADICIONAR META AO PLANO */}
       {showMetaModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-lg w-full border border-line shadow-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <Target className="w-4 h-4 text-accent-ink" />
-                {editandoMetaId ? 'Editar Meta do Plano de Trabalho' : 'Adicionar Meta Contratual ao Plano de Trabalho'}
-              </h3>
-              <button onClick={() => setShowMetaModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
-                Fechar
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveMetaItem} className="space-y-3.5 text-xs">
+        <Modal title={<>{editandoMetaId ? 'Editar Meta do Plano de Trabalho' : 'Adicionar Meta Contratual ao Plano de Trabalho'}</>} size="md" onClose={() => setShowMetaModal(false)}>
+<form onSubmit={handleSaveMetaItem} className="space-y-4">
               {editandoMetaId ? <p className="text-ink-muted">Cargo, natureza e código não mudam na edição. Alterar a descrição atualiza também as competências não encerradas.</p> : null}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Natureza da Meta *</label>
-                  <select
-                    value={metaForm.natureza}
-                    disabled={!!editandoMetaId}
-                    onChange={(e) => setMetaForm({ ...metaForm, natureza: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                  >
-                    <option value="individual">Individual (Por Profissional)</option>
-                  </select>
-                </div>
+                <Select label="Natureza da Meta *" value={metaForm.natureza} disabled={!!editandoMetaId} onChange={(e) => setMetaForm({ ...metaForm, natureza: e.target.value as any })}>
+<option value="individual">Individual (Por Profissional)</option>
+</Select>
 
                 {metaForm.natureza === 'individual' ? (
-                  <div>
-                    <label className="block font-semibold mb-1">Cargo Vinculado *</label>
-                    <select
-                      value={metaForm.cargo_id || ''}
-                    disabled={!!editandoMetaId}
-                      onChange={(e) => setMetaForm({ ...metaForm, cargo_id: e.target.value })}
-                      className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                    >
-                      {cargos.map((cg) => (
+                  <Select label="Cargo Vinculado *" value={metaForm.cargo_id || ''} disabled={!!editandoMetaId} onChange={(e) => setMetaForm({ ...metaForm, cargo_id: e.target.value })}>
+{cargos.map((cg) => (
                         <option key={cg.id} value={cg.id}>{cg.nome}</option>
                       ))}
-                    </select>
-                  </div>
+</Select>
                 ) : null}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Código da Atividade *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: MED-01"
-                    value={metaForm.codigo_atividade}
-                    disabled={!!editandoMetaId}
-                    onChange={(e) => setMetaForm({ ...metaForm, codigo_atividade: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono font-bold"
-                  />
-                </div>
+                <Input label="Código da Atividade *" className="font-mono" type="text" required placeholder="Ex: MED-01" value={metaForm.codigo_atividade} disabled={!!editandoMetaId} onChange={(e) => setMetaForm({ ...metaForm, codigo_atividade: e.target.value })} />
 
-                <div>
-                  <label className="block font-semibold mb-1">Periodicidade *</label>
-                  <select
-                    value={metaForm.periodicidade}
-                    onChange={(e) => setMetaForm({ ...metaForm, periodicidade: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                  >
-                    <option value="semanal">Semanal (S1 a S4)</option>
+                <Select label="Periodicidade *" value={metaForm.periodicidade} onChange={(e) => setMetaForm({ ...metaForm, periodicidade: e.target.value as any })}>
+<option value="semanal">Semanal (S1 a S4)</option>
                     <option value="mensal">Mensal</option>
-                  </select>
-                </div>
+</Select>
 
-                <div>
-                  <label className="block font-semibold mb-1">Quota Referência</label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Ex: 80"
-                    value={metaForm.quantidade_referencia}
-                    onChange={(e) => setMetaForm({ ...metaForm, quantidade_referencia: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-mono font-bold"
-                  />
-                </div>
+                <Input label="Quota Referência" className="font-mono" type="number" min="0" placeholder="Ex: 80" value={metaForm.quantidade_referencia} onChange={(e) => setMetaForm({ ...metaForm, quantidade_referencia: e.target.value })} />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Descrição Detalhada da Atividade *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Consultas médicas agendadas e demanda espontânea na Atenção Básica"
-                  value={metaForm.descricao_atividade}
-                  onChange={(e) => setMetaForm({ ...metaForm, descricao_atividade: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                />
-              </div>
+              <Input label="Descrição Detalhada da Atividade *" type="text" required placeholder="Ex: Consultas médicas agendadas e demanda espontânea na Atenção Básica" value={metaForm.descricao_atividade} onChange={(e) => setMetaForm({ ...metaForm, descricao_atividade: e.target.value })} />
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setShowMetaModal(false)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
+                <Button variant="secondary" type="button" onClick={() => setShowMetaModal(false)}>
                   Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Salvando...' : editandoMetaId ? 'Salvar alterações' : 'Adicionar Meta ao Contrato'}
-                </button>
+                </Button>
+                <Button type="submit" disabled={loading}>{loading ? 'Salvando...' : editandoMetaId ? 'Salvar alterações' : 'Adicionar Meta ao Contrato'}</Button>
               </div>
             </form>
-          </div>
-        </div>
+</Modal>
       )}
 
       {/* MODAL 6: NOVA COMPETÊNCIA (4 passos) */}
@@ -2398,35 +1641,17 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
 
       {/* MODAL 7: COPIAR CONFIGURAÇÃO */}
       {showCopyModal && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <Copy className="w-4 h-4 text-accent-ink" />
-                Copiar Configuração de Vínculos
-              </h3>
-              <button onClick={() => setShowCopyModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
-                Fechar
-              </button>
-            </div>
-
-            <div className="space-y-3.5 text-xs">
-              <div>
-                <label className="block font-semibold mb-1">Mês de Origem (Copiar de quem):</label>
-                <select
-                  value={copySourceId}
-                  onChange={(e) => setCopySourceId(e.target.value)}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-bold"
-                >
-                  {competencias
+        <Modal title="Copiar Configuração de Vínculos" size="sm" onClose={() => setShowCopyModal(false)}>
+<div className="space-y-4">
+              <Select label="Mês de Origem (Copiar de quem):" value={copySourceId} onChange={(e) => setCopySourceId(e.target.value)}>
+{competencias
                     .filter((c) => c.id !== copyTargetId)
                     .map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.nome} ({c.estado}) • {c.total_profissionais || 0} profissionais
                       </option>
                     ))}
-                </select>
-              </div>
+</Select>
 
               <div className="p-3 bg-warning-soft rounded-md border border-warning/30 text-[11px] text-warning space-y-1">
                 <span className="font-bold block">Garantia Regulatória de Integridade:</span>
@@ -2436,85 +1661,38 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setShowCopyModal(false)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
+                <Button variant="secondary" type="button" onClick={() => setShowCopyModal(false)}>
                   Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyConfig}
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Replicando...' : 'Replicar Vínculos'}
-                </button>
+                </Button>
+                <Button type="button" onClick={handleCopyConfig} disabled={loading}>{loading ? 'Replicando...' : 'Replicar Vínculos'}</Button>
               </div>
             </div>
-          </div>
-        </div>
+</Modal>
       )}
 
       {/* MODAL 8: STATUS DA COMPETÊNCIA */}
       {statusModalComp && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
-            <h3 className="text-base font-bold text-ink flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-accent-ink" />
-              Alterar Estado de {statusModalComp.nome}
-            </h3>
-
-            <form onSubmit={handleStatusChange} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block font-semibold mb-1">Novo Estado:</label>
-                <select
-                  value={targetStatus}
-                  onChange={(e) => setTargetStatus(e.target.value)}
-                  className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-bold"
-                >
-                  <option value="em_preparacao">Em preparação (Ajustes de vínculos)</option>
+        <Modal title={<>
+              Alterar Estado de  {statusModalComp.nome}</>} size="sm" onClose={() => setStatusModalComp(null)}>
+<form onSubmit={handleStatusChange} className="space-y-4">
+              <Select label="Novo Estado:" value={targetStatus} onChange={(e) => setTargetStatus(e.target.value)}>
+<option value="em_preparacao">Em preparação (Ajustes de vínculos)</option>
                   <option value="aberta">Aberta (Alimentação e acompanhamento ativo)</option>
                   <option value="encerrada">Encerrada (Somente consulta e auditoria)</option>
-                </select>
-              </div>
+</Select>
 
               {statusModalComp.estado === 'encerrada' && targetStatus !== 'encerrada' && (
-                <div>
-                  <label className="block font-semibold mb-1 text-warning">
-                    Justificativa Obrigatória para Reabertura:
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    value={reopenJustificativa}
-                    onChange={(e) => setReopenJustificativa(e.target.value)}
-                    placeholder="Descreva o motivo formal da reabertura desta competência encerrada..."
-                    className="w-full px-3 py-2 bg-surface-sunken border border-warning/30 rounded-sm"
-                  />
-                </div>
+                <Textarea label="Justificativa Obrigatória para Reabertura:" rows={3} required value={reopenJustificativa} onChange={(e) => setReopenJustificativa(e.target.value)} placeholder="Descreva o motivo formal da reabertura desta competência encerrada..." />
               )}
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setStatusModalComp(null)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
+                <Button variant="secondary" type="button" onClick={() => setStatusModalComp(null)}>
                   Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Salvando...' : 'Confirmar Estado'}
-                </button>
+                </Button>
+                <Button type="submit" disabled={loading}>{loading ? 'Salvando...' : 'Confirmar Estado'}</Button>
               </div>
             </form>
-          </div>
-        </div>
+</Modal>
       )}
     </div>
   );

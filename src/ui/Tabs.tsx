@@ -4,10 +4,10 @@ import { cx } from './cx';
 export interface TabItem { id: string; label: ReactNode; count?: number }
 export interface TabsProps {
   items: TabItem[]; value?: string; defaultValue?: string; onChange?: (id: string) => void;
-  variant?: 'underline' | 'pill'; className?: string;
+  variant?: 'underline' | 'pill' | 'segmented'; className?: string;
 }
 
-/** Abas sublinhadas ou segmentado em pílula. */
+/** Abas sublinhadas, em pílula ou segmentadas (ativa escura). */
 export function Tabs({ items, value, defaultValue, onChange, variant = 'underline', className }: TabsProps) {
   const [inner, setInner] = useState(defaultValue ?? items[0]?.id);
   const current = value !== undefined ? value : inner;

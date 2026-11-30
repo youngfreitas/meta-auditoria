@@ -1,145 +1,226 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { ChevronDown, EllipsisVertical, FileText } from 'lucide-react';
 import { api } from '../services/api';
-import type { VisaoContrato, VisaoCompetencia } from '../types';
-import { Badge, BarChart, Button, Card, LineChart, Progress, Select, StatCard } from '../ui';
+import type { InconsistenciasResumo, Unit, VisaoCompetencia, VisaoContrato } from '../types';
+import { Badge, BarChart, Button, Card, Icon, IconButton, Sparkline, StatCard, Table, Td, Th, useDismiss } from '../ui';
 
 interface Props {
-  /** Abre o Acompanhamento já no contrato e na competência escolhidos. */
-  onAbrirAcompanhamento: (contratoId: string, competenciaId: string) => void;
+  contratoId: string;
+  competenciaId: string;
+  onSelectContrato: (id: string) => void;
+  onSelectCompetencia: (id: string) => void;
+  resumo: InconsistenciasResumo | null;
+  resumoCarregando: boolean;
+  onNavigateTab: (tab: string, subtab?: string, filtro?: string) => void;
+  /** Abre o Acompanhamento no contrato, na competência e, quando conhecido, no lote. */
+  onAbrirAcompanhamento: (contratoId: string, competenciaId: string, loteId?: string) => void;
 }
 
 const n = (v: number) => v.toLocaleString('pt-BR');
-const dinheiro = (v?: number | null) => (v ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : 'não informado');
-const data = (d?: string | null) => (d ? d.split('-').reverse().join('/') : 'Não informado');
-const curto = (s: string, m = 14) => (s.length > m ? `${s.slice(0, m - 1)}…` : s.replace(/^(UBS|Unidade|Centro de)\s+/i, ''));
-const ESTADO: Record<string, { tone: 'success' | 'warning' | 'neutral'; label: string }> = {
-  aberta: { tone: 'success', label: 'Aberta' }, em_preparacao: { tone: 'warning', label: 'Em preparação' }, encerrada: { tone: 'neutral', label: 'Encerrada' },
-};
-const tomPct = (p: number) => (p >= 50 ? 'brand' : 'warning') as 'brand' | 'warning';
+const pctDe = (prod: number, meta: number) => (meta > 0 ? Math.min(100, Math.round((prod / meta) * 100)) : 0);
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const nomeMes = (chave: number) => `${MESES[(chave % 100) - 1]}/${String(Math.floor(chave / 100)).slice(-2)}`;
+const curto = (nome: string) => { const [mes, ano] = nome.split('/'); return ano ? `${mes.slice(0, 3)}/${ano.slice(-2)}` : nome; };
+/** Nada produzido e ainda há lançamentos em aberto: período sem dado (diferente de zero informado). */
+const semDado = (c: VisaoCompetencia) => c.metas === 0 || (c.produzido === 0 && c.lancamentos_pendentes > 0);
+const tom = (p: number) => (p >= 80 ? 'success' : p >= 50 ? 'warning' : 'danger') as 'success' | 'warning' | 'danger';
 
-function diasRestantes(fim?: string | null): number | null {
-  if (!fim) return null;
-  const d = Math.ceil((new Date(`${fim}T23:59:59`).getTime() - Date.now()) / 86400000);
-  return d;
+/** Soma a rede por mês: mesma competência (ano/mês) de todos os contratos. */
+function serieDaRede(contratos: VisaoContrato[]) {
+  const meses = new Map<number, { chave: number; profissionais: number; meta: number; produzido: number; vazio: boolean }>();
+  for (const ct of contratos) {
+    for (const c of ct.competencias) {
+      const chave = c.ano * 100 + c.mes;
+      const m = meses.get(chave) ?? { chave, profissionais: 0, meta: 0, produzido: 0, vazio: true };
+      m.profissionais += c.profissionais; m.meta += c.meta_total; m.produzido += c.produzido; m.vazio = m.vazio && semDado(c);
+      meses.set(chave, m);
+    }
+  }
+  return [...meses.values()].sort((a, b) => a.chave - b.chave);
 }
 
-function melhorCompetencia(c: VisaoContrato): VisaoCompetencia | undefined {
-  return c.competencias.find((x) => x.estado === 'aberta') ?? [...c.competencias].reverse().find((x) => x.estado !== 'em_preparacao' || x.profissionais > 0) ?? c.competencias[c.competencias.length - 1];
-}
-
-function ContratoCard({ contrato, onAbrir }: { contrato: VisaoContrato; onAbrir: (compId: string) => void }) {
-  const [compId, setCompId] = useState(melhorCompetencia(contrato)?.id ?? '');
-  const comp = contrato.competencias.find((c) => c.id === compId);
-  const dias = diasRestantes(contrato.vigencia_fim);
-  const evolucao = contrato.competencias.map((c) => ({ label: c.nome.split('/')[0].slice(0, 3), pct: c.pct, prod: c.produzido }));
-  const tipo = ({ contrato_gestao: 'Contrato de gestão', convenio: 'Convênio' } as Record<string, string>)[contrato.tipo || 'contrato_gestao'] || 'Contrato';
+function MenuUnidade({ unidade, onAbrir }: { unidade: string; onAbrir: () => void }) {
+  const { aberto, setAberto, ref } = useDismiss();
   return (
-    <Card
-      title={contrato.titulo}
-      subtitle={`${tipo} · ${contrato.numero_processo}${contrato.entidade ? ` · ${contrato.entidade}` : ''}`}
-      actions={comp ? <Button icon="clipboard-check" onClick={() => onAbrir(comp.id)}>Abrir acompanhamento</Button> : null}
-    >
-      <div className="flex flex-wrap items-center gap-2 mb-5">
-        {dias === null
-          ? <Badge tone="warning">Vigência a confirmar</Badge>
-          : <Badge tone={dias < 0 ? 'danger' : dias < 90 ? 'warning' : 'success'}>{dias < 0 ? 'Vigência encerrada' : dias < 90 ? `Vence em ${dias} dia(s)` : 'Vigente'}</Badge>}
-        <Badge tone="neutral" icon={false}>Vigência {data(contrato.vigencia_inicio)} a {data(contrato.vigencia_fim)}</Badge>
-        <Badge tone="neutral" icon={false}>{contrato.unidades} unidade(s)</Badge>
-        <Badge tone="neutral" icon={false}>{contrato.aditivos} aditivo(s) · {contrato.apostilamentos} apostilamento(s)</Badge>
-        <Badge tone="neutral" icon={false}>{contrato.enquadrados} profissional(is) enquadrado(s)</Badge>
-        <Badge tone="neutral" icon={false}>Valor mensal {dinheiro(contrato.valor_mensal)}</Badge>
-      </div>
+    <div className="relative inline-block" ref={ref}>
+      <IconButton icon={EllipsisVertical} label={`Ações de ${unidade}`} size="sm" aria-expanded={aberto} onClick={() => setAberto(!aberto)} />
+      {aberto ? (
+        <div className="ma-popover">
+          <button type="button" className="ma-menuitem" autoFocus onClick={onAbrir}>Abrir acompanhamento</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
-      {contrato.competencias.length === 0 ? <p className="text-body text-ink-muted">Este contrato ainda não tem competências cadastradas.</p> : (
+function Esqueleto() {
+  return (
+    <div className="grid gap-4 @3xl:grid-cols-3" role="status" aria-label="Carregando indicadores">
+      {[1, 2, 3].map((i) => <div key={i} className="ma-skeleton h-36" />)}
+      <div className="ma-skeleton h-80 @3xl:col-span-2" /><div className="ma-skeleton h-80" />
+    </div>
+  );
+}
+
+const SEVERIDADES = [
+  { chave: 'criticas', rotulo: 'Críticas', cor: '#EF4444' },
+  { chave: 'altas', rotulo: 'Altas', cor: '#F59E0B' },
+  { chave: 'medias', rotulo: 'Médias', cor: '#02C3BD' },
+] as const;
+
+function Alertas({ resumo, carregando, onAbrir }: { resumo: InconsistenciasResumo | null; carregando: boolean; onAbrir: () => void }) {
+  const ordem = { critica: 0, alta: 1, media: 2 } as Record<string, number>;
+  const itens = [...(resumo?.itens ?? [])].sort((a, b) => (ordem[a.severidade] ?? 3) - (ordem[b.severidade] ?? 3)).slice(0, 3);
+  return (
+    <Card tone="dark" className="flex flex-col !bg-[var(--ma-alert-panel)]" title="Alertas da competência"
+      actions={resumo?.total ? <span className={`ma-count ${resumo.criticas > 0 ? 'is-danger' : ''}`}>{resumo.total > 99 ? '99+' : resumo.total}</span> : null}>
+      {carregando && !resumo ? <p className="ma-empty" role="status">Carregando alertas…</p> : !resumo ? <p className="ma-empty">Não foi possível carregar os alertas.</p> : (
         <>
-          <div className="flex flex-wrap items-end gap-3 mb-4">
-            <Select label="Competência" value={compId} onChange={(e) => setCompId(e.target.value)} fieldClassName="min-w-[200px]">
-              {contrato.competencias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-            </Select>
-            {comp ? <div className="pb-2"><Badge tone={ESTADO[comp.estado].tone} icon={ESTADO[comp.estado].tone === 'neutral' ? false : undefined}>{ESTADO[comp.estado].label}</Badge></div> : null}
-          </div>
-
-          {comp ? (
-            <div className="flex flex-col gap-5">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <StatCard label="Profissionais" value={n(comp.profissionais)} icon="users" />
-                <StatCard label="Cumprimento das metas" value={`${comp.pct}%`} icon="trending-up" />
-                <StatCard label="Metas atingidas" value={`${comp.atingidas} de ${comp.metas}`} icon="circle-check" />
-                <StatCard label="Produzido no mês" value={n(comp.produzido)} icon="chart-column" />
+          <dl className="grid grid-cols-3 gap-2 mb-4">
+            {SEVERIDADES.map((s) => (
+              <div key={s.chave} className="rounded-md bg-surface-sunken px-3 py-2">
+                <dt className="flex items-center gap-1.5 text-[11px] text-ink-muted"><span className="size-2 rounded-full" style={{ background: s.cor }} />{s.rotulo}</dt>
+                <dd className="text-metric text-ink">{n(resumo[s.chave])}</dd>
               </div>
-              {comp.lancamentos_pendentes > 0 ? <p className="text-caption text-ink-muted">{n(comp.lancamentos_pendentes)} lançamento(s) semanal(is) ainda sem valor informado.</p> : null}
-
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                <div>
-                  <h3 className="text-body-strong text-ink mb-2">Cumprimento por competência (%)</h3>
-                  {evolucao.length > 1 ? (
-                    <LineChart data={evolucao} series={[{ key: 'pct', name: 'Cumprimento (%)' }]} formatValue={(v) => `${v}%`} formatTick={(v) => `${v}%`} label="Cumprimento das metas por competência" />
-                  ) : <p className="text-caption text-ink-muted">Precisa de pelo menos duas competências para mostrar a evolução.</p>}
-                </div>
-                <div>
-                  <h3 className="text-body-strong text-ink mb-2">Meta e produção por unidade</h3>
-                  {comp.por_unidade.length ? (
-                    <BarChart data={comp.por_unidade.slice(0, 6).map((u) => ({ label: curto(u.unidade), meta: u.meta_total, produzido: u.produzido }))}
-                      series={[{ key: 'meta', name: 'Meta do mês' }, { key: 'produzido', name: 'Produzido' }]} label="Meta e produção por unidade" />
-                  ) : <p className="text-caption text-ink-muted">Sem profissionais vinculados nesta competência.</p>}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                <div>
-                  <h3 className="text-body-strong text-ink mb-3">Cumprimento por unidade</h3>
-                  <div className="flex flex-col gap-3">
-                    {comp.por_unidade.map((u) => <Progress key={u.unidade} value={u.pct} tone={tomPct(u.pct)} caption={`${u.unidade} · ${u.profissionais} prof.`} />)}
-                    {!comp.por_unidade.length ? <p className="text-caption text-ink-muted">—</p> : null}
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-body-strong text-ink mb-3">Atividades com maior meta</h3>
-                  <div className="flex flex-col gap-3">
-                    {comp.por_atividade.map((a) => <Progress key={a.atividade} value={a.pct} tone={tomPct(a.pct)} caption={`${a.atividade} · ${n(a.produzido)} de ${n(a.meta_total)}`} />)}
-                    {!comp.por_atividade.length ? <p className="text-caption text-ink-muted">—</p> : null}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
+            ))}
+          </dl>
+          {itens.length === 0 ? <p className="ma-empty">Nenhuma pendência nesta competência.</p> : (
+            <ul className="flex flex-col divide-y divide-line mb-4">
+              {itens.map((i) => (
+                <li key={i.id} className="py-2.5">
+                  <p className="text-body-strong text-ink">{i.titulo}</p>
+                  <p className="text-caption text-ink-muted">{[i.entidade_nome, i.unidade_nome].filter(Boolean).join(' · ')}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button className="mt-auto w-full" onClick={onAbrir} iconRight="chevron-right">Ver inconsistências</Button>
         </>
       )}
     </Card>
   );
 }
 
-export function VisaoGeralView({ onAbrirAcompanhamento }: Props) {
+export function VisaoGeralView({ contratoId, competenciaId, onSelectContrato, onSelectCompetencia, resumo, resumoCarregando, onNavigateTab, onAbrirAcompanhamento }: Props) {
   const [contratos, setContratos] = useState<VisaoContrato[] | null>(null);
+  const [unidades, setUnidades] = useState<Unit[]>([]);
+  const [lotes, setLotes] = useState<Record<string, string[]>>({});
   const [erro, setErro] = useState('');
-  useEffect(() => { api.getVisaoGeral().then(setContratos).catch((e) => setErro(e.message)); }, []);
+  const [previa, setPrevia] = useState<number | null>(null);
 
-  const resumo = useMemo(() => {
-    const atuais = (contratos ?? []).map(melhorCompetencia).filter(Boolean) as VisaoCompetencia[];
-    const meta = atuais.reduce((s, c) => s + c.meta_total, 0), prod = atuais.reduce((s, c) => s + c.produzido, 0);
-    return { contratos: contratos?.length ?? 0, profissionais: atuais.reduce((s, c) => s + c.profissionais, 0), pct: meta > 0 ? Math.min(100, Math.round((prod / meta) * 100)) : 0, produzido: prod };
-  }, [contratos]);
+  const carregar = () => {
+    setErro('');
+    api.getVisaoGeral().then(setContratos).catch((e) => setErro(e.message));
+    // Só servem para abrir a unidade direto no lote certo; sem eles o app pede o lote.
+    Promise.all([api.getUnidades(), api.getContratos()]).then(([us, cs]) => {
+      setUnidades(us);
+      setLotes(Object.fromEntries(cs.map((c) => [c.id, (c.lots ?? []).map((l) => l.id)])));
+    }).catch((e) => console.error('Erro ao carregar unidades:', e));
+  };
+  useEffect(carregar, []);
+
+  if (erro) return <div className="ma-card ma-empty" role="alert"><p className="text-danger">{erro}</p><Button variant="secondary" onClick={carregar}>Tentar novamente</Button></div>;
+  if (!contratos) return <Esqueleto />;
+  const contrato = contratos.find((c) => c.id === contratoId) ?? contratos[0];
+  if (!contrato) return <div className="ma-card ma-empty"><p>Nenhum contrato cadastrado.</p><Button onClick={() => onNavigateTab('contratos')}>Abrir Contratos</Button></div>;
+
+  const comps = contrato.competencias;
+  const selecionado = Math.max(0, comps.findIndex((c) => c.id === competenciaId));
+  const atual: VisaoCompetencia | undefined = comps[selecionado];
+  const visivel = comps[previa ?? selecionado] ?? atual;
+  if (!atual || !visivel) return <div className="ma-card ma-empty"><p>Este contrato ainda não tem competências cadastradas.</p><Button onClick={() => onNavigateTab('contratos')}>Abrir Contratos</Button></div>;
+
+  const rede = serieDaRede(contratos);
+  const iRede = rede.findIndex((m) => m.chave === atual.ano * 100 + atual.mes);
+  const mes = rede[iRede];
+  const anterior = rede.slice(0, iRede).reverse().find((m) => !m.vazio);
+  const variacao = anterior && anterior.produzido > 0 && !mes.vazio ? Math.round(((mes.produzido - anterior.produzido) / anterior.produzido) * 100) : null;
+  // Mini-barras: até 12 períodos terminando no selecionado.
+  const janela = rede.slice(Math.max(0, iRede - 11), iRede + 1);
+  const barras = (valor: (m: (typeof rede)[number]) => number) => ({ values: janela.map((m) => (m.vazio ? null : valor(m))), selectedIndex: janela.length - 1 });
+  const abrir = () => onAbrirAcompanhamento(contrato.id, atual.id);
+
+  const idxVisivel = previa ?? selecionado;
+  const abaixo = visivel.metas - visivel.atingidas;
+  const loteDa = (nome: string) => unidades.find((u) => u.nome === nome && lotes[contrato.id]?.includes(u.lote_id))?.lote_id;
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-heading-1 text-ink">Visão geral</h1>
-        <p className="text-body-lg text-ink-muted">Situação de cada contrato e convênio: pessoas, metas, produção e vigência.</p>
+      {contratos.length > 1 ? <p className="text-caption text-ink-muted -mb-3">Indicadores somam os {contratos.length} contratos; gráfico e tabela mostram {contrato.titulo}.</p> : null}
+      <section className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-[1.35fr_1fr_1.15fr]" aria-label="Indicadores do mês">
+        <StatCard tone="hero" className="@2xl:col-span-2 @4xl:col-span-1" label="Cumprimento geral"
+          value={mes.vazio ? '—' : `${pctDe(mes.produzido, mes.meta)}%`}
+          bars={{ ...barras((m) => pctDe(m.produzido, m.meta)), max: 100 }}
+          onClick={abrir} actionLabel="Cumprimento geral: abrir o acompanhamento" />
+        <StatCard label="Profissionais" value={n(mes.profissionais)} icon="users" onClick={abrir} actionLabel="Profissionais: abrir o acompanhamento" />
+        <StatCard label="Produzido no mês" value={mes.vazio ? '—' : n(mes.produzido)} bars={barras((m) => m.produzido)}
+          delta={variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${variacao}%`} deltaLabel={anterior ? `vs. ${nomeMes(anterior.chave)}` : undefined}
+          trend={variacao !== null && variacao < 0 ? 'down' : 'up'} onClick={abrir} actionLabel="Produzido no mês: abrir o acompanhamento" />
+      </section>
+
+      <div className="grid gap-4 @4xl:grid-cols-3">
+        <Card className="@4xl:col-span-2" title="Cumprimento por competência" subtitle="Percentual da meta; a linha pontilhada marca 100%."
+          actions={contratos.length > 1 ? (
+            <label className="ma-pillselect">
+              <Icon name={FileText} size={16} />
+              <select aria-label="Contrato do gráfico" value={contrato.id} onChange={(e) => onSelectContrato(e.target.value)}>
+                {contratos.map((c) => <option key={c.id} value={c.id}>{c.titulo}</option>)}
+              </select>
+              <Icon name={ChevronDown} size={16} />
+            </label>
+          ) : null}>
+          <BarChart label={`Cumprimento por competência de ${contrato.titulo}`} height={260} target={100}
+            summary={`${atual.nome}: ${semDado(atual) ? 'sem lançamentos' : `${atual.pct}% da meta`}.`}
+            data={comps.map((c) => ({ label: c.nome, tick: curto(c.nome), value: semDado(c) ? null : c.pct }))}
+            selectedIndex={selecionado} formatValue={(v) => `${v}%`} onPreview={setPrevia}
+            onSelect={(i) => onSelectCompetencia(comps[i].id)} />
+        </Card>
+        <Card tone="accent" className="flex flex-col" title="Metas atingidas" subtitle={comps[idxVisivel].nome}>
+          <p className="flex items-baseline gap-2">
+            <span className="text-display-xl tabular-nums text-ink">{n(visivel.atingidas)}</span>
+            <span className="text-title text-ink-muted">de {n(visivel.metas)}</span>
+          </p>
+          <dl className="flex flex-col divide-y divide-line mt-3 mb-4">
+            {[['Atingidas', visivel.atingidas], ['Abaixo da meta', abaixo], ['Lançamentos pendentes', visivel.lancamentos_pendentes]].map(([rotulo, valor]) => (
+              <div key={rotulo} className="flex items-center justify-between gap-3 py-2.5">
+                <dt className="text-body text-ink-muted">{rotulo}</dt><dd className="text-heading-3 tabular-nums text-ink">{n(valor as number)}</dd>
+              </div>
+            ))}
+          </dl>
+          <Button variant="dark" className="mt-auto w-full" iconRight="chevron-right" onClick={() => onAbrirAcompanhamento(contrato.id, visivel.id)}>Ver no acompanhamento</Button>
+        </Card>
       </div>
-      {erro ? <p role="alert" className="text-body text-danger">{erro}</p> : null}
-      {!contratos && !erro ? <p className="text-body text-ink-muted" role="status">Carregando indicadores…</p> : null}
-      {contratos ? (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatCard label="Contratos e convênios" value={n(resumo.contratos)} icon="file-text" />
-            <StatCard label="Profissionais (mês atual)" value={n(resumo.profissionais)} icon="users" />
-            <StatCard label="Cumprimento geral" value={`${resumo.pct}%`} icon="trending-up" />
-            <StatCard label="Produzido (mês atual)" value={n(resumo.produzido)} icon="chart-column" />
-          </div>
-          {contratos.length === 0 ? <p className="text-body text-ink-muted">Nenhum contrato cadastrado.</p> : null}
-          {contratos.map((c) => <ContratoCard key={c.id} contrato={c} onAbrir={(compId) => onAbrirAcompanhamento(c.id, compId)} />)}
-        </>
-      ) : null}
+
+      <div className="grid gap-4 @5xl:grid-cols-3">
+        <Card className="@container @5xl:col-span-2 !overflow-visible" title="Produção por unidade" subtitle={`${contrato.titulo} · ${visivel.nome}`}>
+          {visivel.por_unidade.length === 0 ? <p className="ma-empty">Sem profissionais vinculados nesta competência.</p> : (
+            <Table className="ma-units">
+              <thead><tr><Th style={{ width: '27%' }}>Unidade</Th><Th numeric style={{ width: '9%' }}>Prof.</Th><Th numeric style={{ width: '12%' }}>Meta</Th><Th numeric style={{ width: '15%' }}>Produzido</Th><Th style={{ width: '17%' }}>Tendência</Th><Th style={{ width: '12%' }}>Cumpr.</Th><Th style={{ width: 60 }}><span className="sr-only">Ações</span></Th></tr></thead>
+              <tbody>
+                {visivel.por_unidade.map((u) => {
+                  const abrirUnidade = () => onAbrirAcompanhamento(contrato.id, visivel.id, loteDa(u.unidade));
+                  const historico = comps.slice(0, idxVisivel + 1).map((c) => {
+                    const x = c.por_unidade.find((p) => p.unidade === u.unidade);
+                    return x && !semDado(c) ? x.pct : null;
+                  });
+                  return (
+                    <tr key={u.unidade}>
+                      <Td><button type="button" className="focus-ring rounded-xs text-left font-semibold text-ink underline-offset-4 hover:underline cursor-pointer min-h-10" onClick={abrirUnidade}>{u.unidade}</button></Td>
+                      <Td numeric>{n(u.profissionais)}</Td>
+                      <Td numeric>{n(u.meta_total)}</Td>
+                      <Td numeric>{semDado(visivel) ? '—' : n(u.produzido)}</Td>
+                      <Td><Sparkline values={historico} label={`Tendência de ${u.unidade}`} /></Td>
+                      <Td>{semDado(visivel) ? <Badge>Sem dado</Badge> : <Badge tone={tom(u.pct)} icon={false}>{u.pct}%</Badge>}</Td>
+                      <Td><MenuUnidade unidade={u.unidade} onAbrir={abrirUnidade} /></Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          )}
+        </Card>
+        <Alertas resumo={resumo} carregando={resumoCarregando} onAbrir={() => onNavigateTab('inconsistencias')} />
+      </div>
     </div>
   );
 }

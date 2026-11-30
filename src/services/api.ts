@@ -32,7 +32,7 @@ type Autor = { id?: string; nome?: string; perfil?: string } | null | undefined;
 type SemAutor<T> = Omit<T, 'user_id' | 'user_nome'> & { user_id?: string; user_nome?: string };
 
 /** Baixa um arquivo gerado pelo servidor; mostra a mensagem real do servidor se algo falhar. */
-export async function baixarArquivo(url: string, nomePadrao: string, corpo?: unknown): Promise<string> {
+export async function baixarArquivo(url: string, nomePadrao: string, corpo?: unknown, verificar?: (res: Response) => void): Promise<string> {
   const res = await fetch(url, corpo === undefined ? { credentials: 'same-origin' } : {
     method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
   });
@@ -42,6 +42,7 @@ export async function baixarArquivo(url: string, nomePadrao: string, corpo?: unk
     try { const j = await res.json(); if (j?.error) msg = j.error; } catch {}
     throw new ApiError(msg, res.status);
   }
+  verificar?.(res);
   const cd = res.headers.get('content-disposition') || '';
   const nome = decodeURIComponent(/filename="?([^";]+)"?/i.exec(cd)?.[1] || nomePadrao);
   const blob = await res.blob();

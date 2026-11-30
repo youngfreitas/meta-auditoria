@@ -1,30 +1,16 @@
-version: '3.8'
-
 services:
   app:
     build: .
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - DATABASE_URL=postgres://saude_user:saude_pass@postgres:5432/producao_saude_ubatuba
-    depends_on:
-      - postgres
-    restart: unless-stopped
-
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      - POSTGRES_USER=saude_user
-      - POSTGRES_PASSWORD=saude_pass
-      - POSTGRES_DB=producao_saude_ubatuba
-    ports:
-      - "5432:5432"
+      # Só usadas na primeira execução, quando o banco ainda não tem usuários.
+      - OPERADOR_LOGIN=${OPERADOR_LOGIN:-operador}
+      - OPERADOR_PASSWORD=${OPERADOR_PASSWORD:-}
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d
+      # Banco SQLite. Sem este volume os dados se perdem a cada deploy.
+      - dados:/app/data
     restart: unless-stopped
 
 volumes:
-  pgdata:
+  dados:

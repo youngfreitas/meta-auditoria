@@ -1,0 +1,111 @@
+/* Meta Auditoria — cores (por papel) e fontes. Tema claro em :root, escuro em .dark.
+   Só entram aqui cores da marca, neutros e cores de estado; medidas ficam em components.css. */
+:root {
+  --ma-teal-50: #EFF9F8;
+  --ma-teal-100: #D5F3F0;
+  --ma-teal-200: #A8E7E2;
+  --ma-teal-400: #02C3BD;
+  --ma-teal-500: #00B9AE;
+  --ma-teal-600: #009F93;
+  --ma-teal-700: #037171;
+  --ma-teal-900: #03312E;
+
+  --ma-font-display: "Funnel Display", "Inter", system-ui, sans-serif;
+  --ma-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Painel de conteúdo e cartões */
+  --ma-bg: #F4F7F7;
+  --ma-surface: #FFFFFF;
+  --ma-surface-glass: rgba(255, 255, 255, 0.9);
+  --ma-surface-sunken: #F4F7F7;
+  --ma-surface-inverse: #111111;
+  --ma-line: color-mix(in srgb, #CFCFCF 60%, transparent);
+  --ma-control-border: color-mix(in srgb, #555555 65%, #FFFFFF);
+  --ma-ink: #111111;
+  --ma-ink-muted: #444444;
+  --ma-ink-subtle: #555555;
+  --ma-ink-inverse: #FFFFFF;
+  --ma-dock: #111111;
+  --ma-dock-ink: #CFCFCF;
+
+  /* Menu e destaques escuros */
+  --ma-menu: #03312E;
+  --ma-hero: #03312E;
+  --ma-alert-panel: #111111;
+  --ma-on-dark: #FFFFFF;
+  --ma-on-dark-muted: #A8E7E2;
+
+  /* Acento */
+  --ma-primary: #00B9AE;
+  --ma-primary-hover: #02C3BD;
+  --ma-primary-pressed: #009F93;
+  --ma-on-primary: #03312E;
+  --ma-accent-soft: #D5F3F0;
+  --ma-accent-wash: #EFF9F8;
+  --ma-accent-ink: #037171;
+  --ma-focus-ring: #037171;
+
+  /* Estados */
+  --ma-success: #037171;
+  --ma-success-soft: #D5F3F0;
+  --ma-warning: #B45309;
+  --ma-warning-strong: #F59E0B;
+  --ma-warning-soft: color-mix(in srgb, #F59E0B 14%, #FFFFFF);
+  --ma-danger: #C81E1E;
+  --ma-danger-strong: #EF4444;
+  --ma-danger-soft: color-mix(in srgb, #EF4444 11%, #FFFFFF);
+
+  /* Gráficos */
+  --ma-chart-bar: #00B9AE;
+  --ma-chart-selected: #03312E;
+  --ma-chart-strong: #037171;
+  --ma-chart-soft: #CFCFCF;
+  --ma-chart-grid: color-mix(in srgb, #CFCFCF 55%, transparent);
+  --ma-chart-area: color-mix(in srgb, #00B9AE 10%, transparent);
+  --ma-pill: #111111;
+  --ma-pill-ink: #FFFFFF;
+  color-scheme: light;
+}
+
+.dark {
+  --ma-bg: #0B1414;
+  --ma-surface: #111A1A;
+  --ma-surface-glass: rgba(17, 26, 26, 0.9);
+  --ma-surface-sunken: #0B1414;
+  --ma-surface-inverse: #F4F4F4;
+  --ma-line: #1F2E2E;
+  --ma-control-border: color-mix(in srgb, #CFCFCF 45%, #111A1A);
+  --ma-ink: #F4F4F4;
+  --ma-ink-muted: #CFCFCF;
+  --ma-ink-subtle: color-mix(in srgb, #CFCFCF 78%, #111A1A);
+  --ma-ink-inverse: #03312E;
+  --ma-dock: #111111;
+
+  --ma-menu: color-mix(in srgb, #03312E 82%, #037171);
+  --ma-hero: color-mix(in srgb, #03312E 82%, #037171);
+  --ma-alert-panel: #111111;
+
+  --ma-primary: #02C3BD;
+  --ma-primary-hover: #A8E7E2;
+  --ma-primary-pressed: #00B9AE;
+  --ma-accent-soft: color-mix(in srgb, #02C3BD 16%, #111A1A);
+  --ma-accent-wash: color-mix(in srgb, #02C3BD 9%, #111A1A);
+  --ma-accent-ink: #02C3BD;
+  --ma-focus-ring: #02C3BD;
+
+  --ma-success: #02C3BD;
+  --ma-success-soft: color-mix(in srgb, #02C3BD 16%, #111A1A);
+  --ma-warning: #F59E0B;
+  --ma-warning-soft: color-mix(in srgb, #F59E0B 15%, #111A1A);
+  --ma-danger: color-mix(in srgb, #EF4444 75%, #FFFFFF);
+  --ma-danger-soft: color-mix(in srgb, #EF4444 17%, #111A1A);
+
+  --ma-chart-bar: #037171;
+  --ma-chart-selected: #02C3BD;
+  --ma-chart-strong: #02C3BD;
+  --ma-chart-soft: #444444;
+  --ma-chart-grid: #1F2E2E;
+  --ma-pill: #F4F4F4;
+  --ma-pill-ink: #111111;
+  color-scheme: dark;
+}

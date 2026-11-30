@@ -1,158 +1,108 @@
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { layoutBarras, type PontoBarra } from '../domain/chartGeometry';
+import { ValuePill } from './ValuePill';
 import { cx } from './cx';
 
-export interface ChartSeries { key: string; name: string }
-export interface ChartProps {
-  data: Array<{ label: string; [key: string]: string | number }>;
-  /** Até 2: a 1ª em chart-strong, a 2ª em chart-soft. */
-  series: ChartSeries[];
-  label?: string; height?: number; width?: number;
-  formatValue?: (v: number) => string; formatTick?: (v: number) => string;
+export interface BarChartProps {
+  /** `value: null` = sem lançamento: a coluna fica vazia, nunca zerada. */
+  data: PontoBarra[];
+  /** Nome do gráfico para leitor de tela. */
+  label: string;
+  /** Frase que resume o que o gráfico mostra. */
+  summary?: string;
+  height?: number;
+  /** Linha pontilhada de meta. */
+  target?: number;
+  selectedIndex?: number;
+  onSelect?: (index: number) => void;
+  /** Barra sob o ponteiro/teclado (null ao sair). */
+  onPreview?: (index: number | null) => void;
+  formatValue?: (v: number) => string;
 }
 
 const fmt = (n: number) => Number(n).toLocaleString('pt-BR');
 
-function niceMax(v: number) {
-  if (v <= 0) return 1;
-  const p = Math.pow(10, Math.floor(Math.log10(v)));
-  const f = v / p;
-  const n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
-  return n * p;
+function useLargura() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [largura, setLargura] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new ResizeObserver(([e]) => setLargura(Math.floor(e.contentRect.width)));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  return [ref, largura] as const;
 }
 
-function maxOf(data: ChartProps['data'], series: ChartSeries[]) {
-  return niceMax(Math.max(0, ...data.map((d) => Math.max(0, ...series.map((s) => Number(d[s.key]) || 0)))));
-}
-
-function Legend({ series, kind = 'dot' }: { series: ChartSeries[]; kind?: 'dot' | 'line' }) {
-  return (
-    <div className="ma-legend">
-      {series.map((s, i) => (
-        <span key={s.key} className="ma-legend__item">
-          <span className={`ma-legend__key ma-legend__key--${kind} ma-c${i}`} />{s.name}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function Tooltip({ x, title, rows }: { x: string; title: string; rows: Array<{ i: number; name: string; value: string }> }) {
-  return (
-    <div className="ma-tip" style={{ left: x, top: 0 }}>
-      <div className="ma-tip__title">{title}</div>
-      {rows.map((r, i) => (
-        <div key={i} className="ma-tip__row">
-          <span className={`ma-legend__key ma-legend__key--dot ma-c${r.i}`} /><span>{r.name}</span><b>{r.value}</b>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function barPath(x: number, y: number, w: number, h: number, r: number) {
+function caminho(x: number, y: number, w: number, h: number) {
   if (h <= 0) return '';
-  r = Math.min(r, w / 2, h);
+  const r = Math.min(6, w / 2, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
-/** Colunas agrupadas com legenda e dica. */
-export function BarChart({ data, series, label, height = 220, width = 590, formatValue, formatTick }: ChartProps) {
-  const [hi, setHi] = useState(-1);
-  const padL = 36, padB = 28, padT = 8;
-  const max = maxOf(data, series);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
-  const plotW = width - padL, plotH = height - padB - padT, band = plotW / Math.max(1, data.length);
-  const bw = Math.min(14, (band * 0.6 - 2 * (series.length - 1)) / series.length);
-  const groupW = bw * series.length + 2 * (series.length - 1);
-  const yOf = (v: number) => padT + plotH - (v / max) * plotH;
-  return (
-    <div className="ma-chart">
-      {series.length > 1 ? <Legend series={series} /> : null}
-      <div className="ma-chart__plot">
-        <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={label || 'Gráfico de colunas'} onMouseLeave={() => setHi(-1)}>
-          {ticks.map((t, i) => (
-            <g key={i}>
-              <line className="ma-grid" x1={padL} x2={width} y1={yOf(t)} y2={yOf(t)} />
-              <text className="ma-axis" x={padL - 8} y={yOf(t) + 4} textAnchor="end">{formatTick ? formatTick(t) : fmt(t)}</text>
-            </g>
-          ))}
-          {data.map((d, i) => {
-            const gx = padL + band * i + (band - groupW) / 2;
-            return (
-              <g key={i} className={cx('ma-bargroup', hi >= 0 && hi !== i && 'is-dim')}>
-                <rect className="ma-hit" x={padL + band * i} y={padT} width={band} height={plotH} onMouseEnter={() => setHi(i)} />
-                {series.map((s, j) => {
-                  const y = yOf(Number(d[s.key]) || 0);
-                  return <path key={s.key} className={`ma-bar ma-c${j}`} d={barPath(gx + j * (bw + 2), y, bw, padT + plotH - y, 4)} />;
-                })}
-                <text className="ma-axis" x={padL + band * i + band / 2} y={height - 8} textAnchor="middle">{d.label}</text>
-              </g>
-            );
-          })}
-        </svg>
-        {hi >= 0 ? (
-          <Tooltip x={`${((padL + band * hi + band / 2) / width) * 100}%`} title={data[hi].label}
-            rows={series.map((s, j) => ({ i: j, name: s.name, value: (formatValue || fmt)(Number(data[hi][s.key]) || 0) }))} />
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function smooth(pts: Array<[number, number]>) {
-  if (!pts.length) return '';
-  let d = `M${pts[0][0]},${pts[0][1]}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-    d += `C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`;
-  }
-  return d;
-}
-
-/** Linhas suaves com área, linha-guia e dica. */
-export function LineChart({ data, series, label, height = 240, width = 670, formatValue, formatTick }: ChartProps) {
-  const [hi, setHi] = useState(-1);
-  const padL = 36, padR = 12, padB = 28, padT = 12;
-  const max = maxOf(data, series);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
-  const plotW = width - padL - padR, plotH = height - padB - padT;
-  const xOf = (i: number) => padL + (data.length < 2 ? plotW / 2 : (plotW * i) / (data.length - 1));
-  const yOf = (v: number) => padT + plotH - (v / max) * plotH;
-  const move = (e: MouseEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * width;
-    const i = Math.round(((x - padL) / plotW) * (data.length - 1));
-    setHi(Math.max(0, Math.min(data.length - 1, i)));
+/** Barras desenhadas na largura real, com meta, barra destacada e balão de valor. */
+export function BarChart({ data, label, summary, height = 240, target, selectedIndex = -1, onSelect, onPreview, formatValue = fmt }: BarChartProps) {
+  const [ref, width] = useLargura();
+  const [previa, setPrevia] = useState<number | null>(null);
+  const ativo = previa ?? selectedIndex;
+  const l = width ? layoutBarras({ data, width, height, meta: target, selecionado: ativo }) : null;
+  const texto = (i: number) => `${data[i].label}: ${data[i].value === null ? 'sem lançamento' : formatValue(data[i].value as number)}`;
+  const prever = (i: number | null) => { setPrevia(i); onPreview?.(i); };
+  const teclas = (e: KeyboardEvent) => {
+    const de = ativo < 0 ? data.length - 1 : ativo;
+    const para = e.key === 'ArrowLeft' ? de - 1 : e.key === 'ArrowRight' ? de + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? data.length - 1 : null;
+    if (para !== null) { e.preventDefault(); prever(Math.max(0, Math.min(data.length - 1, para))); }
+    else if ((e.key === 'Enter' || e.key === ' ') && ativo >= 0) { e.preventDefault(); onSelect?.(ativo); }
+    else if (e.key === 'Escape') prever(null);
   };
+  const barra = l && ativo >= 0 ? l.barras[ativo] : undefined;
   return (
-    <div className="ma-chart">
-      {series.length > 1 ? <Legend series={series} kind="line" /> : null}
-      <div className="ma-chart__plot">
-        <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={label || 'Gráfico de linhas'} onMouseMove={move} onMouseLeave={() => setHi(-1)}>
-          {ticks.map((t, i) => (
-            <g key={i}>
-              <line className="ma-grid" x1={padL} x2={width - padR} y1={yOf(t)} y2={yOf(t)} />
-              <text className="ma-axis" x={padL - 8} y={yOf(t) + 4} textAnchor="end">{formatTick ? formatTick(t) : fmt(t)}</text>
-            </g>
-          ))}
-          {data.map((d, i) => <text key={`x${i}`} className="ma-axis" x={xOf(i)} y={height - 8} textAnchor="middle">{d.label}</text>)}
-          {series.map((s, j) => {
-            const pts = data.map((d, i) => [xOf(i), yOf(Number(d[s.key]) || 0)] as [number, number]);
-            const line = smooth(pts);
-            return (
-              <g key={s.key}>
-                {j === 0 && pts.length ? <path className="ma-area" d={`${line}L${pts[pts.length - 1][0]},${padT + plotH}L${pts[0][0]},${padT + plotH}Z`} /> : null}
-                <path className={`ma-line ma-c${j}`} d={line} />
+    <div>
+      {summary ? <p className="sr-only">{summary}</p> : null}
+      <div ref={ref} className="ma-chart" style={{ height }} tabIndex={0} role="group" aria-roledescription="gráfico interativo"
+        aria-label={`${label}. Use as setas para percorrer e Enter para selecionar.`}
+        onKeyDown={teclas} onBlur={() => prever(null)} onMouseLeave={() => prever(null)}>
+        {l ? (
+          <svg width={width} height={height} aria-hidden="true">
+            {l.grade.map((g) => (
+              <g key={g.valor}>
+                <line className="ma-chart__grid" x1={l.plot.x} x2={width} y1={g.y} y2={g.y} />
+                <text className="ma-chart__axis" x={0} y={g.y + 4}>{formatValue(g.valor)}</text>
               </g>
-            );
-          })}
-          {hi >= 0 ? <line className="ma-cross" x1={xOf(hi)} x2={xOf(hi)} y1={padT} y2={padT + plotH} /> : null}
-          {hi >= 0 ? series.map((s, j) => <circle key={`d${j}`} className={`ma-dot ma-c${j}`} cx={xOf(hi)} cy={yOf(Number(data[hi][s.key]) || 0)} r={5} />) : null}
-        </svg>
-        {hi >= 0 ? (
-          <Tooltip x={`${(xOf(hi) / width) * 100}%`} title={data[hi].label}
-            rows={series.map((s, j) => ({ i: j, name: s.name, value: (formatValue || fmt)(Number(data[hi][s.key]) || 0) }))} />
+            ))}
+            {l.barras.map((b) => b.vazia
+              ? <rect key={b.index} className="ma-chart__empty" x={b.x} y={l.plot.y + l.plot.h - 14} width={b.w} height={14} rx={4} />
+              : <path key={b.index} className={cx('ma-chart__bar', ativo >= 0 && b.index !== ativo && 'is-dim', b.index === ativo && 'is-selected')} d={caminho(b.x, b.y, b.w, b.h)} />)}
+            {l.metaY !== null ? (
+              <g>
+                <line className="ma-chart__target" x1={l.plot.x} x2={width} y1={l.metaY} y2={l.metaY} />
+                <text className="ma-chart__targetlabel" x={width} y={l.metaY - 6} textAnchor="end">Meta {formatValue(target as number)}</text>
+              </g>
+            ) : null}
+            {l.rotulos.map((r) => (
+              <text key={r.index} className={cx('ma-chart__axis', r.index === ativo && 'is-selected')} x={r.x} y={height - 6} textAnchor="middle">{r.text}</text>
+            ))}
+            {l.barras.map((b) => (
+              <rect key={`h${b.index}`} className="ma-chart__hit" x={b.hitX} y={0} width={b.hitW} height={height}
+                onMouseEnter={() => prever(b.index)} onClick={() => onSelect?.(b.index)} />
+            ))}
+          </svg>
         ) : null}
+        {barra ? (
+          <div className="ma-chart__balloon" style={{ left: Math.max(48, Math.min(width - 48, barra.centro)), top: Math.max(42, barra.y - 6) }}>
+            <ValuePill value={barra.vazia ? '—' : formatValue(data[ativo].value as number)} caption={data[ativo].label} />
+          </div>
+        ) : null}
+        <span className="sr-only" aria-live="polite">{previa !== null ? texto(previa) : ''}</span>
+      </div>
+      {/* Tabelas ignoram width: 1px; o recorte precisa ficar num contêiner. */}
+      <div className="sr-only">
+      <table>
+        <caption>{label}</caption>
+        <thead><tr><th scope="col">Período</th><th scope="col">Valor</th></tr></thead>
+        <tbody>{data.map((d) => <tr key={d.label}><th scope="row">{d.label}</th><td>{d.value === null ? 'sem lançamento' : formatValue(d.value)}</td></tr>)}</tbody>
+      </table>
       </div>
     </div>
   );
