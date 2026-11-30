@@ -24,8 +24,8 @@ interface DadosPlanilhas {
     unidades: {
       aba: string;
       nome: string;
-      /** [nome, cargo, equipe, cargaHoraria, [[atividade, [s1, s2, s3, s4]], ...]] — semana vazia = null */
-      prof: [string, string, string | null, number, [string, (number | null)[]][]][];
+      /** [nome, cargo, equipe, cargaHoraria, [[atividade, [s1, s2, s3, s4], metaDoMês], ...]] — semana vazia = null */
+      prof: [string, string, string | null, number, [string, (number | null)[], number | null][]][];
     }[];
   }[];
 }
@@ -153,7 +153,7 @@ export function aplicarPlanilhasLoteI(db: Db, dados: DadosPlanilhas = carregarDa
       const stats = { vinculos: 0, producaoGravada: 0, celulas: 0 };
       const equipesDaCompetencia = new Set<string>();
       // Produção só pode ser gravada depois de todas as metas existirem.
-      const pendentesProducao: { vinculoId: string; unidade: string; profissional: string; linhas: [string, (number | null)[]][] }[] = [];
+      const pendentesProducao: { vinculoId: string; cargoId: string; servico: string; unidade: string; profissional: string; linhas: [string, (number | null)[], number | null][] }[] = [];
 
       for (const un of comp.unidades) {
         const ehEmulti = chave(un.nome).startsWith('emulti');
@@ -182,26 +182,45 @@ export function aplicarPlanilhasLoteI(db: Db, dados: DadosPlanilhas = carregarDa
           gerarMetasDoVinculo(vinculoId, compId, cargoId);
           if (teamId && ehEmulti) equipesDaCompetencia.add(teamId);
           stats.vinculos++;
-          if (producao.length) pendentesProducao.push({ vinculoId, unidade: un.nome, profissional: nome, linhas: producao });
+          if (producao.length) pendentesProducao.push({ vinculoId, cargoId, servico: ehEmulti ? 'EMULTI' : 'APS', unidade: un.nome, profissional: nome, linhas: producao });
         }
       }
       for (const teamId of equipesDaCompetencia) gerarMetasDaEquipe(teamId, compId);
 
       // Produção semanal: cada linha da planilha cai na meta do vínculo com a mesma atividade.
+      const modeloId = (db.prepare('SELECT meta_versao_id FROM competencias WHERE id = ?').get(compId) as any).meta_versao_id as string;
       const metasDoVinculo = db.prepare('SELECT id, descricao_atividade FROM vinculo_metas WHERE vinculo_id = ?');
+      const itensDoCargo = db.prepare(`SELECT * FROM meta_modelo_itens WHERE modelo_id = ? AND cargo_id = ? AND natureza = 'individual' AND (servico IS NULL OR servico = ?)`);
+      const itensDeEquipe = db.prepare(`SELECT * FROM meta_modelo_itens WHERE modelo_id = ? AND natureza = 'equipe' AND LOWER(COALESCE(tipo_equipe, '')) = 'emulti'`);
+      const insMetaPessoa = db.prepare(`
+        INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade,
+          quantidade_referencia, meta_mensal, meta_mensal_ajustada_motivo, is_total_resumo, ordem)
+        VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 0, ?)`);
+      const MOTIVO_CH = 'Meta da planilha (carga horária sem modelo no plano de trabalho)';
+      const MOTIVO_EQUIPE = 'Meta de equipe lançada por pessoa, como na planilha';
+
       for (const p of pendentesProducao) {
         const metas = (metasDoVinculo.all(p.vinculoId) as any[]).map((m) => ({ id: m.id as string, canon: canon(m.descricao_atividade) }));
         const somaPorMeta = new Map<string, (number | null)[]>();
-        for (const [atividade, semanas] of p.linhas) {
-          const meta = metas.find((m) => m.canon === canon(atividade));
-          const registrar = (motivo: string) =>
-            resumo.naoImportada.push({ competencia: compNome, unidade: p.unidade, profissional: p.profissional, atividade, motivo, semanas });
-          if (chave(atividade) === 'reuniao por equipe (mensal)') {
-            registrar('meta de equipe eMulti (1 por equipe/mês); a planilha lançou valores por pessoa');
-            continue;
+        for (const [atividade, semanas, metaPlanilha] of p.linhas) {
+          let meta = metas.find((m) => m.canon === canon(atividade));
+          if (!meta) {
+            // Sem linha no modelo para este vínculo: cria a meta do vínculo a partir do item de mesmo cargo/atividade
+            // (carga horária diferente) ou da meta de equipe eMulti, com a meta do mês que está na planilha.
+            const equipe = chave(atividade) === 'reuniao por equipe (mensal)';
+            const itens = (equipe ? itensDeEquipe.all(modeloId) : itensDoCargo.all(modeloId, p.cargoId, p.servico)) as any[];
+            const item = itens.find((it) => canon(it.descricao_atividade) === (equipe ? canon('Reunião por equipe') : canon(atividade)));
+            if (item) {
+              const id = `vm-${p.vinculoId}-${item.id}`;
+              insMetaPessoa.run(id, compId, p.vinculoId, item.id, item.descricao_atividade, item.periodicidade,
+                item.quantidade_referencia, metaPlanilha ?? 0, equipe ? MOTIVO_EQUIPE : MOTIVO_CH, item.ordem);
+              meta = { id, canon: canon(atividade) };
+              metas.push(meta);
+            }
           }
           if (!meta) {
-            registrar('o plano de trabalho não prevê esta atividade para o cargo/carga horária do vínculo');
+            resumo.naoImportada.push({ competencia: compNome, unidade: p.unidade, profissional: p.profissional, atividade,
+              motivo: 'o plano de trabalho não prevê esta atividade para o cargo do vínculo', semanas });
             continue;
           }
           const acc = somaPorMeta.get(meta.id) ?? [null, null, null, null];

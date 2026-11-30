@@ -55,7 +55,7 @@ O sistema nasce com os **dados reais** do Contrato nº 69/2025 (Processo 10429/2
 Na primeira subida do servidor, `src/server/seeds/cargasIniciais.ts` aplica (uma única vez, registrado em `schema_migrations`):
 - `003_contrato_69_2025_real` — contrato e plano de trabalho reais (versões original e 1º aditivo);
 - `004_planilhas_lote1_jul2025_nov2026` — cria as competências **Jul/2025 a Mar/2026 e Nov/2026** (estado `aberta`) com as 24 unidades (21 UBS + 3 eMulti), equipes, profissionais, vínculos e a **produção semanal** das planilhas "LOTE I · Contrato 69/2025 · Metas <mês>". Os dados estão em `src/server/seeds/planilhas/lote1_jul2025_nov2026.json`; as metas são geradas pelo plano de trabalho (não vêm da planilha).
-- Linhas de produção sem meta correspondente no plano (ex.: "Reunião por equipe" lançada por pessoa na eMulti; dentista de 5 h) não são gravadas e ficam registradas na auditoria. Competência que já tenha vínculos não é alterada.
+- Toda a produção das planilhas é gravada (inclusive zeros). Quando o plano não tem linha para o vínculo, a meta do vínculo é criada com a "meta do mês" da planilha e uma justificativa: dentista de 5 h (carga horária sem modelo) e "Reunião por equipe" da eMulti lançada por pessoa. Competência que já tenha vínculos não é alterada.
 
 ### Gestão de Competências e Cópia entre Meses
 - Estados: `em_preparacao`, `aberta`, `encerrada`.
