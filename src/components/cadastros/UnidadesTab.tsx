@@ -10,7 +10,7 @@ import { Table, Th, Td } from '../../ui/Table';
 import { SERVICOS_PLANO } from '../../domain/planoTrabalho';
 import { FormErro, Toolbar, Vazio, norm, type TabProps } from './shared';
 
-export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtroInicial, loteFixoId }: TabProps) {
+export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtroInicial, loteFixoId, onEquipesDaUnidade }: TabProps) {
   const [busca, setBusca] = useState(filtroInicial ?? '');
   const [form, setForm] = useState<Partial<Unit> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtr
       </Toolbar>
       {lista.length === 0 ? <Vazio>Nenhuma unidade encontrada.</Vazio> : (
         <Table>
-          <thead><tr><Th>Estabelecimento</Th><Th>CNES</Th><Th>Tipo de serviço</Th><Th>Lote</Th><Th>Situação</Th><Th numeric>Ações</Th></tr></thead>
+          <thead><tr><Th>Estabelecimento</Th><Th>CNES</Th><Th>Tipo de serviço</Th><Th>Lote</Th><Th numeric>Equipes</Th><Th>Situação</Th><Th numeric>Ações</Th></tr></thead>
           <tbody>
             {lista.map((u) => (
               <tr key={u.id}>
@@ -42,6 +42,13 @@ export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtr
                 <Td className="font-mono">{u.cnes || '—'}</Td>
                 <Td>{u.tipo_servico}</Td>
                 <Td>Lote {u.lote_numero} · {u.lote_area}</Td>
+                <Td numeric>
+                  {onEquipesDaUnidade ? (
+                    <button type="button" className="text-accent-ink font-semibold hover:underline" aria-label={`Ver equipes de ${u.nome}`} onClick={() => onEquipesDaUnidade(u)}>
+                      {dados.equipes.filter((e) => e.unit_id === u.id).length}
+                    </button>
+                  ) : dados.equipes.filter((e) => e.unit_id === u.id).length}
+                </Td>
                 <Td><Badge tone={u.situacao === 'ativo' ? 'success' : 'neutral'} icon={u.situacao === 'ativo' ? undefined : false}>{u.situacao === 'ativo' ? 'Ativa' : 'Inativa'}</Badge></Td>
                 <Td numeric>
                   <IconButton icon={Pencil} label={`Editar ${u.nome}`} size="sm" onClick={() => { setErro(null); setForm(u); }} />

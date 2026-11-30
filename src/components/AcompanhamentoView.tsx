@@ -22,6 +22,7 @@ import {
   Contract,
   ContractLot,
   Professional,
+  Equipe,
   Unit,
   Cargo,
   InconsistenciasResumo,
@@ -29,7 +30,7 @@ import {
 import { api } from '../services/api';
 import { AjusteMetaModal } from './AjusteMetaModal';
 import { ProfissionalModal, type VinculoEdicao } from './ProfissionalModal';
-import { UnidadesModal, CargosModal } from './RedeModais';
+import { UnidadesModal, CargosModal, EquipesModal } from './RedeModais';
 import { ExportarProducaoModal } from './ExportarProducaoModal';
 import { useAuth } from '../auth/AuthContext';
 
@@ -65,13 +66,15 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   const contratoAtual = contracts.find((c) => c.id === competencia.contrato_id) ?? null;
   const [profModal, setProfModal] = useState<{ edicao?: VinculoEdicao } | null>(null);
   const [showUnidades, setShowUnidades] = useState(false);
+  const [showEquipes, setShowEquipes] = useState<{ unidadeId?: string } | null>(null);
   const [showCargos, setShowCargos] = useState(false);
   const [showExportar, setShowExportar] = useState(false);
   const [auxData, setAuxData] = useState<{
     professionals: Professional[];
     units: Unit[];
     cargos: Cargo[];
-  }>({ professionals: [], units: [], cargos: [] });
+    equipes: Equipe[];
+  }>({ professionals: [], units: [], cargos: [], equipes: [] });
 
   // Filters
   const selectedLote = lote.id;
@@ -268,7 +271,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         api.getUnidades(),
         api.getCargos(),
       ]);
-      setAuxData({ professionals: p, units: u, cargos: c });
+      setAuxData({ professionals: p, units: u, cargos: c, equipes: await api.getEquipes() });
       setProfModal({ edicao });
     } catch (err) {
       console.error(err);
@@ -315,6 +318,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
             {podeRede && (
               <>
                 <button onClick={() => setShowUnidades(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Unidades</button>
+                <button onClick={() => setShowEquipes({})} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Equipes</button>
                 <button onClick={() => setShowCargos(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Cargos</button>
                 <button
                   onClick={() => abrirProfissionalModal()}
@@ -586,10 +590,13 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                   <span className="text-xs font-normal text-ink-muted">
                                     ({prof.carga_horaria}h semanais)
                                   </span>
+                                  {prof.equipe_nome ? (
+                                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-soft text-accent-ink">Equipe {prof.equipe_nome}</span>
+                                  ) : null}
                                   {podeRede && (
                                     <button
                                       type="button"
-                                      onClick={() => abrirProfissionalModal({ vinculo_id: prof.vinculo_id, professional_id: prof.professional_id, nome: prof.nome_completo, unit_id: unidade.id, cargo_id: cargo.cargo_id, carga_horaria: prof.carga_horaria, acs_populacao: prof.acs_populacao })}
+                                      onClick={() => abrirProfissionalModal({ vinculo_id: prof.vinculo_id, professional_id: prof.professional_id, nome: prof.nome_completo, unit_id: unidade.id, cargo_id: cargo.cargo_id, carga_horaria: prof.carga_horaria, acs_populacao: prof.acs_populacao, team_id: prof.team_id ?? null })}
                                       className="text-[11px] font-semibold text-accent-ink hover:underline"
                                     >
                                       Editar
@@ -890,6 +897,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           contracts={contracts}
           unidades={auxData.units.filter((u) => u.lote_id === lote.id && u.situacao === 'ativo')}
           cargos={auxData.cargos}
+          equipes={auxData.equipes}
           profissionais={auxData.professionals}
           unidadeInicial={selectedUnidade || undefined}
           edicao={profModal.edicao}
@@ -911,7 +919,12 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         />
       )}
       {showUnidades && contratoAtual && (
-        <UnidadesModal contrato={contratoAtual} lote={lote} contracts={contracts} onClose={() => setShowUnidades(false)} onChanged={fetchQuadro} />
+        <UnidadesModal contrato={contratoAtual} lote={lote} contracts={contracts} onClose={() => setShowUnidades(false)} onChanged={fetchQuadro}
+          onEquipes={(u) => { setShowUnidades(false); setShowEquipes({ unidadeId: u.id }); }} />
+      )}
+      {showEquipes && contratoAtual && (
+        <EquipesModal contrato={contratoAtual} lote={lote} contracts={contracts} onClose={() => setShowEquipes(null)} onChanged={fetchQuadro}
+          competencias={competencias.filter((c) => c.contrato_id === competencia.contrato_id)} competenciaId={competencia.id} unidadeInicial={showEquipes.unidadeId} />
       )}
       {showCargos && contratoAtual && (
         <CargosModal contrato={contratoAtual} lote={lote} contracts={contracts} onClose={() => setShowCargos(false)} onChanged={fetchQuadro} />

@@ -251,6 +251,19 @@ export interface Unit {
   lote_area?: string;
 }
 
+export type TipoEquipe = 'ESF' | 'eAP' | 'eMulti' | 'Outra';
+
+export interface Equipe {
+  id: string;
+  unit_id: string;
+  unidade_nome?: string;
+  lote_id?: string;
+  nome: string;
+  ine?: string | null;
+  tipo: TipoEquipe;
+  codigo_local?: string | null;
+}
+
 export interface Cargo {
   id: string;
   nome: string;
@@ -298,7 +311,7 @@ export interface ProfissionalEnquadrado {
   apostilamento_numero?: string | null;
 }
 
-export type TipoCadastro = 'unidade' | 'cargo' | 'profissional';
+export type TipoCadastro = 'unidade' | 'equipe' | 'cargo' | 'profissional';
 
 export interface ImpactoExclusao {
   nome: string;
@@ -328,6 +341,8 @@ export interface Vinculo {
   cargo_is_acs: number;
   carga_horaria: number;
   acs_populacao?: number | null;
+  team_id?: string | null;
+  team_nome?: string | null;
 }
 
 export interface SemanaProjetada {
@@ -364,6 +379,8 @@ export interface ProfissionalQuadro {
   professional_id: string;
   nome_completo: string;
   carga_horaria: number;
+  team_id?: string | null;
+  equipe_nome?: string | null;
   version: number;
   is_acs: boolean;
   acs_populacao: number | null; // null = não informado, 0 = 0
@@ -416,7 +433,7 @@ export interface DashboardStats {
 }
 
 export type InconsistenciaSeveridade = 'critica' | 'alta' | 'media' | 'informativa';
-export type InconsistenciaCategoria = 'vinculos' | 'metas' | 'cargos' | 'contratos';
+export type InconsistenciaCategoria = 'vinculos' | 'equipes' | 'metas' | 'cargos' | 'contratos';
 
 export interface Inconsistencia {
   id: string;
@@ -445,6 +462,7 @@ export interface InconsistenciasResumo {
   informativas: number;
   por_categoria: {
     vinculos: number;
+    equipes: number;
     metas: number;
     cargos: number;
     contratos: number;

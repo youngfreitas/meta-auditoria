@@ -10,6 +10,7 @@ import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/re
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
 import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
 import { gerarMetasDoVinculo, limparPopulacao } from './src/server/vinculos';
+import { validarEquipeDoVinculo } from './src/server/equipes';
 import { modeloParaCompetencia } from './src/domain/planoTrabalho';
 import { registerDadosRoutes } from './src/server/routes-dados';
 import { registerVisaoGeralRoutes } from './src/server/visaoGeral';
@@ -110,6 +111,7 @@ app.get('/api/inconsistencias', (req, res) => {
       cargos,
       professionals,
       vinculos,
+      teams: db.prepare('SELECT id, nome FROM teams').all() as any[],
       acsPopulacoes,
       vinculoMetas,
       producoes,
@@ -828,10 +830,12 @@ app.get('/api/vinculos', (req, res) => {
       c.is_acs as cargo_is_acs,
       ap.populacao as acs_populacao,
       comp.nome as competencia_nome,
-      comp.estado as competencia_estado
+      comp.estado as competencia_estado,
+      t.nome as team_nome
     FROM vinculos_mensais v
     JOIN professionals p ON p.id = v.professional_id
     JOIN units u ON u.id = v.unit_id
+    LEFT JOIN teams t ON t.id = v.team_id
     JOIN cargos c ON c.id = v.cargo_id
     LEFT JOIN acs_populacao ap ON ap.vinculo_id = v.id
     JOIN competencias comp ON comp.id = v.competencia_id
@@ -859,6 +863,7 @@ app.post('/api/vinculos', (req, res) => {
     cargo_id,
     carga_horaria,
     acs_populacao,
+    team_id,
   } = req.body;
 
   if (!competencia_id || !professional_id || !unit_id || !cargo_id) {
@@ -878,14 +883,19 @@ app.post('/api/vinculos', (req, res) => {
   const cargo = db.prepare('SELECT * FROM cargos WHERE id = ?').get(cargo_id) as any;
   if (!unit) return res.status(404).json({ error: 'Unidade não encontrada' });
   if (!cargo) return res.status(404).json({ error: 'Cargo não encontrado' });
+  const teamId: string | null = team_id || null;
+  if (teamId) {
+    const e = validarEquipeDoVinculo({ competencia_id, professional_id, unit_id, team_id: teamId });
+    if (e) return res.status(e.status).json({ error: e.erro });
+  }
   const vinculoId = `vinc-${professional_id}-${unit_id}-${Date.now().toString(36)}`;
   const ch = carga_horaria ? Math.max(1, parseInt(carga_horaria, 10)) : 40;
 
   const tx = db.transaction(() => {
     db.prepare(`
-      INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria, ordem)
-      VALUES (?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(ordem) FROM vinculos_mensais WHERE competencia_id = ? AND unit_id = ? AND cargo_id = ?), 0) + 1)
-    `).run(vinculoId, competencia_id, professional_id, unit_id, cargo_id, ch, competencia_id, unit_id, cargo_id);
+      INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria, team_id, ordem)
+      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(ordem) FROM vinculos_mensais WHERE competencia_id = ? AND unit_id = ? AND cargo_id = ?), 0) + 1)
+    `).run(vinculoId, competencia_id, professional_id, unit_id, cargo_id, ch, teamId, competencia_id, unit_id, cargo_id);
 
     // If ACS, insert ACS population
     if (isCargoAcs(cargo?.cbo)) {
@@ -906,7 +916,7 @@ app.post('/api/vinculos', (req, res) => {
     'VINCULO_MENSAL',
     vinculoId,
     null,
-    { profissional: prof.nome_completo, unidade: unit?.nome, cargo: cargo?.nome, competencia: comp.nome }
+    { profissional: prof.nome_completo, unidade: unit?.nome, cargo: cargo?.nome, competencia: comp.nome, team_id: teamId }
   );
 
   res.json({ success: true, id: vinculoId });
@@ -995,11 +1005,13 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
         c.nome as cargo_nome,
         c.cbo as cargo_cbo,
         c.is_acs as cargo_is_acs,
-        ap.populacao as acs_populacao
+        ap.populacao as acs_populacao,
+        t.nome as team_nome
       FROM vinculos_mensais v
       JOIN professionals p ON p.id = v.professional_id
       JOIN cargos c ON c.id = v.cargo_id
       LEFT JOIN acs_populacao ap ON ap.vinculo_id = v.id
+      LEFT JOIN teams t ON t.id = v.team_id
       WHERE v.competencia_id = ? AND v.unit_id = ?
     `;
     const vincParams: any[] = [id, unit.id];
@@ -1044,6 +1056,8 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
         professional_id: v.professional_id,
         nome_completo: v.professional_nome,
         carga_horaria: v.carga_horaria,
+        team_id: v.team_id ?? null,
+        equipe_nome: v.team_nome ?? null,
         version: v.version,
         is_acs: v.cargo_is_acs === 1,
         acs_populacao: v.acs_populacao, // null, 0, or positive number

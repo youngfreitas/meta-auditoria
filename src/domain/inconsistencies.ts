@@ -43,7 +43,10 @@ export interface DiagnosticInput {
     carga_horaria: number;
     data_entrada?: string | null;
     data_saida?: string | null;
+    team_id?: string | null;
   }>;
+  /** Equipes (para nomear o alerta de profissional em duas equipes). */
+  teams?: Array<{ id: string; nome: string }>;
   acsPopulacoes: Record<string, number | null | undefined>; // vinculo_id -> populacao
   vinculoMetas: Array<{
     id: string;
@@ -152,6 +155,33 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
         link_acao: { tab: 'contratos', subtab: 'metas' },
       });
     }
+  }
+
+  // 1.4 Profissional em duas ou mais equipes diferentes na mesma competência (dado antigo; a regra atual impede)
+  const equipePorId = new Map((input.teams ?? []).map((t) => [t.id, t.nome]));
+  const equipesPorProf = new Map<string, Set<string>>();
+  for (const v of input.vinculos) {
+    if (!v.team_id) continue;
+    if (!equipesPorProf.has(v.professional_id)) equipesPorProf.set(v.professional_id, new Set());
+    equipesPorProf.get(v.professional_id)!.add(v.team_id);
+  }
+  for (const [profId, equipes] of equipesPorProf) {
+    if (equipes.size < 2) continue;
+    const prof = profMap.get(profId);
+    const nomes = [...equipes].map((t) => equipePorId.get(t) ?? t).join(', ');
+    itens.push({
+      id: `inc-duas-equipes-${profId}`,
+      categoria: 'equipes',
+      severidade: 'alta',
+      titulo: 'Profissional em mais de uma equipe na mesma competência',
+      descricao: `O profissional "${prof?.nome_completo || profId}" está em ${equipes.size} equipes diferentes: ${nomes}.`,
+      impacto_fluxo: 'Cada profissional deve compor uma única equipe por competência; a duplicidade distorce a composição e a exportação das equipes.',
+      entidade_tipo: 'profissional',
+      entidade_id: profId,
+      entidade_nome: prof?.nome_completo || profId,
+      acao_sugerida: 'Deixe o profissional em apenas uma equipe (Equipes › Profissionais).',
+      link_acao: { tab: 'cadastros', subtab: 'equipes' },
+    });
   }
 
   // 1.5 Sobrecarga de carga horária semanal (> 60h)
@@ -370,6 +400,7 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
       vinculos: itens.filter((i) => i.categoria === 'vinculos').length,
       metas: itens.filter((i) => i.categoria === 'metas').length,
       cargos: itens.filter((i) => i.categoria === 'cargos').length,
+      equipes: itens.filter((i) => i.categoria === 'equipes').length,
       contratos: itens.filter((i) => i.categoria === 'contratos').length,
     },
     itens,
