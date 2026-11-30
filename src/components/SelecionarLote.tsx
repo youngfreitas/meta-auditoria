@@ -46,27 +46,25 @@ export function SelecionarLote({ contrato, competenciaId, onSelect, onTrocarCont
     <section aria-labelledby="sel-lote" className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="sel-lote" className="text-title text-ink">Selecione o lote</h2>
+          <h2 id="sel-lote" className="text-heading-2 text-ink">Selecione o lote</h2>
           <p className="text-body text-ink-muted">{contrato.titulo}</p>
         </div>
         <Button variant="secondary" icon="file-text" onClick={onTrocarContrato}>Trocar contrato</Button>
       </div>
       {lotes.length === 0 ? <p className="text-body text-ink-muted">Este contrato não tem lotes cadastrados.</p> : (
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <ul className="ma-selection">
           {lotes.map((l) => {
             const n = contagem[l.id];
             return (
               <li key={l.id}>
-                <button type="button" onClick={() => onSelect(l)} className="ma-card w-full text-left flex flex-col gap-3 hover:shadow-md focus-ring transition-shadow cursor-pointer">
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 text-accent-ink"><Icon name="users" size={22} /></span>
+                <button type="button" onClick={() => onSelect(l)} className="ma-card ma-selection__item focus-ring transition-colors cursor-pointer">
+                    <span className="ma-selection__icon"><Icon name="users" size={22} /></span>
                     <div className="min-w-0 flex-1">
-                      <div className="text-body-strong text-ink">Lote {l.numero}</div>
+                      <h3>Lote {l.numero}</h3>
                       <div className="text-caption text-ink-muted">{l.area}</div>
                     </div>
-                    <Icon name="chevron-right" size={20} />
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+                  <Icon name="chevron-right" size={20} />
+                  <div className="ma-selection__tags">
                     <Badge tone="neutral" icon={false}>{n?.unidades ?? 0} unidade(s)</Badge>
                     <Badge tone="neutral" icon={false}>{n?.profissionais ?? 0} profissional(is)</Badge>
                   </div>

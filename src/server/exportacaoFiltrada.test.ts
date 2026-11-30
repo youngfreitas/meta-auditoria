@@ -37,8 +37,10 @@ test('validação do pedido', () => {
   assert.match(validarPedido({ competencia_ids: [], semanas: [1], formato: 'pdf' }).erro!, /competência/);
   assert.match(validarPedido({ competencia_ids: ['2026-03'], semanas: [], formato: 'pdf' }).erro!, /semana/);
   assert.match(validarPedido({ competencia_ids: ['2026-03'], semanas: [1], formato: 'xml' }).erro!, /Formato/);
-  const ok = validarPedido({ competencia_ids: ['2026-03'], semanas: [3, 1, 1], formato: 'csv', unidade_ids: ['u'] });
+  const ok = validarPedido({ competencia_ids: ['2026-03'], semanas: [3, 1, 1], formato: 'csv', unidade_ids: ['u'], equipe_ids: ['e1'], lote_id: 'lote-1' });
   assert.deepEqual(ok.pedido!.semanas, [1, 3]);
+  assert.deepEqual(ok.pedido!.equipe_ids, ['e1']);
+  assert.equal(ok.pedido!.lote_id, 'lote-1');
 });
 
 test('filtros de unidade e profissional chegam ao SQL', () => {
@@ -53,4 +55,16 @@ test('filtros de unidade e profissional chegam ao SQL', () => {
   assert.deepEqual(linhasProducao('2026-03', { professional_ids: ['p2'] }).map((l) => l.unidade), ['UBS 2']);
 });
 
-test.after(() => { process.chdir(os.tmpdir()); fs.rmSync(tmp, { recursive: true, force: true }); });
+test('a equipe recorta vínculos do mesmo profissional em outras unidades', () => {
+  db.prepare("UPDATE units SET lote_id = 'lote-2' WHERE id = 'u2'").run();
+  db.prepare("INSERT INTO teams (id, unit_id, nome) VALUES ('e1', 'u1', 'Equipe 1'), ('e2', 'u2', 'Equipe 2')").run();
+  db.prepare("UPDATE vinculos_mensais SET team_id = 'e1' WHERE id = 'v1'").run();
+  db.prepare("UPDATE vinculos_mensais SET professional_id = 'p1', team_id = 'e2' WHERE id = 'v2'").run();
+
+  assert.deepEqual(linhasProducao('2026-03', { professional_ids: ['p1'] }).map((l) => l.unit_id), ['u1', 'u2']);
+  assert.deepEqual(linhasProducao('2026-03', { professional_ids: ['p1'], equipe_ids: ['e1'] }).map((l) => l.unit_id), ['u1']);
+  assert.deepEqual(linhasProducao('2026-03', { equipe_ids: ['e1'], unidade_ids: ['u2'] }), []);
+  assert.deepEqual(linhasProducao('2026-03', { lote_id: 'lote-2' }).map((l) => l.unit_id), ['u2']);
+});
+
+test.after(() => { db.close(); process.chdir(os.tmpdir()); fs.rmSync(tmp, { recursive: true, force: true }); });

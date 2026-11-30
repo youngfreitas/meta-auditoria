@@ -1,11 +1,12 @@
 @import "./styles/fonts.css";
 @import "tailwindcss";
-@import "./styles/tokens.css";
+@import "./styles/theme.css";
 @import "./styles/components.css";
+@import "./styles/workspace.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tokens do design system Meta Auditoria -> utilitários semânticos do Tailwind.
+/* Cores e fontes do Meta Auditoria -> utilitários semânticos do Tailwind.
    Como as variáveis mudam com o tema, não são necessários pares `dark:` nas telas. */
 @theme inline {
   --color-bg: var(--ma-bg);
@@ -45,17 +46,15 @@
   --font-sans: var(--ma-font-sans);
   --font-display: var(--ma-font-display);
 
-  --radius-xs: var(--ma-radius-xs);
-  --radius-sm: var(--ma-radius-sm);
-  --radius-md: var(--ma-radius-md);
-  --radius-lg: var(--ma-radius-lg);
-  --radius-xl: var(--ma-radius-xl);
-  --radius-full: var(--ma-radius-full);
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
-  --shadow-sm: var(--ma-shadow-sm);
-  --shadow-md: var(--ma-shadow-md);
-  --shadow-lg: var(--ma-shadow-lg);
-  --shadow-brand: var(--ma-shadow-brand);
+  --shadow-sm: 0 0 0 1px rgb(3 49 46 / 0.06), 0 1px 2px -1px rgb(3 49 46 / 0.08);
+  --shadow-md: 0 0 0 1px rgb(3 49 46 / 0.06), 0 4px 12px -2px rgb(3 49 46 / 0.12);
+  --shadow-lg: 0 0 0 1px rgb(3 49 46 / 0.06), 0 8px 16px -4px rgb(3 49 46 / 0.14), 0 24px 48px -12px rgb(3 49 46 / 0.22);
 }
 
 html, body, #root { min-height: 100%; }
@@ -69,21 +68,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Estilos de texto do design system */
-@utility text-display-xl { font-family: var(--ma-font-display); font-size: 56px; line-height: 60px; font-weight: 700; letter-spacing: -0.02em; }
-@utility text-display-lg { font-family: var(--ma-font-display); font-size: 40px; line-height: 46px; font-weight: 700; letter-spacing: -0.015em; }
-@utility text-heading-1 { font-family: var(--ma-font-display); font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em; }
-@utility text-heading-2 { font-family: var(--ma-font-display); font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
-@utility text-heading-3 { font-family: var(--ma-font-display); font-size: 20px; line-height: 28px; font-weight: 600; }
+/* Escala de texto: proporção ~1.25 sobre corpo de 14px (11 · 14 · 16 · 18 · 22 · 28 · 44+). */
+@utility text-display-xl { font-family: var(--ma-font-display); font-size: 56px; line-height: 60px; font-weight: 700; letter-spacing: -0.03em; }
+@utility text-display-lg { font-family: var(--ma-font-display); font-size: 44px; line-height: 48px; font-weight: 700; letter-spacing: -0.025em; }
+@utility text-heading-1 { font-family: var(--ma-font-display); font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+@utility text-heading-2 { font-family: var(--ma-font-display); font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.015em; }
+@utility text-heading-3 { font-family: var(--ma-font-display); font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; }
 @utility text-title { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.005em; }
 @utility text-body-lg { font-size: 16px; line-height: 24px; font-weight: 400; }
-@utility text-body { font-size: 14px; line-height: 20px; font-weight: 400; }
-@utility text-body-strong { font-size: 14px; line-height: 20px; font-weight: 600; }
+@utility text-body { font-size: 14px; line-height: 21px; font-weight: 400; }
+@utility text-body-strong { font-size: 14px; line-height: 21px; font-weight: 600; }
 @utility text-label { font-size: 13px; line-height: 18px; font-weight: 500; }
 @utility text-caption { font-size: 12px; line-height: 16px; font-weight: 400; }
-@utility text-overline { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
-@utility text-metric-xl { font-size: 48px; line-height: 52px; font-weight: 600; letter-spacing: -0.02em; }
-@utility text-metric { font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+@utility text-overline { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+@utility text-metric-xl { font-family: var(--ma-font-display); font-size: 48px; line-height: 52px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+@utility text-metric { font-family: var(--ma-font-display); font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 @utility text-numeric { font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* Foco visível padrão para elementos nativos */

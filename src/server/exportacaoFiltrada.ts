@@ -5,7 +5,7 @@ import PDFDocument from 'pdfkit';
 import * as XLSX from 'xlsx';
 import { db } from './db';
 import { recordAudit } from './routes-auth';
-import { linhasProducao, type LinhaProducao } from './exportacao';
+import { linhasProducao, type FiltroLinhas, type LinhaProducao } from './exportacao';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.join(AQUI, 'assets');
@@ -14,10 +14,11 @@ const nomeArquivo = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').re
 const agora = () => new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 const fmtData = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 
-export interface PedidoExportacao {
+export interface PedidoExportacao extends FiltroLinhas {
   competencia_ids: string[];
   semanas: number[];
   unidade_ids: string[];
+  equipe_ids: string[];
   professional_ids: string[];
   formato: 'pdf' | 'csv';
 }
@@ -47,8 +48,10 @@ function coletar(p: PedidoExportacao): { linhas: LinhaRecortada[]; competencias:
   const competencias = p.competencia_ids.map((id) => db.prepare('SELECT * FROM competencias WHERE id = ?').get(id) as any);
   const linhas: LinhaRecortada[] = [];
   for (const c of competencias) {
-    for (const l of linhasProducao(c.id, { unidade_ids: p.unidade_ids, professional_ids: p.professional_ids })) {
-      if (!l.total_resumo) linhas.push(recortarSemanas(l, p.semanas));
+    for (const l of linhasProducao(c.id, p)) {
+      if (l.total_resumo) continue;
+      const linha = recortarSemanas(l, p.semanas);
+      if (linha.colunas.length) linhas.push(linha);
     }
   }
   return { linhas, competencias };
@@ -62,7 +65,12 @@ export function validarPedido(b: any): { erro?: string; pedido?: PedidoExportaca
   const semanas = (Array.isArray(b?.semanas) ? b.semanas : []).map(Number).filter((n: number) => Number.isInteger(n) && n >= 1);
   if (!semanas.length) return { erro: 'Escolha ao menos uma semana.' };
   if (b?.formato !== 'pdf' && b?.formato !== 'csv') return { erro: 'Formato inválido: use PDF ou CSV.' };
-  return { pedido: { competencia_ids, semanas: [...new Set<number>(semanas)].sort((a, c) => a - c), unidade_ids: lista(b?.unidade_ids), professional_ids: lista(b?.professional_ids), formato: b.formato } };
+  const lote_id = typeof b.lote_id === 'string' && b.lote_id ? b.lote_id : undefined;
+  if (lote_id && !db.prepare('SELECT 1 FROM contract_lots WHERE id = ?').get(lote_id)) return { erro: 'Lote não encontrado.' };
+  return { pedido: {
+    competencia_ids, semanas: [...new Set<number>(semanas)].sort((a, c) => a - c), lote_id,
+    unidade_ids: lista(b.unidade_ids), equipe_ids: lista(b.equipe_ids), professional_ids: lista(b.professional_ids), formato: b.formato,
+  } };
 }
 
 function descreverFiltros(p: PedidoExportacao, competencias: any[]): string[] {
@@ -70,7 +78,8 @@ function descreverFiltros(p: PedidoExportacao, competencias: any[]): string[] {
   return [
     `Competência(s): ${competencias.map((c) => c.nome).join(', ')}`,
     `Semanas: ${p.semanas.map((n) => `S${n}`).join(', ')}`,
-    `Unidades: ${p.unidade_ids.length ? nome('SELECT nome FROM units WHERE id = ?', p.unidade_ids) : 'todas'}`,
+    `Unidades: ${p.unidade_ids.length ? nome('SELECT nome FROM units WHERE id = ?', p.unidade_ids) : p.lote_id ? 'todas do lote' : 'todas'}`,
+    `Equipes: ${p.equipe_ids.length ? nome('SELECT nome FROM teams WHERE id = ?', p.equipe_ids) : 'todas'}`,
     `Profissionais: ${p.professional_ids.length ? nome('SELECT nome_completo AS nome FROM professionals WHERE id = ?', p.professional_ids) : 'todos'}`,
   ];
 }
@@ -204,7 +213,8 @@ export function registerExportacaoFiltrada(app: Express) {
     if (!linhas.length) return res.status(404).json({ error: 'Nenhum lançamento encontrado para os filtros escolhidos.' });
     const nomeBase = `Producao_${nomeArquivo(competencias.map((c) => c.id).join('_'))}`;
     recordAudit(req, pedido.formato === 'pdf' ? 'EXPORTACAO_PDF_FILTRADA' : 'EXPORTACAO_CSV_FILTRADA', 'COMPETENCIA', pedido.competencia_ids.join(','), null,
-      { linhas: linhas.length, semanas: pedido.semanas, unidades: pedido.unidade_ids.length, profissionais: pedido.professional_ids.length });
+      { linhas: linhas.length, semanas: pedido.semanas, unidades: pedido.unidade_ids.length, equipes: pedido.equipe_ids.length, profissionais: pedido.professional_ids.length });
+    if (pedido.equipe_ids.length) res.setHeader('X-Meta-Filtro-Equipes', 'aplicado');
     if (pedido.formato === 'csv') return csv(res, linhas, pedido, nomeBase);
     pdf(res, linhas, competencias, pedido, nomeBase);
   });
