@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import fs from 'fs';
+import { semanasPadrao } from '../domain/redistribution';
 
 type Db = Database.Database;
 
@@ -54,7 +55,47 @@ const m004Perfis: Migracao = {
   },
 };
 
-export const MIGRACOES: Migracao[] = [m004Perfis];
+/** 005: semanas editáveis por competência; producoes_semanais deixa de limitar a semana a 1..4. */
+const m005Semanas: Migracao = {
+  id: '005_competencia_semanas',
+  up: (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS competencia_semanas (
+      id TEXT PRIMARY KEY,
+      competencia_id TEXT NOT NULL,
+      numero INTEGER NOT NULL,
+      data_inicio TEXT NOT NULL,
+      data_fim TEXT NOT NULL,
+      UNIQUE (competencia_id, numero),
+      FOREIGN KEY (competencia_id) REFERENCES competencias(id) ON DELETE CASCADE
+    )`);
+    const ins = db.prepare('INSERT OR IGNORE INTO competencia_semanas (id, competencia_id, numero, data_inicio, data_fim) VALUES (?, ?, ?, ?, ?)');
+    for (const c of db.prepare('SELECT id, ano, mes FROM competencias').all() as { id: string; ano: number; mes: number }[]) {
+      for (const w of semanasPadrao(c.ano, c.mes)) ins.run(`${c.id}-s${w.numero}`, c.id, w.numero, w.data_inicio, w.data_fim);
+    }
+    const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'producoes_semanais'").get() as { sql: string } | undefined;
+    if (row && /CHECK\s*\(\s*semana\s+IN/i.test(row.sql)) {
+      db.exec(`CREATE TABLE producoes_semanais_novo (
+        id TEXT PRIMARY KEY,
+        competencia_id TEXT NOT NULL,
+        vinculo_meta_id TEXT NOT NULL,
+        semana INTEGER NOT NULL CHECK (semana >= 1),
+        quantidade INTEGER,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_by TEXT,
+        semana_fechada INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (vinculo_meta_id, semana),
+        FOREIGN KEY (competencia_id) REFERENCES competencias(id) ON DELETE CASCADE,
+        FOREIGN KEY (vinculo_meta_id) REFERENCES vinculo_metas(id) ON DELETE CASCADE
+      )`);
+      db.exec(`INSERT INTO producoes_semanais_novo (id, competencia_id, vinculo_meta_id, semana, quantidade, updated_at, updated_by, semana_fechada)
+        SELECT id, competencia_id, vinculo_meta_id, semana, quantidade, updated_at, updated_by, semana_fechada FROM producoes_semanais`);
+      db.exec('DROP TABLE producoes_semanais; ALTER TABLE producoes_semanais_novo RENAME TO producoes_semanais;');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_producoes_meta ON producoes_semanais(vinculo_meta_id)');
+    }
+  },
+};
+
+export const MIGRACOES: Migracao[] = [m004Perfis, m005Semanas];
 
 /** Cópia consistente do banco (VACUUM INTO) antes da primeira migração pendente. */
 function backup(db: Db, dbPath: string): string | null {

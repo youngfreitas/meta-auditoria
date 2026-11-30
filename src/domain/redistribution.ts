@@ -64,65 +64,97 @@ export function calculateMonthlyTarget(
   return cleanRef;
 }
 
+export interface SemanaCalculada {
+  /** Meta projetada da semana (teto do saldo restante dividido pelas semanas que faltam). */
+  meta: number;
+  producao: number | null;
+}
+
+export interface RedistribuicaoResultado {
+  metaMensal: number;
+  semanas: SemanaCalculada[];
+  producaoMensal: number;
+  faltaCumprir: number;
+  cumprimentoPercentual: number | null;
+  excedente: number;
+}
+
+const limpar = (p: number | null | undefined): number | null =>
+  p === undefined || p === null || Number.isNaN(p) ? null : Math.max(0, Math.round(p));
+
 /**
- * Executes the authoritative projection & redistribution algorithm as specified in Section 8:
+ * Algoritmo autoritativo de projeção e redistribuição, para N semanas (N >= 1):
  *
  * saldoProjetado = metaMensal
- * para i de 1 até 4:
- *     periodosRestantes = 5 - i
+ * para i de 0 até N-1:
+ *     periodosRestantes = N - i
  *     metaProjetada[i] = teto(max(saldoProjetado, 0) / periodosRestantes)
- *     se producao[i] foi informada (não null/undefined), inclusive quando for zero:
- *         saldoProjetado -= producao[i]
- *     senão:
- *         saldoProjetado -= metaProjetada[i]
+ *     se producao[i] foi informada (não null/undefined), inclusive zero: saldo -= producao[i]
+ *     senão: saldo -= metaProjetada[i]
  */
-export function calculateRedistribution(input: WeekProductionInput): WeekProjectionResult {
-  const metaMensal = Math.max(0, Math.round(input.metaMensal || 0));
-  const producoes = [
-    input.producaoS1 !== undefined && input.producaoS1 !== null ? Math.max(0, Math.round(input.producaoS1)) : null,
-    input.producaoS2 !== undefined && input.producaoS2 !== null ? Math.max(0, Math.round(input.producaoS2)) : null,
-    input.producaoS3 !== undefined && input.producaoS3 !== null ? Math.max(0, Math.round(input.producaoS3)) : null,
-    input.producaoS4 !== undefined && input.producaoS4 !== null ? Math.max(0, Math.round(input.producaoS4)) : null,
-  ];
-
-  let saldoProjetado = metaMensal;
-  const metasProjetadas: number[] = [0, 0, 0, 0];
-
-  for (let i = 0; i < 4; i++) {
-    const periodosRestantes = 4 - i; // 4, 3, 2, 1
-    const metaProj = Math.ceil(Math.max(saldoProjetado, 0) / periodosRestantes);
-    metasProjetadas[i] = metaProj;
-
+export function calculateRedistributionN(metaMensalBruta: number, producoesBrutas: (number | null | undefined)[]): RedistribuicaoResultado {
+  const metaMensal = Math.max(0, Math.round(metaMensalBruta || 0));
+  const producoes = producoesBrutas.map(limpar);
+  const n = producoes.length;
+  let saldo = metaMensal;
+  const semanas: SemanaCalculada[] = [];
+  for (let i = 0; i < n; i++) {
+    const meta = Math.ceil(Math.max(saldo, 0) / (n - i));
     const prod = producoes[i];
-    if (prod !== null) {
-      saldoProjetado -= prod;
-    } else {
-      saldoProjetado -= metaProj;
-    }
+    semanas.push({ meta, producao: prod });
+    saldo -= prod !== null ? prod : meta;
   }
-
-  // Monthly summary metrics:
-  // producaoMensal = soma apenas das producoes efetivamente informadas
   const producaoMensal = producoes.reduce<number>((acc, p) => (p !== null ? acc + p : acc), 0);
-  const faltaCumprir = Math.max(metaMensal - producaoMensal, 0);
-  const excedente = Math.max(producaoMensal - metaMensal, 0);
-
-  // cumprimento = producaoMensal / metaMensal, quando a meta for positiva
-  const cumprimentoPercentual = metaMensal > 0 ? (producaoMensal / metaMensal) * 100 : null;
-
   return {
     metaMensal,
-    metaS1: metasProjetadas[0],
-    producaoS1: producoes[0],
-    metaS2: metasProjetadas[1],
-    producaoS2: producoes[1],
-    metaS3: metasProjetadas[2],
-    producaoS3: producoes[2],
-    metaS4: metasProjetadas[3],
-    producaoS4: producoes[3],
+    semanas,
     producaoMensal,
-    faltaCumprir,
-    cumprimentoPercentual,
-    excedente,
+    faltaCumprir: Math.max(metaMensal - producaoMensal, 0),
+    cumprimentoPercentual: metaMensal > 0 ? (producaoMensal / metaMensal) * 100 : null,
+    excedente: Math.max(producaoMensal - metaMensal, 0),
   };
+}
+
+/** Versão de 4 semanas (campos S1..S4), mantida para compatibilidade. */
+export function calculateRedistribution(input: WeekProductionInput): WeekProjectionResult {
+  const r = calculateRedistributionN(input.metaMensal, [input.producaoS1, input.producaoS2, input.producaoS3, input.producaoS4]);
+  const [a, b, c, d] = r.semanas;
+  return {
+    metaMensal: r.metaMensal,
+    metaS1: a.meta, producaoS1: a.producao,
+    metaS2: b.meta, producaoS2: b.producao,
+    metaS3: c.meta, producaoS3: c.producao,
+    metaS4: d.meta, producaoS4: d.producao,
+    producaoMensal: r.producaoMensal,
+    faltaCumprir: r.faltaCumprir,
+    cumprimentoPercentual: r.cumprimentoPercentual,
+    excedente: r.excedente,
+  };
+}
+
+export interface PeriodoSemana { numero: number; data_inicio: string; data_fim: string }
+
+const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+/** Semanas pré-preenchidas de um mês: 1–7, 8–14, 15–21 e 22–último dia (datas ISO). */
+export function semanasPadrao(ano: number, mes: number): PeriodoSemana[] {
+  return getMonthPeriods(ano, mes).map((p) => ({ numero: p.semana, data_inicio: iso(ano, mes, p.startDay), data_fim: iso(ano, mes, p.endDay) }));
+}
+
+/** Valida as semanas de uma competência: ao menos uma, datas válidas dentro do mês, em ordem e sem sobreposição. */
+export function validarSemanas(ano: number, mes: number, semanas: { data_inicio: string; data_fim: string }[]): string | null {
+  if (!Array.isArray(semanas) || semanas.length === 0) return 'Informe ao menos uma semana.';
+  const primeiro = iso(ano, mes, 1);
+  const ultimo = iso(ano, mes, new Date(ano, mes, 0).getDate());
+  let anteriorFim = '';
+  for (let i = 0; i < semanas.length; i++) {
+    const { data_inicio: ini, data_fim: fim } = semanas[i];
+    const ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+    if (!ok(ini) || !ok(fim)) return `Semana ${i + 1}: datas inválidas.`;
+    if (ini > fim) return `Semana ${i + 1}: a data inicial é posterior à final.`;
+    if (ini < primeiro || fim > ultimo) return `Semana ${i + 1}: as datas devem estar dentro do mês da competência.`;
+    if (anteriorFim && ini <= anteriorFim) return `Semana ${i + 1}: sobrepõe ou antecede a semana anterior.`;
+    anteriorFim = fim;
+  }
+  return null;
 }

@@ -53,7 +53,7 @@ test('migração 004 converte perfis, preserva dados e revoga sessões dos rebai
       criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, unidades_autorizadas TEXT);
     INSERT INTO users (id,nome,email,perfil,senha_hash) VALUES ('a','A','a','dev','h'),('b','B','b','padrao','h');
     INSERT INTO sessoes (id,user_id) VALUES ('s1','a'),('s2','b');`);
-  executarMigracoes(db, MIGRACOES);
+  executarMigracoes(db, MIGRACOES.filter((m) => m.id === '004_perfis'));
   const u = db.prepare('SELECT id, perfil, senha_hash FROM users ORDER BY id').all();
   assert.deepEqual(u, [{ id: 'a', perfil: 'operador', senha_hash: 'h' }, { id: 'b', perfil: 'acompanhamento', senha_hash: 'h' }]);
   assert.equal((db.prepare("SELECT revogada_em FROM sessoes WHERE id='s1'").get() as any).revogada_em, null);

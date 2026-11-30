@@ -345,6 +345,14 @@ export interface Vinculo {
   acs_populacao?: number | null;
 }
 
+export interface SemanaProjetada {
+  numero: number;
+  inicio: string; // ISO yyyy-mm-dd
+  fim: string;
+  meta: number;
+  producao: number | null;
+}
+
 export interface AtividadeCalculada {
   id: string;
   competencia_id: string;
@@ -358,15 +366,8 @@ export interface AtividadeCalculada {
   meta_mensal_ajustada_motivo?: string | null;
   is_total_resumo: number;
   ordem: number;
-  // Projections:
-  metaS1: number;
-  producaoS1: number | null;
-  metaS2: number;
-  producaoS2: number | null;
-  metaS3: number;
-  producaoS3: number | null;
-  metaS4: number;
-  producaoS4: number | null;
+  // Projeção por semana da competência (N semanas):
+  semanas: SemanaProjetada[];
   producaoMensal: number;
   faltaCumprir: number;
   cumprimentoPercentual: number | null;

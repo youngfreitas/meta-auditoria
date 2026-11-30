@@ -267,10 +267,12 @@ export const api = {
     request(`/api/vinculos/${vinculoId}`, { method: 'DELETE', erro: 'Erro ao remover vínculo' }),
 
   // Monitoring Grid Dataset
+  getSemanas: (competenciaId: string): Promise<{ numero: number; data_inicio: string; data_fim: string }[]> =>
+    request(`/api/competencias/${competenciaId}/semanas`),
   getQuadro: (
     competenciaId: string,
     filters?: { unidade_id?: string; lote_id?: string; cargo_id?: string; equipe_id?: string; search?: string }
-  ): Promise<{ competencia: Competencia; unidades: UnidadeQuadro[] }> =>
+  ): Promise<{ competencia: Competencia; semanas: { numero: number; data_inicio: string; data_fim: string }[]; unidades: UnidadeQuadro[] }> =>
     request(`/api/competencias/${competenciaId}/quadro${qs({ ...filters })}`, { erro: 'Erro ao carregar quadro de acompanhamento' }),
 
   // Batch save weekly production

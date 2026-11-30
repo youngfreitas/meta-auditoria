@@ -3,7 +3,8 @@ import * as XLSX from 'xlsx';
 import PDFDocument from 'pdfkit';
 import { db } from './db';
 import { recordAudit } from './routes-auth';
-import { calculateRedistribution } from '../domain/redistribution';
+import { calculateRedistributionN } from '../domain/redistribution';
+import { producoesDaCompetencia, semanasDaCompetencia } from './semanas';
 import { isCargoAcs } from '../domain/acs';
 
 export interface LinhaProducao {
@@ -32,11 +33,7 @@ export function linhasProducao(compId: string): LinhaProducao[] {
   const rows = db.prepare(`
     SELECT vm.id AS meta_id, u.nome AS unidade, t.nome AS equipe, c.nome AS cargo, c.cbo AS cbo, p.nome_completo AS profissional,
            ap.populacao AS populacao, v.carga_horaria, vm.descricao_atividade AS atividade, vm.is_total_resumo AS total_resumo,
-           vm.periodicidade, vm.quantidade_referencia AS meta_ref, vm.meta_mensal,
-           (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 1) AS s1,
-           (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 2) AS s2,
-           (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 3) AS s3,
-           (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 4) AS s4
+           vm.periodicidade, vm.quantidade_referencia AS meta_ref, vm.meta_mensal
     FROM vinculos_mensais v
     JOIN units u ON u.id = v.unit_id
     LEFT JOIN teams t ON t.id = v.team_id
@@ -48,8 +45,10 @@ export function linhasProducao(compId: string): LinhaProducao[] {
     ORDER BY u.nome, c.nome, p.nome_completo, vm.ordem
   `).all(compId) as any[];
 
+  const periodos = semanasDaCompetencia(db, compId);
+  const prod = producoesDaCompetencia(db, compId);
   return rows.map((r) => {
-    const proj = calculateRedistribution({ metaMensal: r.meta_mensal, producaoS1: r.s1, producaoS2: r.s2, producaoS3: r.s3, producaoS4: r.s4 });
+    const proj = calculateRedistributionN(r.meta_mensal, periodos.map((w) => prod.get(r.meta_id)?.get(w.numero) ?? null));
     return {
       meta_id: r.meta_id,
       unidade: r.unidade,
@@ -63,8 +62,8 @@ export function linhasProducao(compId: string): LinhaProducao[] {
       periodicidade: PERIODO[r.periodicidade] || r.periodicidade,
       meta_ref: r.meta_ref ?? '',
       meta_mensal: r.meta_mensal,
-      metas: [proj.metaS1, proj.metaS2, proj.metaS3, proj.metaS4],
-      prod: [proj.producaoS1 ?? null, proj.producaoS2 ?? null, proj.producaoS3 ?? null, proj.producaoS4 ?? null],
+      metas: proj.semanas.map((w) => w.meta),
+      prod: proj.semanas.map((w) => w.producao),
       produzido: proj.producaoMensal,
       falta: proj.faltaCumprir,
       pct: proj.cumprimentoPercentual !== null && proj.cumprimentoPercentual !== undefined ? Math.round(proj.cumprimentoPercentual) : null,
@@ -114,10 +113,7 @@ function colunasDetalhe(l: LinhaProducao) {
     Periodicidade: l.periodicidade,
     'Meta de referência': l.meta_ref,
     'Meta mensal': l.meta_mensal,
-    'Meta semana 1': l.metas[0], 'Produção semana 1': l.prod[0] ?? '',
-    'Meta semana 2': l.metas[1], 'Produção semana 2': l.prod[1] ?? '',
-    'Meta semana 3': l.metas[2], 'Produção semana 3': l.prod[2] ?? '',
-    'Meta semana 4': l.metas[3], 'Produção semana 4': l.prod[3] ?? '',
+    ...Object.fromEntries(l.metas.flatMap((m, i) => [[`Meta semana ${i + 1}`, m], [`Produção semana ${i + 1}`, l.prod[i] ?? '']])),
     'Produzido no mês': l.produzido,
     'Falta cumprir': l.falta,
     'Cumprimento (%)': l.pct ?? '',
@@ -184,11 +180,11 @@ export function registerExportRoutes(app: Express) {
       'População vinculada (ACS)': l.populacao === 'Não informada' ? '' : l.populacao,
       Atividade: l.atividade,
       'Meta mensal': l.meta_mensal,
-      'Produção S1': l.prod[0] ?? '', 'Produção S2': l.prod[1] ?? '', 'Produção S3': l.prod[2] ?? '', 'Produção S4': l.prod[3] ?? '',
+      ...Object.fromEntries(l.prod.map((p, i) => [`Produção S${i + 1}`, p ?? ''])),
     }));
     const instr = [
       { Instruções: `Modelo da competência ${comp.nome} — ${comp.contrato_titulo}.` },
-      { Instruções: 'Preencha apenas as colunas "Produção S1" a "Produção S4" (e a população vinculada dos ACS, se quiser atualizar).' },
+      { Instruções: 'Preencha apenas as colunas "Produção S1" em diante (uma por semana da competência) (e a população vinculada dos ACS, se quiser atualizar).' },
       { Instruções: 'Não altere a coluna "Código": é ela que liga cada linha à meta correta do profissional.' },
       { Instruções: 'Deixe em branco o que ainda não foi lançado (branco é diferente de zero).' },
       { Instruções: 'Depois, envie o arquivo em Importação e exportação > Importar produção.' },
@@ -211,6 +207,7 @@ export function registerExportRoutes(app: Express) {
     const profs = new Set(linhas.map((l) => l.profissional)).size;
     const pctGeral = tot.meta > 0 ? Math.min(100, Math.round((tot.prod / tot.meta) * 100)) : 0;
     const f = (n: number) => n.toLocaleString('pt-BR');
+    const nSem = linhas[0]?.prod.length || 4;
 
     const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 36, bufferPages: true, info: { Title: `Acompanhamento de Metas - ${comp.nome}` } });
     res.setHeader('Content-Type', 'application/pdf');
@@ -267,7 +264,7 @@ export function registerExportRoutes(app: Express) {
 
     tabela('Detalhamento por profissional', [
       { t: 'Unidade', w: 0.15 }, { t: 'Profissional', w: 0.17 }, { t: 'Cargo', w: 0.13 }, { t: 'Atividade', w: 0.25 },
-      { t: 'Meta', w: 0.06, a: 'right' }, { t: 'S1', w: 0.05, a: 'right' }, { t: 'S2', w: 0.05, a: 'right' }, { t: 'S3', w: 0.05, a: 'right' }, { t: 'S4', w: 0.05, a: 'right' }, { t: '%', w: 0.04, a: 'right' },
+      { t: 'Meta', w: 0.06, a: 'right' }, ...Array.from({ length: nSem }, (_, i) => ({ t: `S${i + 1}`, w: 0.2 / nSem, a: 'right' as const })), { t: '%', w: 0.04, a: 'right' },
     ], linhas.filter((l) => !l.total_resumo).map((l) => [l.unidade, l.profissional, l.cargo, l.atividade, l.meta_mensal,
       ...l.prod.map((p) => (p === null ? '–' : p)), l.pct === null ? '–' : `${l.pct}%`]), y);
 

@@ -65,6 +65,8 @@ export interface DiagnosticInput {
     meta_mensal_ajustada_motivo?: string | null;
     is_total_resumo: number;
   }>;
+  /** Quantidade de semanas da competência (padrão 4). */
+  totalSemanas?: number;
   producoes: Record<string, Record<number, number | null>>; // vinculo_meta_id -> { 1: val, 2: val, ... }
   currentDate?: string;
 }
@@ -247,15 +249,16 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
   for (const vm of input.vinculoMetas) {
     if (vm.is_total_resumo === 1) continue;
     const prods = input.producoes[vm.id] || {};
-    const weeksRecorded = [1, 2, 3, 4].filter((s) => prods[s] !== null && prods[s] !== undefined).length;
+    const totalSemanas = input.totalSemanas ?? 4;
+    const weeksRecorded = Array.from({ length: totalSemanas }, (_, i) => i + 1).filter((s) => prods[s] !== null && prods[s] !== undefined).length;
 
-    if (input.competenciaEstado === 'encerrada' && weeksRecorded < 4 && vm.meta_mensal > 0) {
+    if (input.competenciaEstado === 'encerrada' && weeksRecorded < totalSemanas && vm.meta_mensal > 0) {
       itens.push({
         id: `inc-meta-incompleta-${vm.id}`,
         categoria: 'metas',
         severidade: 'alta',
         titulo: 'Competência encerrada com semanas de produção em branco',
-        descricao: `A atividade "${vm.descricao_atividade}" possui apenas ${weeksRecorded} de 4 semanas preenchidas na competência encerrada.`,
+        descricao: `A atividade "${vm.descricao_atividade}" possui apenas ${weeksRecorded} de ${totalSemanas} semanas preenchidas na competência encerrada.`,
         impacto_fluxo: 'Semanas vazias em competências encerradas geram falso cumprimento ou pendência na emissão do espelho de produção oficial.',
         entidade_tipo: 'meta',
         entidade_id: vm.id,

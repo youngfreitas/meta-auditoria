@@ -15,6 +15,8 @@ import { registerVisaoGeralRoutes } from './src/server/visaoGeral';
 import { registerExportRoutes } from './src/server/exportacao';
 import { registerCadastrosRoutes } from './src/server/routes-cadastros';
 import { isCargoAcs } from './src/domain/acs';
+import { semanasDaCompetencia, producoesDaCompetencia, calcularMeta, gravarSemanas } from './src/server/semanas';
+import { semanasPadrao } from './src/domain/redistribution';
 import { pode } from './src/domain/permissoes';
 import { guardaPermissoes } from './src/server/permissoesRotas';
 import { bootstrapOperador, requireAuth, requireJsonMutation } from './src/server/auth';
@@ -109,6 +111,7 @@ app.get('/api/inconsistencias', (req, res) => {
       acsPopulacoes,
       vinculoMetas,
       producoes,
+      totalSemanas: semanasDaCompetencia(db, compId).length,
     });
 
     res.json(resultado);
@@ -155,6 +158,7 @@ app.post('/api/competencias', (req, res) => {
     VALUES (?, ?, ?, ?, 'em_preparacao', ?, ?)
   `).run(id, nome, ano, mes, contrato_id, modelo.id);
 
+  gravarSemanas(db, id, semanasPadrao(Number(ano), Number(mes)));
   recordAudit(req, 'CRIACAO', 'COMPETENCIA', id, null, { nome, ano, mes, meta_versao_id: modelo.id });
   res.json({ success: true, id, meta_versao_id: modelo.id });
 });
@@ -1069,6 +1073,11 @@ app.delete('/api/vinculos/:id', (req, res) => {
   res.json({ success: true });
 });
 
+app.get('/api/competencias/:id/semanas', (req, res) => {
+  if (!db.prepare('SELECT 1 FROM competencias WHERE id = ?').get(req.params.id)) return res.status(404).json({ error: 'Competência não encontrada' });
+  res.json(semanasDaCompetencia(db, req.params.id));
+});
+
 // 4. Acompanhamento Grid Dataset
 // The core hierarchical query: Competência -> Contrato/Lote -> Unidade -> Cargo -> Profissional -> Atividades
 app.get('/api/competencias/:id/quadro', (req, res) => {
@@ -1083,6 +1092,8 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
   `).get(id) as any;
 
   if (!comp) return res.status(404).json({ error: 'Competência não encontrada' });
+  const periodos = semanasDaCompetencia(db, id);
+  const prodMap = producoesDaCompetencia(db, id);
 
   // Sistema aberto para uso interno: todos os usuários podem visualizar todas as unidades
   let unitsQuery = `
@@ -1160,30 +1171,12 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
 
       // Query metas for this vinculo
       const metas = db.prepare(`
-        SELECT vm.*,
-          (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 1) as prod_s1,
-          (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 2) as prod_s2,
-          (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 3) as prod_s3,
-          (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 4) as prod_s4
-        FROM vinculo_metas vm
+        SELECT vm.* FROM vinculo_metas vm
         WHERE vm.vinculo_id = ?
         ORDER BY vm.ordem, vm.id
       `).all(v.id) as any[];
 
-      // Compute redistribution projections for each activity
-      const calculatedMetas = metas.map((m) => {
-        const proj = calculateRedistribution({
-          metaMensal: m.meta_mensal,
-          producaoS1: m.prod_s1,
-          producaoS2: m.prod_s2,
-          producaoS3: m.prod_s3,
-          producaoS4: m.prod_s4,
-        });
-        return {
-          ...m,
-          ...proj,
-        };
-      });
+      const calculatedMetas = metas.map((m) => calcularMeta(m, prodMap, periodos));
 
       cargosMap[v.cargo_id].profissionais.push({
         vinculo_id: v.id,
@@ -1202,30 +1195,14 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
 
     // Query team goals for teams in this unit (registered ONCE per team)
     const teamGoals = db.prepare(`
-      SELECT vm.*, t.nome as equipe_nome, t.ine as equipe_ine, t.tipo as equipe_tipo,
-        (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 1) as prod_s1,
-        (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 2) as prod_s2,
-        (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 3) as prod_s3,
-        (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 4) as prod_s4
+      SELECT vm.*, t.nome as equipe_nome, t.ine as equipe_ine, t.tipo as equipe_tipo
       FROM vinculo_metas vm
       JOIN teams t ON t.id = vm.team_id
       WHERE vm.competencia_id = ? AND t.unit_id = ? AND vm.team_id IS NOT NULL
       ORDER BY t.nome, vm.ordem
     `).all(id, unit.id) as any[];
 
-    const calculatedTeamGoals = teamGoals.map((tm) => {
-      const proj = calculateRedistribution({
-        metaMensal: tm.meta_mensal,
-        producaoS1: tm.prod_s1,
-        producaoS2: tm.prod_s2,
-        producaoS3: tm.prod_s3,
-        producaoS4: tm.prod_s4,
-      });
-      return {
-        ...tm,
-        ...proj,
-      };
-    });
+    const calculatedTeamGoals = teamGoals.map((tm) => calcularMeta(tm, prodMap, periodos));
 
     // Only include unit if it has vinculos, team goals, or was explicitly searched
     const cargoEntries = Object.values(cargosMap);
@@ -1240,6 +1217,7 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
 
   res.json({
     competencia: comp,
+    semanas: periodos,
     unidades: resultUnits,
   });
 });
@@ -1256,6 +1234,13 @@ app.post('/api/producao/batch', (req, res) => {
   if (!comp) return res.status(404).json({ error: 'Competência não encontrada' });
   if (comp.estado === 'encerrada') {
     return res.status(403).json({ error: 'A competência está encerrada. Lançamentos bloqueados para alteração.' });
+  }
+
+  const semanasValidas = new Set(semanasDaCompetencia(db, competencia_id).map((w) => w.numero));
+  for (const item of updates) {
+    if (!semanasValidas.has(Number(item.semana))) {
+      return res.status(400).json({ error: `A semana ${item.semana} não existe nesta competência.` });
+    }
   }
 
   const tx = db.transaction(() => {
@@ -1386,14 +1371,11 @@ app.get('/api/dashboard/stats', (req, res) => {
 
   // Goals stats: count achieved (cumprimento >= 100%), pending (< 100%), without target
   const allMetas = db.prepare(`
-    SELECT vm.*,
-      (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 1) as prod_s1,
-      (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 2) as prod_s2,
-      (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 3) as prod_s3,
-      (SELECT quantidade FROM producoes_semanais WHERE vinculo_meta_id = vm.id AND semana = 4) as prod_s4
-    FROM vinculo_metas vm
+    SELECT vm.* FROM vinculo_metas vm
     WHERE vm.competencia_id = ? AND vm.is_total_resumo = 0
   `).all(compId) as any[];
+  const periodosStats = semanasDaCompetencia(db, compId);
+  const prodStats = producoesDaCompetencia(db, compId);
 
   let metasComQuota = 0;
   let metasAtingidas = 0;
@@ -1404,13 +1386,7 @@ app.get('/api/dashboard/stats', (req, res) => {
   let totalLancamentosPendentes = 0; // Weeks with no production reported yet
 
   for (const m of allMetas) {
-    const resProj = calculateRedistribution({
-      metaMensal: m.meta_mensal,
-      producaoS1: m.prod_s1,
-      producaoS2: m.prod_s2,
-      producaoS3: m.prod_s3,
-      producaoS4: m.prod_s4,
-    });
+    const resProj = calcularMeta(m, prodStats, periodosStats);
 
     if (m.meta_mensal > 0) {
       metasComQuota++;
@@ -1426,9 +1402,8 @@ app.get('/api/dashboard/stats', (req, res) => {
     }
 
     // Pending entries check (weeks without informed values)
-    const prods = [m.prod_s1, m.prod_s2, m.prod_s3, m.prod_s4];
-    for (const p of prods) {
-      if (p === null || p === undefined) {
+    for (const w of resProj.semanas) {
+      if (w.producao === null) {
         totalLancamentosPendentes++;
       }
     }
