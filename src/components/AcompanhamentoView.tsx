@@ -668,11 +668,11 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                         ) : (
                           <>
                             {/* Desktop Table View (Exact 15 columns requested in Section 6) */}
-                            <div className="hidden lg:block">
+                            <div className="hidden lg:block overflow-x-auto">
                               <table className="w-full text-left text-xs border border-line rounded-md overflow-hidden shadow-sm">
                             <thead className="bg-surface-sunken text-ink font-semibold border-b border-line">
                               <tr>
-                                <th className="p-2.5 min-w-[200px]">Atividade</th>
+                                <th className="p-2.5 min-w-[150px]">Atividade</th>
                                 <th className="p-2 text-center">Meta Ref.</th>
                                 <th className="p-2 text-center">Period.</th>
                                 <th className="p-2 text-center min-w-[90px]">Meta Mensal</th>
@@ -684,8 +684,8 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 ))}
                                 <th className="p-2 text-center font-bold bg-line/60 min-w-[75px]">Prod. Mensal</th>
                                 <th className="p-2 text-center font-bold min-w-[75px]">Falta Cumprir</th>
-                                <th className="p-2 text-center font-bold min-w-[120px]">Cumprimento</th>
-                                <th className="p-2 text-center font-bold min-w-[120px]">Situação</th>
+                                <th className="p-2 text-center font-bold min-w-[100px]">Cumprimento</th>
+                                <th className="p-2 text-center font-bold min-w-[110px]">Situação</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-line bg-surface">
