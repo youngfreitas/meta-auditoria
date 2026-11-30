@@ -2,20 +2,17 @@ import crypto from 'crypto';
 import type { Express, Response } from 'express';
 import { db } from './db';
 import { recordAudit } from './routes-auth';
-import { gerarMetasDoVinculo, limparPopulacao } from './vinculos';
+import { arquivarMetasDoVinculo, gerarMetasDoVinculo, limparPopulacao, previaMetasDoVinculo } from './vinculos';
 import { isCargoAcs } from '../domain/acs';
 import { validarEnquadramento } from '../domain/enquadramento';
 
-type Tipo = 'unidade' | 'equipe' | 'cargo' | 'profissional';
-const TIPOS: Tipo[] = ['unidade', 'equipe', 'cargo', 'profissional'];
-const ENTIDADE: Record<Tipo, string> = { unidade: 'UNIDADE', equipe: 'EQUIPE', cargo: 'CARGO', profissional: 'PROFISSIONAL' };
+type Tipo = 'unidade' | 'cargo' | 'profissional';
+const TIPOS: Tipo[] = ['unidade', 'cargo', 'profissional'];
+const ENTIDADE: Record<Tipo, string> = { unidade: 'UNIDADE', cargo: 'CARGO', profissional: 'PROFISSIONAL' };
 
 interface Impacto {
   nome: string;
-  equipes: number;
   vinculos: number;
-  /** Equipe: vínculos que passam a "Geral da unidade" (não são removidos). */
-  vinculos_sem_equipe: number;
   metas: number;
   producoes: number;
   populacoes: number;
@@ -31,7 +28,6 @@ const n = (sql: string, ...p: unknown[]) => (db.prepare(sql).get(...p) as any).n
 function registro(tipo: Tipo, id: string): { nome: string } | null {
   const q: Record<Tipo, string> = {
     unidade: 'SELECT nome FROM units WHERE id = ?',
-    equipe: 'SELECT nome FROM teams WHERE id = ?',
     cargo: 'SELECT nome FROM cargos WHERE id = ?',
     profissional: 'SELECT nome_completo AS nome FROM professionals WHERE id = ?',
   };
@@ -42,30 +38,19 @@ export function calcularImpacto(tipo: Tipo, id: string): Impacto | null {
   const reg = registro(tipo, id);
   if (!reg) return null;
   const r: Impacto = {
-    nome: reg.nome, equipes: 0, vinculos: 0, vinculos_sem_equipe: 0, metas: 0, producoes: 0, populacoes: 0,
+    nome: reg.nome, vinculos: 0, metas: 0, producoes: 0, populacoes: 0,
     enquadramentos: 0, itens_plano: 0, competencias_encerradas: [], bloqueado: false, motivo: null,
   };
   let encerradas: any[] = [];
 
   if (tipo === 'unidade') {
-    r.equipes = n('SELECT COUNT(*) n FROM teams WHERE unit_id = ?', id);
     r.vinculos = n('SELECT COUNT(*) n FROM vinculos_mensais WHERE unit_id = ?', id);
-    r.metas = n(`SELECT COUNT(*) n FROM vinculo_metas WHERE vinculo_id IN (SELECT id FROM vinculos_mensais WHERE unit_id = ?)
-                 OR team_id IN (SELECT id FROM teams WHERE unit_id = ?)`, id, id);
+    r.metas = n('SELECT COUNT(*) n FROM vinculo_metas WHERE vinculo_id IN (SELECT id FROM vinculos_mensais WHERE unit_id = ?)', id);
     r.producoes = n(`SELECT COUNT(*) n FROM producoes_semanais WHERE vinculo_meta_id IN (
-        SELECT id FROM vinculo_metas WHERE vinculo_id IN (SELECT id FROM vinculos_mensais WHERE unit_id = ?)
-        OR team_id IN (SELECT id FROM teams WHERE unit_id = ?))`, id, id);
+        SELECT id FROM vinculo_metas WHERE vinculo_id IN (SELECT id FROM vinculos_mensais WHERE unit_id = ?))`, id);
     r.populacoes = n('SELECT COUNT(*) n FROM acs_populacao WHERE vinculo_id IN (SELECT id FROM vinculos_mensais WHERE unit_id = ?)', id);
-    encerradas = db.prepare(`SELECT DISTINCT c.id, c.nome FROM competencias c WHERE c.estado = 'encerrada' AND (
-        c.id IN (SELECT competencia_id FROM vinculos_mensais WHERE unit_id = ?)
-        OR c.id IN (SELECT competencia_id FROM vinculo_metas WHERE team_id IN (SELECT id FROM teams WHERE unit_id = ?)))`).all(id, id);
-  } else if (tipo === 'equipe') {
-    r.vinculos_sem_equipe = n('SELECT COUNT(*) n FROM vinculos_mensais WHERE team_id = ?', id);
-    r.metas = n('SELECT COUNT(*) n FROM vinculo_metas WHERE team_id = ?', id);
-    r.producoes = n('SELECT COUNT(*) n FROM producoes_semanais WHERE vinculo_meta_id IN (SELECT id FROM vinculo_metas WHERE team_id = ?)', id);
-    encerradas = db.prepare(`SELECT DISTINCT c.id, c.nome FROM competencias c WHERE c.estado = 'encerrada' AND (
-        c.id IN (SELECT competencia_id FROM vinculos_mensais WHERE team_id = ?)
-        OR c.id IN (SELECT competencia_id FROM vinculo_metas WHERE team_id = ?))`).all(id, id);
+    encerradas = db.prepare(`SELECT DISTINCT c.id, c.nome FROM competencias c WHERE c.estado = 'encerrada'
+        AND c.id IN (SELECT competencia_id FROM vinculos_mensais WHERE unit_id = ?)`).all(id);
   } else if (tipo === 'cargo') {
     r.vinculos = n('SELECT COUNT(*) n FROM vinculos_mensais WHERE cargo_id = ?', id);
     r.itens_plano = n('SELECT COUNT(*) n FROM meta_modelo_itens WHERE cargo_id = ?', id);
@@ -103,14 +88,13 @@ function excluir(tipo: Tipo, id: string) {
   };
   if (tipo === 'unidade') {
     apagarVinculos('unit_id = ?', id);
-    db.prepare('DELETE FROM teams WHERE unit_id = ?').run(id); // metas de equipe caem por cascade
     db.prepare('DELETE FROM units WHERE id = ?').run(id);
-  } else if (tipo === 'equipe') {
-    db.prepare('UPDATE vinculos_mensais SET team_id = NULL, version = version + 1 WHERE team_id = ?').run(id);
-    db.prepare('DELETE FROM teams WHERE id = ?').run(id);
   } else if (tipo === 'cargo') {
     apagarVinculos('cargo_id = ?', id);
     db.prepare('DELETE FROM vinculo_metas WHERE meta_modelo_item_id IN (SELECT id FROM meta_modelo_itens WHERE cargo_id = ?)').run(id);
+    db.prepare('DELETE FROM vinculo_metas WHERE meta_avulsa_id IN (SELECT id FROM metas_avulsas WHERE cargo_id = ?)').run(id);
+    db.prepare('DELETE FROM metas_avulsas WHERE cargo_id = ?').run(id);
+    db.prepare('DELETE FROM cargo_metas WHERE cargo_id = ?').run(id);
     db.prepare('DELETE FROM meta_modelo_itens WHERE cargo_id = ?').run(id);
     db.prepare('DELETE FROM cargos WHERE id = ?').run(id);
   } else {
@@ -222,30 +206,26 @@ export function registerCadastrosRoutes(app: Express) {
 
     const unitId = req.body?.unit_id || v.unit_id;
     const cargoId = req.body?.cargo_id || v.cargo_id;
-    const teamId = 'team_id' in (req.body ?? {}) ? (req.body.team_id || null) : v.team_id;
     const ch = req.body?.carga_horaria ? Math.max(1, parseInt(req.body.carga_horaria, 10) || v.carga_horaria) : v.carga_horaria;
 
     if (!db.prepare('SELECT id FROM units WHERE id = ?').get(unitId)) return res.status(404).json({ error: 'Unidade não encontrada' });
     const cargo = db.prepare('SELECT * FROM cargos WHERE id = ?').get(cargoId) as any;
     if (!cargo) return res.status(404).json({ error: 'Cargo não encontrado' });
-    if (teamId) {
-      const t = db.prepare('SELECT unit_id FROM teams WHERE id = ?').get(teamId) as any;
-      if (!t || t.unit_id !== unitId) return res.status(400).json({ error: 'A equipe selecionada não pertence à unidade' });
-    }
 
     const mudouCargo = cargoId !== v.cargo_id;
-    if (mudouCargo) {
-      const comProducao = n(`SELECT COUNT(*) n FROM producoes_semanais WHERE vinculo_meta_id IN (SELECT id FROM vinculo_metas WHERE vinculo_id = ?)`, id);
-      if (comProducao > 0) {
-        return res.status(409).json({ error: 'Este vínculo já tem produção lançada; trocar o cargo apagaria os lançamentos. Remova o vínculo e crie outro, se for o caso.' });
-      }
-    }
+    const mudouMetas = mudouCargo || unitId !== v.unit_id || ch !== v.carga_horaria;
 
     db.transaction(() => {
-      db.prepare(`UPDATE vinculos_mensais SET unit_id = ?, team_id = ?, cargo_id = ?, carga_horaria = ?, version = version + 1 WHERE id = ?`)
-        .run(unitId, teamId, cargoId, ch, id);
-      if (mudouCargo) {
-        db.prepare('DELETE FROM vinculo_metas WHERE vinculo_id = ?').run(id);
+      // Ao mudar de unidade ou cargo no mesmo cargo/unidade, o vínculo vai para o fim do grupo novo.
+      const ordem = (unitId !== v.unit_id || mudouCargo)
+        ? n(`SELECT COALESCE(MAX(ordem), 0) + 1 n FROM vinculos_mensais WHERE competencia_id = ? AND unit_id = ? AND cargo_id = ?`, v.competencia_id, unitId, cargoId)
+        : v.ordem;
+      db.prepare(`UPDATE vinculos_mensais SET unit_id = ?, cargo_id = ?, carga_horaria = ?, ordem = ?, version = version + 1 WHERE id = ?`)
+        .run(unitId, cargoId, ch, ordem, id);
+      if (mudouMetas) {
+        // Metas que deixam de valer são arquivadas (a produção lançada é preservada); as novas são geradas.
+        const novas = previaMetasDoVinculo(v.competencia_id, unitId, cargoId, ch);
+        arquivarMetasDoVinculo(id, mudouCargo ? 'troca_cargo' : 'alteracao_vinculo', new Set(novas.map((m) => `vm-${id}-${m.ref_id}`)));
         gerarMetasDoVinculo(id, v.competencia_id, cargoId);
       }
       if (isCargoAcs(cargo.cbo)) {
@@ -263,8 +243,8 @@ export function registerCadastrosRoutes(app: Express) {
     })();
 
     recordAudit(req, 'EDICAO_VINCULO', 'VINCULO_MENSAL', id,
-      { unit_id: v.unit_id, team_id: v.team_id, cargo_id: v.cargo_id, carga_horaria: v.carga_horaria },
-      { unit_id: unitId, team_id: teamId, cargo_id: cargoId, carga_horaria: ch, profissional: v.professional_nome, competencia: v.comp_nome });
+      { unit_id: v.unit_id, cargo_id: v.cargo_id, carga_horaria: v.carga_horaria },
+      { unit_id: unitId, cargo_id: cargoId, carga_horaria: ch, profissional: v.professional_nome, competencia: v.comp_nome });
     res.json({ success: true, id });
   });
 

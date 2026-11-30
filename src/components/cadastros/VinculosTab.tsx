@@ -50,14 +50,14 @@ export function VinculosTab({ dados, competencias, activeCompetenciaId, currentU
       {erro ? <p role="alert" className="text-caption text-danger mb-3">{erro}</p> : null}
       {lista.length === 0 ? <Vazio>Nenhum vínculo para os filtros escolhidos.</Vazio> : (
         <Table>
-          <thead><tr><Th>Profissional</Th><Th>Unidade / equipe</Th><Th>Cargo</Th><Th numeric>CH</Th><Th numeric>População</Th><Th numeric>Ações</Th></tr></thead>
+          <thead><tr><Th>Profissional</Th><Th>Unidade</Th><Th>Cargo</Th><Th numeric>CH</Th><Th numeric>População</Th><Th numeric>Ações</Th></tr></thead>
           <tbody>
             {lista.map((v) => {
               const fechada = v.competencia_estado === 'encerrada';
               return (
                 <tr key={v.id}>
                   <Td><strong>{v.professional_nome}</strong>{!competencia ? <div className="text-caption text-ink-muted">{v.competencia_nome}</div> : null}</Td>
-                  <Td>{v.unit_nome}<div className="text-caption text-ink-muted">{v.team_nome ?? 'Geral da unidade'}</div></Td>
+                  <Td>{v.unit_nome}</Td>
                   <Td>{v.cargo_nome}{v.cargo_cbo ? <span className="text-caption text-ink-muted font-mono"> · {v.cargo_cbo}</span> : null}</Td>
                   <Td numeric>{v.carga_horaria}h</Td>
                   <Td numeric>{v.cargo_is_acs === 1 ? (v.acs_populacao ?? 'não informada') : '—'}</Td>
@@ -77,7 +77,7 @@ export function VinculosTab({ dados, competencias, activeCompetenciaId, currentU
       )}
       {modal ? (
         <VincularProfissionalModal isOpen onClose={() => setModal(null)} vinculo={modal.vinculo} initialCompetenciaId={competencia || activeCompetenciaId}
-          competencias={competencias} professionals={dados.profissionais} units={dados.unidades} teams={dados.equipes} cargos={dados.cargos} currentUser={currentUser}
+          competencias={competencias} professionals={dados.profissionais} units={dados.unidades} cargos={dados.cargos} currentUser={currentUser}
           onSuccess={() => { feedback(modal.vinculo ? 'Vínculo atualizado.' : 'Profissional vinculado. As metas mensais foram geradas.'); reload(); }} />
       ) : null}
       {apagar ? (

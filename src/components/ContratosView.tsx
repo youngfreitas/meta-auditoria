@@ -111,10 +111,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   const [editandoMetaId, setEditandoMetaId] = useState<string | null>(null);
   const [metaForm, setMetaForm] = useState<{
     cargo_id?: string;
-    tipo_equipe?: string;
     codigo_atividade: string;
     descricao_atividade: string;
-    natureza: 'individual' | 'equipe';
+    natureza: 'individual';
     periodicidade: 'semanal' | 'mensal';
     quantidade_referencia: string;
     ordem: number;
@@ -430,8 +429,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
       setLoading(true);
       await api.createContratoMeta(selectedContract.id, {
         ...metaForm,
-        cargo_id: metaForm.natureza === 'individual' ? metaForm.cargo_id : null,
-        tipo_equipe: metaForm.natureza === 'equipe' ? metaForm.tipo_equipe : null,
+        cargo_id: metaForm.cargo_id,
         quantidade_referencia: metaForm.quantidade_referencia ? parseInt(metaForm.quantidade_referencia, 10) : null,
         user_id: currentUser?.id || 'usr-admin',
         user_nome: currentUser?.nome || 'Usuário',
@@ -1382,7 +1380,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       Metas Contratuais do Plano de Trabalho
                     </h3>
                     <p className="text-xs text-ink-muted">
-                      Atividades e quotas de referência por Cargo ou Equipe aplicadas automaticamente aos vínculos do contrato.
+                      Atividades e quotas de referência por Cargo aplicadas automaticamente aos vínculos do contrato.
                     </p>
                   </div>
                   <button
@@ -1412,7 +1410,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       <tr>
                         <th className="p-3 font-semibold">Código</th>
                         <th className="p-3 font-semibold">Descrição da Atividade</th>
-                        <th className="p-3 font-semibold">Cargo / Equipe</th>
+                        <th className="p-3 font-semibold">Cargo</th>
                         <th className="p-3 font-semibold">Natureza</th>
                         <th className="p-3 font-semibold">Periodicidade</th>
                         <th className="p-3 font-semibold text-right">Quota Referência</th>
@@ -1435,21 +1433,12 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                                   <Briefcase className="w-3 h-3 text-ink-subtle" />
                                   {meta.cargo_nome}
                                 </span>
-                              ) : meta.tipo_equipe ? (
-                                <span className="inline-flex items-center gap-1 text-accent-ink bg-accent-soft px-2 py-0.5 rounded text-[11px] font-bold">
-                                  <Users className="w-3 h-3" />
-                                  Equipe {meta.tipo_equipe}
-                                </span>
                               ) : (
                                 'Geral'
                               )}
                             </td>
                             <td className="p-3 capitalize">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
- meta.natureza ==='equipe'
- ?'bg-accent-soft text-accent-ink'
- :'bg-surface-sunken text-ink'
- }`}>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-surface-sunken text-ink">
                                 {meta.natureza}
                               </span>
                             </td>
@@ -1465,10 +1454,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                                   setEditandoMetaId(meta.id);
                                   setMetaForm({
                                     cargo_id: meta.cargo_id || undefined,
-                                    tipo_equipe: meta.tipo_equipe || undefined,
                                     codigo_atividade: meta.codigo_atividade,
                                     descricao_atividade: meta.descricao_atividade,
-                                    natureza: meta.natureza === 'equipe' ? 'equipe' : 'individual',
+                                    natureza: 'individual',
                                     periodicidade: meta.periodicidade === 'mensal' ? 'mensal' : 'semanal',
                                     quantidade_referencia: meta.quantidade_referencia != null ? String(meta.quantidade_referencia) : '',
                                     ordem: meta.ordem || 1,
@@ -1512,7 +1500,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       Meses de Competência de {selectedContract.titulo}
                     </h3>
                     <p className="text-xs text-ink-muted">
-                      Crie meses para este contrato para gerenciar equipes, profissionais e registrar a produção semanal.
+                      Crie meses para este contrato para gerenciar profissionais e registrar a produção semanal.
                     </p>
                   </div>
                   <button
@@ -1986,7 +1974,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     <option value="prorrogacao_vigencia">Prorrogação de Prazo de Vigência</option>
                     <option value="acrescimo_valor">Acréscimo de Valor e Metas (+ até 25%)</option>
                     <option value="supressao_valor">Supressão de Valor e Metas (- até 25%)</option>
-                    <option value="alteracao_qualitativa">Alteração Qualitativa do Objeto / Equipes</option>
+                    <option value="alteracao_qualitativa">Alteração Qualitativa do Objeto</option>
                     <option value="reequilibrio">Reequilíbrio Econômico-Financeiro (Revisão)</option>
                     <option value="misto">Misto (Prorrogação + Ajuste Financeiro)</option>
                   </select>
@@ -2302,7 +2290,6 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
                   >
                     <option value="individual">Individual (Por Profissional)</option>
-                    <option value="equipe">Equipe (Meta Coletiva, ex: eMulti)</option>
                   </select>
                 </div>
 
@@ -2320,19 +2307,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       ))}
                     </select>
                   </div>
-                ) : (
-                  <div>
-                    <label className="block font-semibold mb-1">Tipo de Equipe *</label>
-                    <input
-                      type="text"
-                      placeholder="Ex: eMulti, ESF, EMAD"
-                      value={metaForm.tipo_equipe || ''}
-                    disabled={!!editandoMetaId}
-                      onChange={(e) => setMetaForm({ ...metaForm, tipo_equipe: e.target.value })}
-                      className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                    />
-                  </div>
-                )}
+                ) : null}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2513,7 +2488,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
               <div className="p-3 bg-warning-soft rounded-md border border-warning/30 text-[11px] text-warning space-y-1">
                 <span className="font-bold block">Garantia Regulatória de Integridade:</span>
                 <span>
-                  A cópia replica os vínculos, unidades, equipes, cargos, carga horária e metas de referência. <strong>Nenhum dado de produção ou saldo do mês anterior é copiado</strong>. O mês de destino inicia com saldo limpo.
+                  A cópia replica os vínculos, unidades, cargos, carga horária e metas de referência. <strong>Nenhum dado de produção ou saldo do mês anterior é copiado</strong>. O mês de destino inicia com saldo limpo.
                 </span>
               </div>
 

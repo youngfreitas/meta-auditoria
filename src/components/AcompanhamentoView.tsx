@@ -23,7 +23,6 @@ import {
   ContractLot,
   Professional,
   Unit,
-  Team,
   Cargo,
   InconsistenciasResumo,
 } from '../types';
@@ -62,9 +61,8 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   const [auxData, setAuxData] = useState<{
     professionals: Professional[];
     units: Unit[];
-    teams: Team[];
     cargos: Cargo[];
-  }>({ professionals: [], units: [], teams: [], cargos: [] });
+  }>({ professionals: [], units: [], cargos: [] });
 
   // Filters
   const selectedLote = lote.id;
@@ -256,13 +254,12 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
   const handleOpenVincularModal = async () => {
     try {
-      const [p, u, e, c] = await Promise.all([
+      const [p, u, c] = await Promise.all([
         api.getProfissionais(),
         api.getUnidades(),
-        api.getEquipes(),
         api.getCargos(),
       ]);
-      setAuxData({ professionals: p, units: u, teams: e, cargos: c });
+      setAuxData({ professionals: p, units: u, cargos: c });
       setShowVincularModal(true);
     } catch (err) {
       console.error(err);
@@ -369,7 +366,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           {/* Busca por texto */}
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-              Buscar Profissional / Equipe
+              Buscar Profissional / Cargo
             </label>
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-ink-subtle" />
@@ -405,7 +402,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                   </span>
                 )}
                 <span className="text-ink-muted hidden sm:inline ml-1.5">
-                  • Vínculos, metas contratuais, equipes ou contratos com pendências.
+                  • Vínculos, metas contratuais ou contratos com pendências.
                 </span>
               </div>
             </div>
@@ -444,7 +441,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           <Users className="w-10 h-10 text-ink-subtle mx-auto mb-2" />
           <h3 className="text-sm font-bold text-ink">Nenhum registro encontrado</h3>
           <p className="text-xs text-ink-muted mt-1">
-            Verifique os filtros selecionados ou cadastre novos profissionais e equipes.
+            Verifique os filtros selecionados ou cadastre novos profissionais.
           </p>
         </div>
       ) : (
@@ -475,81 +472,6 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
               </div>
             </div>
 
-            {/* Metas da Equipe (Reunião mensal, matriciamento eMulti - Cadastradas uma única vez por equipe) */}
-            {unidade.metas_equipe && unidade.metas_equipe.length > 0 && (
-              <div className="p-4 bg-warning-soft/40 border-b border-line">
-                <div className="flex items-center gap-2 mb-3">
-                  <Users className="w-4 h-4 text-warning" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-warning">
-                    Metas Coletivas da Equipe (Cadastradas uma única vez por equipe)
-                  </h4>
-                </div>
-                <div className="w-full">
-                  <table className="w-full text-left text-xs border border-warning/30 rounded-md overflow-hidden">
-                    <thead className="bg-warning-soft/60 text-warning font-semibold">
-                      <tr>
-                        <th className="p-2.5">Equipe</th>
-                        <th className="p-2.5">Atividade de Equipe</th>
-                        <th className="p-2.5 text-center">Periodicidade</th>
-                        <th className="p-2.5 text-center">Meta Mensal</th>
-                        {semanas.map((w) => (
-<React.Fragment key={w.numero}>
-<th className="p-2.5 text-center" title={`${fmtData(w.data_inicio)} a ${fmtData(w.data_fim)}`}>Meta S{w.numero}</th>
-<th className="p-2.5 text-center">Prod S{w.numero}</th>
-</React.Fragment>
-))}
-                        <th className="p-2.5 text-center font-bold">Total Mês</th>
-                        <th className="p-2.5 text-center font-bold">Falta</th>
-                        <th className="p-2.5 text-center font-bold">Cumprimento</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-warning/30 bg-surface">
-                      {unidade.metas_equipe.map((tm) => (
-                        <tr key={tm.id} className="hover:bg-warning-soft/30">
-                          <td className="p-2.5 font-bold text-ink">
-                            {(tm as any).equipe_nome}
-                          </td>
-                          <td className="p-2.5 font-medium text-ink">
-                            {tm.descricao_atividade}
-                          </td>
-                          <td className="p-2.5 text-center capitalize text-ink-muted">
-                            {tm.periodicidade}
-                          </td>
-                          <td className="p-2.5 text-center font-bold text-accent-ink">
-                            {tm.meta_mensal}
-                          </td>
-                          {tm.semanas.map((w) => (
-<React.Fragment key={w.numero}>
-{/* Semana */}
-                          <td className="p-2 text-center text-ink-muted font-medium">{w.meta}</td>
-                          <td className="p-2 text-center">
-                            <input
-                              type="number"
-                              min="0"
-                              disabled={!isUnitEditable(unidade.id)}
-                              value={draftProduction[`${tm.id}_s${w.numero}`] ?? (w.producao ?? '')}
-                              onChange={(e) => handleProductionChange(tm.id, w.numero, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
-                            />
-                          </td>
-</React.Fragment>
-))}
-                          <td className="p-2.5 text-center font-bold text-ink">
-                            {tm.producaoMensal}
-                          </td>
-                          <td className="p-2.5 text-center font-bold text-warning">
-                            {tm.faltaCumprir}
-                          </td>
-                          <td className="p-2.5 text-center font-bold">
-                            {tm.cumprimentoPercentual !== null ? `${Math.round(tm.cumprimentoPercentual)}%` : '-'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
 
             {/* Cargos & Professionals */}
             <div className="p-4 space-y-6">
@@ -651,15 +573,6 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     ({prof.carga_horaria}h semanais)
                                   </span>
                                 </h5>
-                                <div className="flex items-center gap-2 text-xs text-ink-muted mt-0.5">
-                                  <span>Equipe: <strong className="font-semibold text-ink">{prof.equipe_nome || 'Geral'}</strong></span>
-                                  {prof.equipe_ine && (
-                                    <>
-                                      <span>•</span>
-                                      <span>INE: <strong className="font-mono text-ink">{prof.equipe_ine}</strong></span>
-                                    </>
-                                  )}
-                                </div>
                               </div>
 
                               {otherVinculos && otherVinculos.length > 0 && (
@@ -951,7 +864,6 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           competencias={competencias.length > 0 ? competencias : [competencia]}
           professionals={auxData.professionals}
           units={auxData.units}
-          teams={auxData.teams}
           cargos={auxData.cargos}
           currentUser={currentUser}
           onSuccess={() => {

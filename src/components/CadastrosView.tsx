@@ -5,15 +5,14 @@ import { Card } from '../ui/Card';
 import { Tabs } from '../ui/Tabs';
 import { Badge } from '../ui/Badge';
 import { UnidadesTab } from './cadastros/UnidadesTab';
-import { EquipesTab } from './cadastros/EquipesTab';
 import { CargosTab } from './cadastros/CargosTab';
 import { ProfissionaisTab } from './cadastros/ProfissionaisTab';
 import { VinculosTab } from './cadastros/VinculosTab';
 import { ExclusaoCascataDialog } from './cadastros/ExclusaoCascataDialog';
 import type { AlvoExclusao, CadastrosDados, TabProps } from './cadastros/shared';
 
-export type CadastrosSubtab = 'unidades' | 'equipes' | 'cargos' | 'profissionais' | 'vinculos';
-const SUBTABS: CadastrosSubtab[] = ['unidades', 'equipes', 'cargos', 'profissionais', 'vinculos'];
+export type CadastrosSubtab = 'unidades' | 'cargos' | 'profissionais' | 'vinculos';
+const SUBTABS: CadastrosSubtab[] = ['unidades', 'cargos', 'profissionais', 'vinculos'];
 
 interface CadastrosViewProps {
   contracts: Contract[];
@@ -26,7 +25,7 @@ interface CadastrosViewProps {
   filtro?: string;
 }
 
-const VAZIO: CadastrosDados = { unidades: [], equipes: [], cargos: [], profissionais: [], vinculos: [] };
+const VAZIO: CadastrosDados = { unidades: [], cargos: [], profissionais: [], vinculos: [] };
 
 export function CadastrosView({ contracts, currentUser, competencias, activeCompetenciaId, onRefreshAll, subtab, filtro }: CadastrosViewProps) {
   const [aba, setAba] = useState<CadastrosSubtab>(SUBTABS.includes(subtab as any) ? (subtab as CadastrosSubtab) : 'profissionais');
@@ -40,10 +39,10 @@ export function CadastrosView({ contracts, currentUser, competencias, activeComp
 
   const carregar = useCallback(async () => {
     try {
-      const [unidades, equipes, cargos, profissionais, vinculos] = await Promise.all([
-        api.getUnidades(), api.getEquipes(), api.getCargos(), api.getProfissionais(), api.getVinculos(),
+      const [unidades, cargos, profissionais, vinculos] = await Promise.all([
+        api.getUnidades(), api.getCargos(), api.getProfissionais(), api.getVinculos(),
       ]);
-      setDados({ unidades, equipes, cargos, profissionais, vinculos });
+      setDados({ unidades, cargos, profissionais, vinculos });
     } catch (e) { console.error(e); }
     finally { setCarregando(false); }
   }, []);
@@ -59,11 +58,10 @@ export function CadastrosView({ contracts, currentUser, competencias, activeComp
 
   return (
     <div className="flex flex-col gap-6">
-      <Card title="Cadastros da rede" subtitle="Unidades, equipes, cargos, profissionais e vínculos mensais.">
+      <Card title="Cadastros da rede" subtitle="Unidades, cargos, profissionais e vínculos mensais.">
         {aviso ? <div role="status" className="mb-4"><Badge tone="success">{aviso}</Badge></div> : null}
         <div className="ma-tabs-scroll"><Tabs value={aba} onChange={(id) => setAba(id as CadastrosSubtab)} items={[
           { id: 'unidades', label: 'Unidades', count: dados.unidades.length },
-          { id: 'equipes', label: 'Equipes', count: dados.equipes.length },
           { id: 'cargos', label: 'Cargos & CBOs', count: dados.cargos.length },
           { id: 'profissionais', label: 'Profissionais', count: dados.profissionais.length },
           { id: 'vinculos', label: 'Vínculos', count: dados.vinculos.length },
@@ -72,7 +70,6 @@ export function CadastrosView({ contracts, currentUser, competencias, activeComp
           {carregando ? <p className="text-body text-ink-muted" role="status">Carregando cadastros…</p> : (
             <>
               {aba === 'unidades' && <UnidadesTab {...props} />}
-              {aba === 'equipes' && <EquipesTab {...props} />}
               {aba === 'cargos' && <CargosTab {...props} />}
               {aba === 'profissionais' && <ProfissionaisTab {...props} />}
               {aba === 'vinculos' && <VinculosTab {...props} />}

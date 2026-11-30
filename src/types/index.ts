@@ -72,10 +72,9 @@ export interface MetaModeloItem {
   contrato_id?: string;
   cargo_id?: string | null;
   cargo_nome?: string;
-  tipo_equipe?: string | null;
   codigo_atividade: string;
   descricao_atividade: string;
-  natureza: 'individual' | 'equipe' | 'servico';
+  natureza: 'individual' | 'servico';
   periodicidade: 'semanal' | 'mensal';
   quantidade_referencia: number | null;
   is_total_resumo: number;
@@ -252,16 +251,6 @@ export interface Unit {
   lote_area?: string;
 }
 
-export interface Team {
-  id: string;
-  unit_id: string;
-  unidade_nome?: string;
-  nome: string;
-  codigo_local?: string | null;
-  ine?: string | null;
-  tipo: string;
-}
-
 export interface Cargo {
   id: string;
   nome: string;
@@ -309,13 +298,11 @@ export interface ProfissionalEnquadrado {
   apostilamento_numero?: string | null;
 }
 
-export type TipoCadastro = 'unidade' | 'equipe' | 'cargo' | 'profissional';
+export type TipoCadastro = 'unidade' | 'cargo' | 'profissional';
 
 export interface ImpactoExclusao {
   nome: string;
-  equipes: number;
   vinculos: number;
-  vinculos_sem_equipe: number;
   metas: number;
   producoes: number;
   populacoes: number;
@@ -335,8 +322,6 @@ export interface Vinculo {
   professional_nome: string;
   unit_id: string;
   unit_nome: string;
-  team_id?: string | null;
-  team_nome?: string | null;
   cargo_id: string;
   cargo_nome: string;
   cargo_cbo?: string | null;
@@ -357,7 +342,6 @@ export interface AtividadeCalculada {
   id: string;
   competencia_id: string;
   vinculo_id?: string | null;
-  team_id?: string | null;
   meta_modelo_item_id: string;
   descricao_atividade: string;
   periodicidade: 'semanal' | 'mensal';
@@ -378,9 +362,6 @@ export interface ProfissionalQuadro {
   vinculo_id: string;
   professional_id: string;
   nome_completo: string;
-  equipe_id?: string | null;
-  equipe_nome?: string | null;
-  equipe_ine?: string | null;
   carga_horaria: number;
   version: number;
   is_acs: boolean;
@@ -398,7 +379,6 @@ export interface CargoQuadro {
 
 export interface UnidadeQuadro extends Unit {
   cargos: CargoQuadro[];
-  metas_equipe: AtividadeCalculada[];
 }
 
 export interface AuditLog {
@@ -435,7 +415,7 @@ export interface DashboardStats {
 }
 
 export type InconsistenciaSeveridade = 'critica' | 'alta' | 'media' | 'informativa';
-export type InconsistenciaCategoria = 'vinculos' | 'metas' | 'equipes' | 'cargos' | 'contratos';
+export type InconsistenciaCategoria = 'vinculos' | 'metas' | 'cargos' | 'contratos';
 
 export interface Inconsistencia {
   id: string;
@@ -444,7 +424,7 @@ export interface Inconsistencia {
   titulo: string;
   descricao: string;
   impacto_fluxo: string; // Explica exatamente como este problema atrapalha o fluxo do projeto
-  entidade_tipo: 'vinculo' | 'meta' | 'equipe' | 'cargo' | 'contrato' | 'profissional';
+  entidade_tipo: 'vinculo' | 'meta' | 'cargo' | 'contrato' | 'profissional';
   entidade_id: string;
   entidade_nome: string;
   unidade_nome?: string;
@@ -465,7 +445,6 @@ export interface InconsistenciasResumo {
   por_categoria: {
     vinculos: number;
     metas: number;
-    equipes: number;
     cargos: number;
     contratos: number;
   };

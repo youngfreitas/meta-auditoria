@@ -8,7 +8,7 @@ import { db, initDatabase } from './src/server/db';
 import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/redistribution';
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
 import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
-import { gerarMetasDoVinculo, gerarMetasDaEquipe, limparPopulacao } from './src/server/vinculos';
+import { gerarMetasDoVinculo, limparPopulacao } from './src/server/vinculos';
 import { modeloParaCompetencia } from './src/domain/planoTrabalho';
 import { registerDadosRoutes } from './src/server/routes-dados';
 import { registerVisaoGeralRoutes } from './src/server/visaoGeral';
@@ -73,7 +73,6 @@ app.get('/api/inconsistencias', (req, res) => {
 
     // 2. Network entities
     const units = db.prepare('SELECT * FROM units').all() as any[];
-    const teams = db.prepare('SELECT * FROM teams').all() as any[];
     const cargos = db.prepare('SELECT * FROM cargos').all() as any[];
     const professionals = db.prepare('SELECT * FROM professionals').all() as any[];
 
@@ -88,7 +87,7 @@ app.get('/api/inconsistencias', (req, res) => {
     }
 
     // 5. Metas associadas aos vínculos
-    const vinculoMetas = db.prepare('SELECT * FROM vinculo_metas WHERE competencia_id = ?').all(compId) as any[];
+    const vinculoMetas = db.prepare('SELECT * FROM vinculo_metas WHERE competencia_id = ? AND arquivada_em IS NULL').all(compId) as any[];
 
     // 6. Produções semanais registradas
     const prodRows = db.prepare('SELECT vinculo_meta_id, semana, quantidade FROM producoes_semanais WHERE competencia_id = ?').all(compId) as any[];
@@ -104,7 +103,6 @@ app.get('/api/inconsistencias', (req, res) => {
       competenciaEstado: comp.estado,
       contracts,
       units,
-      teams,
       cargos,
       professionals,
       vinculos,
@@ -218,9 +216,9 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
       const exists = db.prepare('SELECT id FROM vinculos_mensais WHERE id = ?').get(newVinculoId);
       if (!exists) {
         db.prepare(`
-          INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria, data_entrada, data_saida)
+          INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria, data_entrada, data_saida, ordem)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(newVinculoId, id, v.professional_id, v.unit_id, v.team_id, v.cargo_id, v.carga_horaria, v.data_entrada, v.data_saida);
+        `).run(newVinculoId, id, v.professional_id, v.unit_id, v.cargo_id, v.carga_horaria, v.data_entrada, v.data_saida, v.ordem ?? 0);
 
         // Copy ACS population as a suggested value (if exists)
         const cargoOrigem = db.prepare('SELECT cbo FROM cargos WHERE id = ?').get(v.cargo_id) as any;
@@ -235,55 +233,20 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
         }
 
         // Copy goals for this vinculo (ou regera pelo modelo do destino)
-        const sourceMetas = regerar ? [] : db.prepare('SELECT * FROM vinculo_metas WHERE vinculo_id = ?').all(v.id) as any[];
+        const sourceMetas = regerar ? [] : db.prepare('SELECT * FROM vinculo_metas WHERE vinculo_id = ? AND arquivada_em IS NULL').all(v.id) as any[];
         if (regerar) gerarMetasDoVinculo(newVinculoId, id);
         for (const m of sourceMetas) {
-          const newMetaId = `vm-${newVinculoId}-${m.meta_modelo_item_id}`;
+          const origem = m.meta_modelo_item_id ?? m.meta_avulsa_id;
           db.prepare(`
-            INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-            VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, meta_modelo_item_id, meta_avulsa_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).run(
-            newMetaId,
-            id,
-            newVinculoId,
-            m.meta_modelo_item_id,
-            m.descricao_atividade,
-            m.periodicidade,
-            m.quantidade_referencia,
-            m.meta_mensal,
-            m.is_total_resumo,
-            m.ordem
+            `vm-${newVinculoId}-${origem}`, id, newVinculoId, m.meta_modelo_item_id, m.meta_avulsa_id,
+            m.descricao_atividade, m.periodicidade, m.quantidade_referencia, m.meta_mensal, m.is_total_resumo, m.ordem
           );
         }
 
         copiedCount++;
-      }
-    }
-
-    // Copy team goals
-    const sourceTeamMetas = db.prepare('SELECT * FROM vinculo_metas WHERE competencia_id = ? AND team_id IS NOT NULL').all(source_competencia_id) as any[];
-    if (regerar) {
-      for (const teamId of new Set(sourceTeamMetas.map((tm) => tm.team_id as string))) gerarMetasDaEquipe(teamId, id);
-    }
-    for (const tm of regerar ? [] : sourceTeamMetas) {
-      const newTeamMetaId = `vm-${tm.team_id}-${id}-${tm.meta_modelo_item_id}`;
-      const exists = db.prepare('SELECT id FROM vinculo_metas WHERE id = ?').get(newTeamMetaId);
-      if (!exists) {
-        db.prepare(`
-          INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-          VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          newTeamMetaId,
-          id,
-          tm.team_id,
-          tm.meta_modelo_item_id,
-          tm.descricao_atividade,
-          tm.periodicidade,
-          tm.quantidade_referencia,
-          tm.meta_mensal,
-          tm.is_total_resumo,
-          tm.ordem
-        );
       }
     }
 
@@ -503,7 +466,6 @@ app.post('/api/contratos/:id/metas', (req, res) => {
     observacao,
     fonte_pagina,
     cargo_id,
-    tipo_equipe,
     codigo_atividade,
     descricao_atividade,
     natureza,
@@ -515,7 +477,7 @@ app.post('/api/contratos/:id/metas', (req, res) => {
   if (!codigo_atividade || !descricao_atividade) {
     return res.status(400).json({ error: 'Código e Descrição da atividade são obrigatórios.' });
   }
-  if (natureza && !['individual', 'equipe', 'servico'].includes(natureza)) {
+  if (natureza && !['individual', 'servico'].includes(natureza)) {
     return res.status(400).json({ error: 'Natureza inválida.' });
   }
 
@@ -533,17 +495,16 @@ app.post('/api/contratos/:id/metas', (req, res) => {
   const itemId = `meta-${Date.now()}`;
   db.prepare(`
     INSERT INTO meta_modelo_itens (
-      id, modelo_id, contrato_id, cargo_id, tipo_equipe, codigo_atividade,
+      id, modelo_id, contrato_id, cargo_id, codigo_atividade,
       descricao_atividade, natureza, periodicidade, quantidade_referencia, is_total_resumo, ordem,
       lote_id, servico, carga_horaria_ref, unidade_medida, observacao, fonte_pagina
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     itemId,
     modelo.id,
     id,
     cargo_id || null,
-    tipo_equipe || null,
     codigo_atividade,
     descricao_atividade,
     natureza || 'individual',
@@ -557,6 +518,7 @@ app.post('/api/contratos/:id/metas', (req, res) => {
     observacao || null,
     fonte_pagina || null
   );
+  if (cargo_id) db.prepare('INSERT OR IGNORE INTO cargo_metas (cargo_id, meta_modelo_item_id) VALUES (?, ?)').run(cargo_id, itemId);
 
   recordAudit(req, 'CRIACAO_META_PLANO', 'META_PLANO_TRABALHO', itemId, null, {
     contrato_id: id,
@@ -864,48 +826,6 @@ app.post('/api/unidades', (req, res) => {
   res.json({ success: true, id: unitId });
 });
 
-app.get('/api/equipes', (req, res) => {
-  const teams = db.prepare(`
-    SELECT t.*, u.nome as unidade_nome
-    FROM teams t
-    JOIN units u ON u.id = t.unit_id
-    ORDER BY u.nome, t.nome
-  `).all();
-  res.json(teams);
-});
-
-app.post('/api/equipes', (req, res) => {
-  const { id, unit_id, nome, codigo_local, ine, tipo } = req.body;
-  if (!nome || !unit_id) return res.status(400).json({ error: 'Nome e unidade são obrigatórios' });
-  if (!db.prepare('SELECT id FROM units WHERE id = ?').get(unit_id)) {
-    return res.status(400).json({ error: 'Unidade não encontrada' });
-  }
-  if (id) {
-    const atual = db.prepare('SELECT unit_id FROM teams WHERE id = ?').get(id) as any;
-    const comVinculos = (db.prepare('SELECT COUNT(*) as n FROM vinculos_mensais WHERE team_id = ?').get(id) as any).n;
-    if (atual && atual.unit_id !== unit_id && comVinculos > 0) {
-      return res.status(409).json({ error: `Esta equipe tem ${comVinculos} vínculo(s); mover para outra unidade deixaria os vínculos inconsistentes. Remova ou edite os vínculos antes.` });
-    }
-  }
-
-  const cleanIne = ine ? String(ine).trim().padStart(10, '0').slice(-10) : null;
-  const teamId = id || `team-${Date.now()}`;
-
-  db.prepare(`
-    INSERT INTO teams (id, unit_id, nome, codigo_local, ine, tipo)
-    VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      unit_id = excluded.unit_id,
-      nome = excluded.nome,
-      codigo_local = excluded.codigo_local,
-      ine = excluded.ine,
-      tipo = excluded.tipo
-  `).run(teamId, unit_id, nome, codigo_local || null, cleanIne, tipo || 'ESF');
-
-  recordAudit(req, id ? 'EDICAO' : 'CRIACAO', 'EQUIPE', teamId, null, { nome, ine: cleanIne });
-  res.json({ success: true, id: teamId });
-});
-
 app.get('/api/cargos', (req, res) => {
   const cargos = db.prepare('SELECT * FROM cargos ORDER BY nome').all();
   res.json(cargos);
@@ -946,7 +866,6 @@ app.get('/api/vinculos', (req, res) => {
     SELECT v.*,
       p.nome_completo as professional_nome,
       u.nome as unit_nome,
-      t.nome as team_nome,
       c.nome as cargo_nome,
       c.cbo as cargo_cbo,
       c.is_acs as cargo_is_acs,
@@ -956,7 +875,6 @@ app.get('/api/vinculos', (req, res) => {
     FROM vinculos_mensais v
     JOIN professionals p ON p.id = v.professional_id
     JOIN units u ON u.id = v.unit_id
-    LEFT JOIN teams t ON t.id = v.team_id
     JOIN cargos c ON c.id = v.cargo_id
     LEFT JOIN acs_populacao ap ON ap.vinculo_id = v.id
     JOIN competencias comp ON comp.id = v.competencia_id
@@ -981,7 +899,6 @@ app.post('/api/vinculos', (req, res) => {
     competencia_id,
     professional_id,
     unit_id,
-    team_id,
     cargo_id,
     carga_horaria,
     acs_populacao,
@@ -1004,19 +921,14 @@ app.post('/api/vinculos', (req, res) => {
   const cargo = db.prepare('SELECT * FROM cargos WHERE id = ?').get(cargo_id) as any;
   if (!unit) return res.status(404).json({ error: 'Unidade não encontrada' });
   if (!cargo) return res.status(404).json({ error: 'Cargo não encontrado' });
-  if (team_id) {
-    const team = db.prepare('SELECT unit_id FROM teams WHERE id = ?').get(team_id) as any;
-    if (!team || team.unit_id !== unit_id) return res.status(400).json({ error: 'A equipe selecionada não pertence à unidade' });
-  }
-
   const vinculoId = `vinc-${professional_id}-${unit_id}-${Date.now().toString(36)}`;
   const ch = carga_horaria ? Math.max(1, parseInt(carga_horaria, 10)) : 40;
 
   const tx = db.transaction(() => {
     db.prepare(`
-      INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(vinculoId, competencia_id, professional_id, unit_id, team_id || null, cargo_id, ch);
+      INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria, ordem)
+      VALUES (?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(ordem) FROM vinculos_mensais WHERE competencia_id = ? AND unit_id = ? AND cargo_id = ?), 0) + 1)
+    `).run(vinculoId, competencia_id, professional_id, unit_id, cargo_id, ch, competencia_id, unit_id, cargo_id);
 
     // If ACS, insert ACS population
     if (isCargoAcs(cargo?.cbo)) {
@@ -1082,7 +994,7 @@ app.get('/api/competencias/:id/semanas', (req, res) => {
 // The core hierarchical query: Competência -> Contrato/Lote -> Unidade -> Cargo -> Profissional -> Atividades
 app.get('/api/competencias/:id/quadro', (req, res) => {
   const { id } = req.params;
-  const { unidade_id, lote_id, cargo_id, equipe_id, search } = req.query;
+  const { unidade_id, lote_id, cargo_id, search } = req.query;
 
   const comp = db.prepare(`
     SELECT c.*, co.titulo as contrato_titulo, co.numero_processo as contrato_processo
@@ -1114,7 +1026,7 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
   unitsQuery += ` ORDER BY u.nome`;
   const units = db.prepare(unitsQuery).all(...unitParams) as any[];
 
-  // For each unit, query teams, team goals, and vinculos
+  // For each unit, query vinculos
   const resultUnits = [];
 
   for (const unit of units) {
@@ -1126,14 +1038,10 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
         c.nome as cargo_nome,
         c.cbo as cargo_cbo,
         c.is_acs as cargo_is_acs,
-        t.nome as equipe_nome,
-        t.ine as equipe_ine,
-        t.tipo as equipe_tipo,
         ap.populacao as acs_populacao
       FROM vinculos_mensais v
       JOIN professionals p ON p.id = v.professional_id
       JOIN cargos c ON c.id = v.cargo_id
-      LEFT JOIN teams t ON t.id = v.team_id
       LEFT JOIN acs_populacao ap ON ap.vinculo_id = v.id
       WHERE v.competencia_id = ? AND v.unit_id = ?
     `;
@@ -1143,16 +1051,12 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
       vincQuery += ` AND v.cargo_id = ?`;
       vincParams.push(cargo_id);
     }
-    if (equipe_id) {
-      vincQuery += ` AND v.team_id = ?`;
-      vincParams.push(equipe_id);
-    }
     if (search) {
-      vincQuery += ` AND (p.nome_completo LIKE ? OR c.nome LIKE ? OR t.nome LIKE ?)`;
-      vincParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
+      vincQuery += ` AND (p.nome_completo LIKE ? OR c.nome LIKE ?)`;
+      vincParams.push(`%${search}%`, `%${search}%`);
     }
 
-    vincQuery += ` ORDER BY c.is_acs DESC, c.nome, p.nome_completo`;
+    vincQuery += ` ORDER BY c.is_acs DESC, c.nome, v.ordem, p.nome_completo, v.id`;
     const vinculos = db.prepare(vincQuery).all(...vincParams) as any[];
 
     // Group vinculos by cargo
@@ -1172,7 +1076,7 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
       // Query metas for this vinculo
       const metas = db.prepare(`
         SELECT vm.* FROM vinculo_metas vm
-        WHERE vm.vinculo_id = ?
+        WHERE vm.vinculo_id = ? AND vm.arquivada_em IS NULL
         ORDER BY vm.ordem, vm.id
       `).all(v.id) as any[];
 
@@ -1182,9 +1086,6 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
         vinculo_id: v.id,
         professional_id: v.professional_id,
         nome_completo: v.professional_nome,
-        equipe_id: v.team_id,
-        equipe_nome: v.equipe_nome,
-        equipe_ine: v.equipe_ine,
         carga_horaria: v.carga_horaria,
         version: v.version,
         is_acs: v.cargo_is_acs === 1,
@@ -1193,24 +1094,12 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
       });
     }
 
-    // Query team goals for teams in this unit (registered ONCE per team)
-    const teamGoals = db.prepare(`
-      SELECT vm.*, t.nome as equipe_nome, t.ine as equipe_ine, t.tipo as equipe_tipo
-      FROM vinculo_metas vm
-      JOIN teams t ON t.id = vm.team_id
-      WHERE vm.competencia_id = ? AND t.unit_id = ? AND vm.team_id IS NOT NULL
-      ORDER BY t.nome, vm.ordem
-    `).all(id, unit.id) as any[];
-
-    const calculatedTeamGoals = teamGoals.map((tm) => calcularMeta(tm, prodMap, periodos));
-
-    // Only include unit if it has vinculos, team goals, or was explicitly searched
+    // Only include unit if it has vinculos or was explicitly searched
     const cargoEntries = Object.values(cargosMap);
-    if (cargoEntries.length > 0 || calculatedTeamGoals.length > 0 || unidade_id) {
+    if (cargoEntries.length > 0 || unidade_id) {
       resultUnits.push({
         ...unit,
         cargos: cargoEntries,
-        metas_equipe: calculatedTeamGoals,
       });
     }
   }
@@ -1372,7 +1261,7 @@ app.get('/api/dashboard/stats', (req, res) => {
   // Goals stats: count achieved (cumprimento >= 100%), pending (< 100%), without target
   const allMetas = db.prepare(`
     SELECT vm.* FROM vinculo_metas vm
-    WHERE vm.competencia_id = ? AND vm.is_total_resumo = 0
+    WHERE vm.competencia_id = ? AND vm.is_total_resumo = 0 AND vm.arquivada_em IS NULL
   `).all(compId) as any[];
   const periodosStats = semanasDaCompetencia(db, compId);
   const prodStats = producoesDaCompetencia(db, compId);
@@ -1415,7 +1304,7 @@ app.get('/api/dashboard/stats', (req, res) => {
       COUNT(DISTINCT vm.id) as total_profissionais_com_atividade,
       SUM(vm.meta_mensal) as meta_total_mensal
     FROM vinculo_metas vm
-    WHERE vm.competencia_id = ? AND vm.is_total_resumo = 0
+    WHERE vm.competencia_id = ? AND vm.is_total_resumo = 0 AND vm.arquivada_em IS NULL
     GROUP BY vm.descricao_atividade
     ORDER BY meta_total_mensal DESC
   `).all(compId) as any[];

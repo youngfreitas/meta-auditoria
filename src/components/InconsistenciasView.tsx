@@ -89,7 +89,6 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
     const map: Record<InconsistenciaCategoria, { label: string; icon: any }> = {
       vinculos: { label: 'Vínculos & RH', icon: Users },
       metas: { label: 'Metas Contratuais', icon: Target },
-      equipes: { label: 'Equipes de Saúde', icon: Layers },
       cargos: { label: 'Cargos & CBO', icon: Briefcase },
       contratos: { label: 'Contratos & Aditivos', icon: FileText },
     };
@@ -151,7 +150,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
               </span>
             </div>
             <p className="text-xs text-ink-muted mt-0.5">
-              Diagnóstico preventivo de integridade: aponta inconformidades em vínculos, metas, equipes, cargos e contratos que podem travar o fluxo operacional.
+              Diagnóstico preventivo de integridade: aponta inconformidades em vínculos, metas, cargos e contratos que podem travar o fluxo operacional.
             </p>
           </div>
         </div>
@@ -228,7 +227,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
           <div className="text-2xl font-black text-warning mt-1">
             {resumo?.altas || 0}
           </div>
-          <div className="text-[11px] text-warning mt-1">Pendências de equipe/ACS</div>
+          <div className="text-[11px] text-warning mt-1">Pendências de ACS</div>
         </div>
 
         <div
@@ -279,7 +278,6 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
             { id: 'todas', label: 'Todas as Categorias', count: resumo?.total },
             { id: 'vinculos', label: 'Vínculos & RH', count: resumo?.por_categoria.vinculos },
             { id: 'metas', label: 'Metas Contratuais', count: resumo?.por_categoria.metas },
-            { id: 'equipes', label: 'Equipes de Saúde', count: resumo?.por_categoria.equipes },
             { id: 'cargos', label: 'Cargos & CBO', count: resumo?.por_categoria.cargos },
             { id: 'contratos', label: 'Contratos & Aditivos', count: resumo?.por_categoria.contratos },
           ].map((cat) => {
@@ -355,7 +353,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
               Nenhuma inconsistência encontrada para os filtros selecionados!
             </h3>
             <p className="text-xs text-ink-muted mt-1 max-w-md mx-auto">
-              Os vínculos, metas contratuais pactuadas, equipes e cadastros estão consistentes e sem impedimentos para o fluxo do projeto.
+              Os vínculos, metas contratuais pactuadas e cadastros estão consistentes e sem impedimentos para o fluxo do projeto.
             </p>
           </div>
         </div>

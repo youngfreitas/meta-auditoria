@@ -15,7 +15,6 @@ import {
   InconsistenciasResumo,
   Professional,
   Sessao,
-  Team,
   Unit,
   UnidadeQuadro,
   User,
@@ -206,10 +205,7 @@ export const api = {
   createOrUpdateUnidade: (unit: SemAutor<Partial<Unit>>) =>
     request('/api/unidades', { method: 'POST', body: unit, erro: 'Erro ao salvar unidade' }),
 
-  getEquipes: (): Promise<Team[]> => request('/api/equipes'),
 
-  createOrUpdateEquipe: (team: SemAutor<Partial<Team>>) =>
-    request('/api/equipes', { method: 'POST', body: team, erro: 'Erro ao salvar equipe' }),
 
   getCargos: (): Promise<Cargo[]> => request('/api/cargos'),
 
@@ -249,7 +245,6 @@ export const api = {
     competencia_id: string;
     professional_id: string;
     unit_id: string;
-    team_id?: string | null;
     cargo_id: string;
     carga_horaria?: number;
     acs_populacao?: number | null;
@@ -257,7 +252,6 @@ export const api = {
 
   updateVinculo: (id: string, data: SemAutor<{
     unit_id: string;
-    team_id?: string | null;
     cargo_id: string;
     carga_horaria?: number;
     acs_populacao?: number | null;
@@ -271,7 +265,7 @@ export const api = {
     request(`/api/competencias/${competenciaId}/semanas`),
   getQuadro: (
     competenciaId: string,
-    filters?: { unidade_id?: string; lote_id?: string; cargo_id?: string; equipe_id?: string; search?: string }
+    filters?: { unidade_id?: string; lote_id?: string; cargo_id?: string; search?: string }
   ): Promise<{ competencia: Competencia; semanas: { numero: number; data_inicio: string; data_fim: string }[]; unidades: UnidadeQuadro[] }> =>
     request(`/api/competencias/${competenciaId}/quadro${qs({ ...filters })}`, { erro: 'Erro ao carregar quadro de acompanhamento' }),
 

@@ -10,7 +10,6 @@ import { isCargoAcs } from '../domain/acs';
 export interface LinhaProducao {
   meta_id: string;
   unidade: string;
-  equipe: string;
   cargo: string;
   profissional: string;
   populacao: number | string;
@@ -31,18 +30,17 @@ const PERIODO: Record<string, string> = { semanal: 'Semanal', mensal: 'Mensal' }
 
 export function linhasProducao(compId: string): LinhaProducao[] {
   const rows = db.prepare(`
-    SELECT vm.id AS meta_id, u.nome AS unidade, t.nome AS equipe, c.nome AS cargo, c.cbo AS cbo, p.nome_completo AS profissional,
+    SELECT vm.id AS meta_id, u.nome AS unidade, c.nome AS cargo, c.cbo AS cbo, p.nome_completo AS profissional,
            ap.populacao AS populacao, v.carga_horaria, vm.descricao_atividade AS atividade, vm.is_total_resumo AS total_resumo,
            vm.periodicidade, vm.quantidade_referencia AS meta_ref, vm.meta_mensal
     FROM vinculos_mensais v
     JOIN units u ON u.id = v.unit_id
-    LEFT JOIN teams t ON t.id = v.team_id
     JOIN cargos c ON c.id = v.cargo_id
     JOIN professionals p ON p.id = v.professional_id
     LEFT JOIN acs_populacao ap ON ap.vinculo_id = v.id
     JOIN vinculo_metas vm ON vm.vinculo_id = v.id
-    WHERE v.competencia_id = ?
-    ORDER BY u.nome, c.nome, p.nome_completo, vm.ordem
+    WHERE v.competencia_id = ? AND vm.arquivada_em IS NULL
+    ORDER BY u.nome, c.nome, v.ordem, p.nome_completo, vm.ordem
   `).all(compId) as any[];
 
   const periodos = semanasDaCompetencia(db, compId);
@@ -52,7 +50,6 @@ export function linhasProducao(compId: string): LinhaProducao[] {
     return {
       meta_id: r.meta_id,
       unidade: r.unidade,
-      equipe: r.equipe || 'Geral da unidade',
       cargo: r.cargo,
       profissional: r.profissional,
       populacao: isCargoAcs(r.cbo) ? (r.populacao ?? 'Não informada') : '',
@@ -104,7 +101,6 @@ const agora = () => new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_
 function colunasDetalhe(l: LinhaProducao) {
   return {
     Unidade: l.unidade,
-    Equipe: l.equipe,
     Cargo: l.cargo,
     Profissional: l.profissional,
     'População vinculada (ACS)': l.populacao,
@@ -174,8 +170,7 @@ export function registerExportRoutes(app: Express) {
     const modelo = linhas.map((l) => ({
       'Código (não alterar)': l.meta_id,
       Unidade: l.unidade,
-      Equipe: l.equipe,
-      Profissional: l.profissional,
+        Profissional: l.profissional,
       Cargo: l.cargo,
       'População vinculada (ACS)': l.populacao === 'Não informada' ? '' : l.populacao,
       Atividade: l.atividade,

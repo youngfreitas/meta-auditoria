@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import type { Cargo, Professional, Team, TipoCadastro, Unit, Vinculo, Competencia, Contract, User } from '../../types';
+import type { Cargo, Professional, TipoCadastro, Unit, Vinculo, Competencia, Contract, User } from '../../types';
 
 export interface CadastrosDados {
   unidades: Unit[];
-  equipes: Team[];
   cargos: Cargo[];
   profissionais: Professional[];
   vinculos: Vinculo[];

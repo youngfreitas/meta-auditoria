@@ -74,7 +74,7 @@ export function ProfissionaisTab({ dados, contracts, competencias, activeCompete
       ) : null}
       {vincular ? (
         <VincularProfissionalModal isOpen onClose={() => setVincular(null)} initialProfessionalId={vincular.profId} initialCompetenciaId={activeCompetenciaId}
-          competencias={competencias} professionals={dados.profissionais} units={dados.unidades} teams={dados.equipes} cargos={dados.cargos} currentUser={currentUser}
+          competencias={competencias} professionals={dados.profissionais} units={dados.unidades} cargos={dados.cargos} currentUser={currentUser}
           onSuccess={() => { feedback('Profissional vinculado. As metas mensais foram geradas.'); reload(); }} />
       ) : null}
       {enquadrar ? <EnquadramentosModal profissional={enquadrar} contracts={contracts} onClose={() => { setEnquadrar(null); reload(); }} /> : null}
