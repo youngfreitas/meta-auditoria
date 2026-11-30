@@ -31,8 +31,10 @@ type Autor = { id?: string; nome?: string; perfil?: string } | null | undefined;
 type SemAutor<T> = Omit<T, 'user_id' | 'user_nome'> & { user_id?: string; user_nome?: string };
 
 /** Baixa um arquivo gerado pelo servidor; mostra a mensagem real do servidor se algo falhar. */
-export async function baixarArquivo(url: string, nomePadrao: string): Promise<string> {
-  const res = await fetch(url, { credentials: 'same-origin' });
+export async function baixarArquivo(url: string, nomePadrao: string, corpo?: unknown): Promise<string> {
+  const res = await fetch(url, corpo === undefined ? { credentials: 'same-origin' } : {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+  });
   if (!res.ok) {
     if (res.status === 401) window.dispatchEvent(new Event('auth:expirada'));
     let msg = 'Não foi possível gerar o arquivo. Tente novamente.';

@@ -12,6 +12,7 @@ export const REGRAS: Regra[] = [
   ['POST', /^\/api\/competencias$/, 'competencia.criar'],
   ['PUT', /^\/api\/competencias\/[^/]+\/status$/, 'competencia.gerir'],
   ['*', /^\/api\/contratos(\/|$)/, 'contrato.editar'],
+  ['POST', /^\/api\/export\/producao$/, null], // exportação é leitura: qualquer perfil
   ['POST', /^\/api\/producao\/batch$/, 'producao.lancar'],
   ['POST', /^\/api\/acs\/populacao$/, 'producao.lancar'],
   ['PUT', /^\/api\/vinculos\/meta$/, 'meta.ajustar'],

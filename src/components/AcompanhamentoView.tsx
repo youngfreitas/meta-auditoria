@@ -30,6 +30,7 @@ import { api } from '../services/api';
 import { AjusteMetaModal } from './AjusteMetaModal';
 import { ProfissionalModal, type VinculoEdicao } from './ProfissionalModal';
 import { UnidadesModal, CargosModal } from './RedeModais';
+import { ExportarProducaoModal } from './ExportarProducaoModal';
 import { useAuth } from '../auth/AuthContext';
 
 interface AcompanhamentoViewProps {
@@ -65,6 +66,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   const [profModal, setProfModal] = useState<{ edicao?: VinculoEdicao } | null>(null);
   const [showUnidades, setShowUnidades] = useState(false);
   const [showCargos, setShowCargos] = useState(false);
+  const [showExportar, setShowExportar] = useState(false);
   const [auxData, setAuxData] = useState<{
     professionals: Professional[];
     units: Unit[];
@@ -309,6 +311,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                 {savingStatus}
               </span>
             )}
+            <button onClick={() => setShowExportar(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Exportar</button>
             {podeRede && (
               <>
                 <button onClick={() => setShowUnidades(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Unidades</button>
@@ -896,6 +899,15 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
             setTimeout(() => setSavingStatus(null), 3000);
             fetchQuadro();
           }}
+        />
+      )}
+      {showExportar && (
+        <ExportarProducaoModal
+          competencias={competencias.filter((c) => c.contrato_id === competencia.contrato_id)}
+          competenciaAtualId={competencia.id}
+          unidades={unidades.filter((u) => u.lote_id === lote.id)}
+          profissionais={[...new Map(unidades.flatMap((u) => u.cargos.flatMap((c) => c.profissionais)).map((p) => [p.professional_id, { id: p.professional_id, nome: p.nome_completo }])).values()]}
+          onClose={() => setShowExportar(false)}
         />
       )}
       {showUnidades && contratoAtual && (

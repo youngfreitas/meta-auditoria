@@ -13,6 +13,7 @@ import { modeloParaCompetencia } from './src/domain/planoTrabalho';
 import { registerDadosRoutes } from './src/server/routes-dados';
 import { registerVisaoGeralRoutes } from './src/server/visaoGeral';
 import { registerExportRoutes } from './src/server/exportacao';
+import { registerExportacaoFiltrada } from './src/server/exportacaoFiltrada';
 import { registerCadastrosRoutes } from './src/server/routes-cadastros';
 import { isCargoAcs } from './src/domain/acs';
 import { semanasDaCompetencia, producoesDaCompetencia, calcularMeta, gravarSemanas } from './src/server/semanas';
@@ -1284,6 +1285,7 @@ app.get('/api/dashboard/stats', (req, res) => {
 registerCadastrosRoutes(app);
 registerCompetenciaRoutes(app);
 registerExportRoutes(app);
+registerExportacaoFiltrada(app);
 registerVisaoGeralRoutes(app);
 
 // ==========================================

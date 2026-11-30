@@ -9,6 +9,12 @@ import { isCargoAcs } from '../domain/acs';
 
 export interface LinhaProducao {
   meta_id: string;
+  competencia_id: string;
+  competencia: string;
+  unit_id: string;
+  professional_id: string;
+  /** Períodos das semanas da competência (para rotular as colunas). */
+  periodos: { numero: number; data_inicio: string; data_fim: string }[];
   unidade: string;
   cargo: string;
   profissional: string;
@@ -28,9 +34,11 @@ export interface LinhaProducao {
 
 const PERIODO: Record<string, string> = { semanal: 'Semanal', mensal: 'Mensal' };
 
-export function linhasProducao(compId: string): LinhaProducao[] {
+export interface FiltroLinhas { unidade_ids?: string[]; professional_ids?: string[] }
+
+export function linhasProducao(compId: string, filtro: FiltroLinhas = {}): LinhaProducao[] {
   const rows = db.prepare(`
-    SELECT vm.id AS meta_id, u.nome AS unidade, c.nome AS cargo, c.cbo AS cbo, p.nome_completo AS profissional,
+    SELECT vm.id AS meta_id, v.unit_id AS unit_id, v.professional_id AS professional_id, u.nome AS unidade, c.nome AS cargo, c.cbo AS cbo, p.nome_completo AS profissional,
            ap.populacao AS populacao, v.carga_horaria, vm.descricao_atividade AS atividade, vm.is_total_resumo AS total_resumo,
            vm.periodicidade, vm.quantidade_referencia AS meta_ref, vm.meta_mensal
     FROM vinculos_mensais v
@@ -40,15 +48,23 @@ export function linhasProducao(compId: string): LinhaProducao[] {
     LEFT JOIN acs_populacao ap ON ap.vinculo_id = v.id
     JOIN vinculo_metas vm ON vm.vinculo_id = v.id
     WHERE v.competencia_id = ? AND vm.arquivada_em IS NULL
+      ${filtro.unidade_ids?.length ? `AND v.unit_id IN (${filtro.unidade_ids.map(() => '?').join(',')})` : ''}
+      ${filtro.professional_ids?.length ? `AND v.professional_id IN (${filtro.professional_ids.map(() => '?').join(',')})` : ''}
     ORDER BY u.nome, c.nome, v.ordem, p.nome_completo, vm.ordem
-  `).all(compId) as any[];
+  `).all(compId, ...(filtro.unidade_ids ?? []), ...(filtro.professional_ids ?? [])) as any[];
 
   const periodos = semanasDaCompetencia(db, compId);
   const prod = producoesDaCompetencia(db, compId);
+  const comp = db.prepare('SELECT nome FROM competencias WHERE id = ?').get(compId) as any;
   return rows.map((r) => {
     const proj = calculateRedistributionN(r.meta_mensal, periodos.map((w) => prod.get(r.meta_id)?.get(w.numero) ?? null));
     return {
       meta_id: r.meta_id,
+      competencia_id: compId,
+      competencia: comp?.nome ?? compId,
+      unit_id: r.unit_id,
+      professional_id: r.professional_id,
+      periodos,
       unidade: r.unidade,
       cargo: r.cargo,
       profissional: r.profissional,
