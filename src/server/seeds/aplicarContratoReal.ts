@@ -56,6 +56,10 @@ function removerDemonstracao(db: Db) {
   run('itens', `DELETE FROM meta_modelo_itens WHERE id IN (${marks(DEMO.itens.length)})
     AND id NOT IN (SELECT meta_modelo_item_id FROM vinculo_metas)`, DEMO.itens);
 
+  // Cargos que só existiam na demonstração, se nada mais os referencia.
+  run('cargos', `DELETE FROM cargos WHERE id IN ('cargo-fisioterapeuta-emulti', 'cargo-cardiologista')
+    AND id NOT IN (SELECT cargo_id FROM vinculos_mensais)
+    AND id NOT IN (SELECT cargo_id FROM meta_modelo_itens WHERE cargo_id IS NOT NULL)`);
   run('termo_referencia', 'DELETE FROM contract_termo_referencia WHERE id = ?', [DEMO.tr]);
   run('apostilamentos', 'DELETE FROM contract_apostilamentos WHERE id = ?', [DEMO.apostilamento]);
   run('aditivo_ficticio', 'DELETE FROM contract_aditivos WHERE id = ?', [DEMO.aditivo]);
