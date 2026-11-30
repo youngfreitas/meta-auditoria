@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { ListChecks, Pencil, Trash2 } from 'lucide-react';
 import { api } from '../../services/api';
 import type { Cargo } from '../../types';
 import { CBO_ACS } from '../../domain/acs';
@@ -10,7 +10,7 @@ import { Badge } from '../../ui/Badge';
 import { Table, Th, Td } from '../../ui/Table';
 import { FormErro, Toolbar, Vazio, norm, type TabProps } from './shared';
 
-export function CargosTab({ dados, reload, feedback, excluir, filtroInicial }: TabProps) {
+export function CargosTab({ dados, reload, feedback, excluir, filtroInicial, onMetasCargo }: TabProps) {
   const [busca, setBusca] = useState(filtroInicial ?? '');
   const [form, setForm] = useState<Partial<Cargo> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -41,6 +41,7 @@ export function CargosTab({ dados, reload, feedback, excluir, filtroInicial }: T
                 <Td className="font-mono">{c.cbo || '—'}</Td>
                 <Td>{c.is_acs === 1 ? <Badge tone="success">ACS · habilitada</Badge> : <span className="text-ink-muted">Não se aplica</span>}</Td>
                 <Td numeric>
+                  {onMetasCargo ? <IconButton icon={ListChecks} label={`Metas do cargo ${c.nome}`} size="sm" onClick={() => onMetasCargo(c)} /> : null}
                   <IconButton icon={Pencil} label={`Editar ${c.nome}`} size="sm" onClick={() => { setErro(null); setForm(c); }} />
                   <IconButton icon={Trash2} label={`Excluir ${c.nome}`} size="sm" onClick={() => excluir({ tipo: 'cargo', id: c.id, nome: c.nome })} />
                 </Td>

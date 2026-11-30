@@ -2,7 +2,9 @@ import type Database from 'better-sqlite3';
 import { createRequire } from 'module';
 import { modeloParaCompetencia } from '../../domain/planoTrabalho';
 import { isCargoAcs } from '../../domain/acs';
-import { gerarMetasDaEquipe, gerarMetasDoVinculo } from '../vinculos';
+import { gerarMetasDoVinculo } from '../vinculos';
+import { gravarSemanas } from '../semanas';
+import { semanasPadrao } from '../../domain/redistribution';
 
 type Db = Database.Database;
 
@@ -73,6 +75,8 @@ const ATIVIDADES: Record<string, string> = {
   'atendimento compartilhado': 'atuacao emulti',
   'atendimento individual': 'atuacao emulti',
   'apoio matricial, atendimento compartilhado/individual e acoes coletivas': 'atuacao emulti',
+  // eMulti: a meta mensal de reunião passou a ser individual (ligada aos cargos), como na planilha.
+  'reuniao por equipe (mensal)': 'reuniao por equipe',
 };
 const canon = (descricao: string) => ATIVIDADES[chave(descricao)] ?? chave(descricao);
 
@@ -108,11 +112,10 @@ export function aplicarPlanilhasLoteI(db: Db, dados: DadosPlanilhas = carregarDa
   const insUnidade = db.prepare(`
     INSERT OR IGNORE INTO units (id, nome, cnes, tipo_servico, situacao, lote_id, servico_plano)
     VALUES (?, ?, NULL, ?, 'ativo', ?, ?)`);
-  const insEquipe = db.prepare('INSERT OR IGNORE INTO teams (id, unit_id, nome, codigo_local, ine, tipo) VALUES (?, ?, ?, NULL, NULL, ?)');
   const insProf = db.prepare("INSERT OR IGNORE INTO professionals (id, nome_completo, situacao) VALUES (?, ?, 'ativo')");
   const insVinculo = db.prepare(`
-    INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`);
+    INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria)
+    VALUES (?, ?, ?, ?, ?, ?)`);
   const insPop = db.prepare('INSERT OR IGNORE INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by) VALUES (?, ?, ?, NULL, ?)');
   const insProducao = db.prepare(`
     INSERT INTO producoes_semanais (id, competencia_id, vinculo_meta_id, semana, quantidade, updated_by)
@@ -151,7 +154,6 @@ export function aplicarPlanilhasLoteI(db: Db, dados: DadosPlanilhas = carregarDa
       }
 
       const stats = { vinculos: 0, producaoGravada: 0, celulas: 0 };
-      const equipesDaCompetencia = new Set<string>();
       // Produção só pode ser gravada depois de todas as metas existirem.
       const pendentesProducao: { vinculoId: string; cargoId: string; servico: string; unidade: string; profissional: string; linhas: [string, (number | null)[], number | null][] }[] = [];
 
@@ -164,40 +166,38 @@ export function aplicarPlanilhasLoteI(db: Db, dados: DadosPlanilhas = carregarDa
           const profId = `prof-${slug(nome)}`;
           insProf.run(profId, nome);
 
-          // "A; SEM EQUIPE" → "A"; só "SEM EQUIPE" → sem equipe.
-          const nomeEquipe = (equipeTxt || '').split(';').map((t) => t.trim()).find((t) => t && chave(t) !== 'sem equipe') || null;
-          let teamId: string | null = null;
-          if (nomeEquipe) {
-            teamId = `team-${slug(un.aba)}-${slug(nomeEquipe)}`;
-            const tipo = ehEmulti ? 'eMulti' : chave(nomeEquipe).startsWith('esb') ? 'ESB' : 'ESF';
-            insEquipe.run(teamId, unitId, nomeEquipe, tipo);
-          }
-
           const cargoId = resolverCargo(cargoNome);
           const vinculoId = `vinc-${profId}-${compId}-${slug(un.aba)}`;
-          insVinculo.run(vinculoId, compId, profId, unitId, teamId, cargoId, ch);
+          insVinculo.run(vinculoId, compId, profId, unitId, cargoId, ch);
           const cbo = (db.prepare('SELECT cbo FROM cargos WHERE id = ?').get(cargoId) as any)?.cbo;
           if (isCargoAcs(cbo)) insPop.run(`pop-${vinculoId}`, vinculoId, compId, AUTOR); // população não informada (null)
 
           gerarMetasDoVinculo(vinculoId, compId, cargoId);
-          if (teamId && ehEmulti) equipesDaCompetencia.add(teamId);
           stats.vinculos++;
           if (producao.length) pendentesProducao.push({ vinculoId, cargoId, servico: ehEmulti ? 'EMULTI' : 'APS', unidade: un.nome, profissional: nome, linhas: producao });
         }
       }
-      for (const teamId of equipesDaCompetencia) gerarMetasDaEquipe(teamId, compId);
+      // Ordem do vínculo na unidade/cargo (alfabética) e semanas padrão da competência.
+      db.prepare(`UPDATE vinculos_mensais SET ordem = (
+          SELECT COUNT(*) + 1 FROM vinculos_mensais o JOIN professionals po ON po.id = o.professional_id
+          JOIN professionals pv ON pv.id = vinculos_mensais.professional_id
+          WHERE o.competencia_id = vinculos_mensais.competencia_id AND o.unit_id = vinculos_mensais.unit_id AND o.cargo_id = vinculos_mensais.cargo_id
+            AND (lower(po.nome_completo) < lower(pv.nome_completo) OR (lower(po.nome_completo) = lower(pv.nome_completo) AND o.id < vinculos_mensais.id)))
+        WHERE competencia_id = ?`).run(compId);
+      gravarSemanas(db, compId, semanasPadrao(comp.ano, comp.mes));
 
       // Produção semanal: cada linha da planilha cai na meta do vínculo com a mesma atividade.
       const modeloId = (db.prepare('SELECT meta_versao_id FROM competencias WHERE id = ?').get(compId) as any).meta_versao_id as string;
       const metasDoVinculo = db.prepare('SELECT id, descricao_atividade FROM vinculo_metas WHERE vinculo_id = ?');
-      const itensDoCargo = db.prepare(`SELECT * FROM meta_modelo_itens WHERE modelo_id = ? AND cargo_id = ? AND natureza = 'individual' AND (servico IS NULL OR servico = ?)`);
-      const itensDeEquipe = db.prepare(`SELECT * FROM meta_modelo_itens WHERE modelo_id = ? AND natureza = 'equipe' AND LOWER(COALESCE(tipo_equipe, '')) = 'emulti'`);
+      // Itens do plano ligados ao cargo (cargo_metas), de qualquer carga horária, para o serviço da unidade.
+      const itensDoCargo = db.prepare(`
+        SELECT i.* FROM meta_modelo_itens i JOIN cargo_metas cm ON cm.meta_modelo_item_id = i.id
+        WHERE i.modelo_id = ? AND cm.cargo_id = ? AND (i.servico IS NULL OR i.servico = ?) ORDER BY i.ordem`);
       const insMetaPessoa = db.prepare(`
-        INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade,
+        INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, meta_modelo_item_id, descricao_atividade, periodicidade,
           quantidade_referencia, meta_mensal, meta_mensal_ajustada_motivo, is_total_resumo, ordem)
-        VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 0, ?)`);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`);
       const MOTIVO_CH = 'Meta da planilha (carga horária sem modelo no plano de trabalho)';
-      const MOTIVO_EQUIPE = 'Meta de equipe lançada por pessoa, como na planilha';
 
       for (const p of pendentesProducao) {
         const metas = (metasDoVinculo.all(p.vinculoId) as any[]).map((m) => ({ id: m.id as string, canon: canon(m.descricao_atividade) }));
@@ -206,14 +206,12 @@ export function aplicarPlanilhasLoteI(db: Db, dados: DadosPlanilhas = carregarDa
           let meta = metas.find((m) => m.canon === canon(atividade));
           if (!meta) {
             // Sem linha no modelo para este vínculo: cria a meta do vínculo a partir do item de mesmo cargo/atividade
-            // (carga horária diferente) ou da meta de equipe eMulti, com a meta do mês que está na planilha.
-            const equipe = chave(atividade) === 'reuniao por equipe (mensal)';
-            const itens = (equipe ? itensDeEquipe.all(modeloId) : itensDoCargo.all(modeloId, p.cargoId, p.servico)) as any[];
-            const item = itens.find((it) => canon(it.descricao_atividade) === (equipe ? canon('Reunião por equipe') : canon(atividade)));
+            // (carga horária diferente), com a meta do mês que está na planilha.
+            const item = (itensDoCargo.all(modeloId, p.cargoId, p.servico) as any[]).find((it) => canon(it.descricao_atividade) === canon(atividade));
             if (item) {
               const id = `vm-${p.vinculoId}-${item.id}`;
               insMetaPessoa.run(id, compId, p.vinculoId, item.id, item.descricao_atividade, item.periodicidade,
-                item.quantidade_referencia, metaPlanilha ?? 0, equipe ? MOTIVO_EQUIPE : MOTIVO_CH, item.ordem);
+                item.quantidade_referencia, metaPlanilha ?? 0, MOTIVO_CH, item.ordem);
               meta = { id, canon: canon(atividade) };
               metas.push(meta);
             }
@@ -248,6 +246,7 @@ export function aplicarPlanilhasLoteI(db: Db, dados: DadosPlanilhas = carregarDa
       db.prepare(`
         INSERT INTO competencias (id, nome, ano, mes, estado, contrato_id, meta_versao_id)
         VALUES (?, ?, 2026, ?, 'aberta', ?, ?)`).run(compId, `${MESES[mes - 1]}/2026`, mes, CONTRATO_ID, modelo.id);
+      gravarSemanas(db, compId, semanasPadrao(2026, mes));
       resumo.competencias[compId] = { vinculos: 0, producaoGravada: 0, celulas: 0 };
     }
 

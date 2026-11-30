@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { rotuloPerfil } from '../../domain/permissoes';
 import { admin } from '../../services/api';
 import type { Sessao } from '../../types';
 import { Badge, Button, ConfirmDialog, Table, Td, Th } from '../../ui';
@@ -43,7 +44,7 @@ export function SessoesView() {
               <tr key={s.id}>
                 <Td>
                   <div className="text-body-strong text-ink">{s.user_nome} {s.atual ? <Badge tone="brand" icon={false}>Você</Badge> : null}</div>
-                  <div className="text-caption text-ink-muted font-mono">{s.login} · {s.perfil === 'dev' ? 'Dev' : 'Padrão'}</div>
+                  <div className="text-caption text-ink-muted font-mono">{s.login} · {rotuloPerfil(s.perfil)}</div>
                 </Td>
                 <Td className="font-mono text-caption">{s.ip || '—'}</Td>
                 <Td className="text-caption">{navegadorResumido(s.user_agent)}</Td>

@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import type { Cargo, Professional, Team, TipoCadastro, Unit, Vinculo, Competencia, Contract, User } from '../../types';
+import type { Cargo, Professional, TipoCadastro, Unit, Vinculo, Competencia, Contract, User } from '../../types';
 
 export interface CadastrosDados {
   unidades: Unit[];
-  equipes: Team[];
   cargos: Cargo[];
   profissionais: Professional[];
   vinculos: Vinculo[];
@@ -22,6 +21,10 @@ export interface TabProps {
   feedback: (msg: string) => void;
   excluir: (alvo: AlvoExclusao) => void;
   filtroInicial?: string;
+  /** Lote fixo (acompanhamento): novas unidades nascem nele e o lote não é editável. */
+  loteFixoId?: string;
+  /** Abre as metas do cargo (ligação cargo ↔ meta e metas fora do contrato). */
+  onMetasCargo?: (cargo: Cargo) => void;
 }
 
 export const norm = (s?: string | null) => (s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

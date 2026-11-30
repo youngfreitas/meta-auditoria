@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import type { NextFunction, Request, Response } from 'express';
 import { db } from './db';
+import { pode, type Perfil, type Permissao } from '../domain/permissoes';
 
 export const COOKIE_NAME = 'ma_sessao';
 export const SESSAO_HORAS = 12;
@@ -10,7 +11,7 @@ export const BLOQUEIO_MINUTOS = 15;
 export const SENHA_MIN = 8;
 const BCRYPT_COST = 12;
 
-export type Perfil = 'dev' | 'padrao';
+export type { Perfil };
 
 export interface AuthUser {
   id: string;
@@ -155,11 +156,13 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function requireDev(req: Request, res: Response, next: NextFunction) {
-  if (req.user?.perfil !== 'dev') {
-    return res.status(403).json({ error: 'Acesso restrito ao perfil dev.' });
-  }
-  next();
+export function requirePerm(permissao: Permissao) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!pode(req.user?.perfil, permissao)) {
+      return res.status(403).json({ error: 'Seu perfil não tem permissão para esta ação.' });
+    }
+    next();
+  };
 }
 
 /** Barreira simples contra CSRF (junto com SameSite): mutações precisam ser JSON. */
@@ -176,34 +179,36 @@ export function ipDoRequest(req: Request): string {
   return req.ip || req.socket.remoteAddress || '';
 }
 
-// ---------- Bootstrap do dev ----------
+// ---------- Bootstrap do operador ----------
 
-export function bootstrapDev() {
-  const existe = db.prepare("SELECT 1 FROM users WHERE perfil = 'dev' LIMIT 1").get();
+/** Cria o primeiro Operador se não houver nenhum. Lê OPERADOR_*; DEV_* continua aceito. */
+export function bootstrapOperador() {
+  const existe = db.prepare("SELECT 1 FROM users WHERE perfil = 'operador' LIMIT 1").get();
   if (existe) return;
-  const login = (process.env.DEV_LOGIN || 'dev').trim().toLowerCase();
-  const nome = (process.env.DEV_NOME || 'Desenvolvedor').trim();
-  let senha = process.env.DEV_PASSWORD;
+  const env = (a: string, b: string) => process.env[a] || process.env[b];
+  const login = (env('OPERADOR_LOGIN', 'DEV_LOGIN') || 'operador').trim().toLowerCase();
+  const nome = (env('OPERADOR_NOME', 'DEV_NOME') || 'Operador').trim();
+  let senha = env('OPERADOR_PASSWORD', 'DEV_PASSWORD');
   let gerada = false;
   if (!senha) {
     senha = gerarSenhaTemporaria();
     gerada = true;
   }
-  // Se o login já existe como padrão, promove em vez de duplicar.
+  // Se o login já existe com outro perfil, substitui em vez de duplicar.
   const dup = db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(login) as any;
   if (dup) db.prepare('DELETE FROM users WHERE id = ?').run(dup.id);
   db.prepare(
     `INSERT INTO users (id, nome, email, cargo, perfil, senha_hash, trocar_senha, unidades_autorizadas)
-     VALUES (?, ?, ?, 'Desenvolvedor', 'dev', ?, ?, '[]')`
+     VALUES (?, ?, ?, 'Operador do Sistema', 'operador', ?, ?, '[]')`
   ).run(`usr-${crypto.randomUUID()}`, nome, login, hashSenha(senha), gerada ? 1 : 0);
   if (gerada) {
     console.log('==============================================================');
-    console.log(' Usuário dev criado (senha exibida apenas desta vez):');
+    console.log(' Usuário Operador criado (senha exibida apenas desta vez):');
     console.log(`   login: ${login}`);
     console.log(`   senha: ${senha}`);
     console.log(' Será exigida a troca de senha no primeiro acesso.');
     console.log('==============================================================');
   } else {
-    console.log(`Usuário dev "${login}" criado a partir de DEV_LOGIN/DEV_PASSWORD.`);
+    console.log(`Usuário Operador "${login}" criado a partir das variáveis OPERADOR_*/DEV_*.`);
   }
 }

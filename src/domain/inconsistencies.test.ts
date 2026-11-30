@@ -9,12 +9,11 @@ test('1. Detecta profissional com sobrecarga de carga horária (> 60h)', () => {
     competenciaEstado: 'aberta',
     contracts: [],
     units: [{ id: 'u1', nome: 'UBS Centro', tipo_servico: 'Atenção Básica', situacao: 'ativo' }],
-    teams: [{ id: 't1', unit_id: 'u1', nome: 'ESF Centro', tipo: 'ESF', ine: '1234567890' }],
     cargos: [{ id: 'c1', nome: 'Médico', cbo: '225142', is_acs: 0 }],
     professionals: [{ id: 'p1', nome_completo: 'Dr. Roberto', situacao: 'ativo' }],
     vinculos: [
-      { id: 'v1', competencia_id: '2026-01', professional_id: 'p1', unit_id: 'u1', team_id: 't1', cargo_id: 'c1', carga_horaria: 40 },
-      { id: 'v2', competencia_id: '2026-01', professional_id: 'p1', unit_id: 'u1', team_id: 't1', cargo_id: 'c1', carga_horaria: 30 },
+      { id: 'v1', competencia_id: '2026-01', professional_id: 'p1', unit_id: 'u1', cargo_id: 'c1', carga_horaria: 40 },
+      { id: 'v2', competencia_id: '2026-01', professional_id: 'p1', unit_id: 'u1', cargo_id: 'c1', carga_horaria: 30 },
     ],
     acsPopulacoes: {},
     vinculoMetas: [
@@ -38,11 +37,10 @@ test('2. Detecta ACS sem população adscrita informada', () => {
     competenciaEstado: 'aberta',
     contracts: [],
     units: [{ id: 'u1', nome: 'UBS Perequê', tipo_servico: 'Atenção Básica', situacao: 'ativo' }],
-    teams: [{ id: 't1', unit_id: 'u1', nome: 'ESF Perequê', tipo: 'ESF', ine: '1234567890' }],
     cargos: [{ id: 'c-acs', nome: 'Agente Comunitário de Saúde', cbo: '515105', is_acs: 1 }],
     professionals: [{ id: 'p-acs', nome_completo: 'Luciana Santos', situacao: 'ativo' }],
     vinculos: [
-      { id: 'v-acs', competencia_id: '2026-01', professional_id: 'p-acs', unit_id: 'u1', team_id: 't1', cargo_id: 'c-acs', carga_horaria: 40 },
+      { id: 'v-acs', competencia_id: '2026-01', professional_id: 'p-acs', unit_id: 'u1', cargo_id: 'c-acs', carga_horaria: 40 },
     ],
     acsPopulacoes: { 'v-acs': null }, // não informada
     vinculoMetas: [
@@ -73,7 +71,6 @@ test('3. Detecta vínculo em cargo sem meta contratual prevista no Contrato', ()
       },
     ],
     units: [{ id: 'u-cem', nome: 'CEM', tipo_servico: 'Especializada', situacao: 'ativo' }],
-    teams: [],
     cargos: [{ id: 'c-cardio', nome: 'Médico Cardiologista', cbo: '225120', is_acs: 0 }],
     professionals: [{ id: 'p-fernanda', nome_completo: 'Dra. Fernanda Lins', situacao: 'ativo' }],
     vinculos: [
@@ -89,35 +86,6 @@ test('3. Detecta vínculo em cargo sem meta contratual prevista no Contrato', ()
   assert.ok(semMeta, 'Deve apontar que o vínculo não possui metas previstas no contrato');
   assert.equal(semMeta?.severidade, 'critica');
   assert.match(semMeta?.descricao || '', /não possui metas físicas pactuadas/);
-});
-
-test('4. Detecta equipe ESF sem Médico ou sem Enfermeiro vinculado', () => {
-  const input: DiagnosticInput = {
-    competenciaId: '2026-01',
-    competenciaNome: 'Janeiro/2026',
-    competenciaEstado: 'aberta',
-    contracts: [],
-    units: [{ id: 'u1', nome: 'UBS Maranduba', tipo_servico: 'Atenção Básica', situacao: 'ativo' }],
-    teams: [{ id: 't-esf-incompleta', unit_id: 'u1', nome: 'ESF Maranduba I', tipo: 'ESF', ine: '1234567890' }],
-    cargos: [
-      { id: 'c-tec', nome: 'Técnico de Enfermagem', cbo: '322205', is_acs: 0 },
-    ],
-    professionals: [
-      { id: 'p-tec', nome_completo: 'Joana Silva', situacao: 'ativo' },
-    ],
-    vinculos: [
-      { id: 'v-tec', competencia_id: '2026-01', professional_id: 'p-tec', unit_id: 'u1', team_id: 't-esf-incompleta', cargo_id: 'c-tec', carga_horaria: 40 },
-    ],
-    acsPopulacoes: {},
-    vinculoMetas: [],
-    producoes: {},
-  };
-
-  const res = diagnoseInconsistencies(input);
-  const semMed = res.itens.find((i) => i.id === 'inc-esf-sem-medico-t-esf-incompleta');
-  const semEnf = res.itens.find((i) => i.id === 'inc-esf-sem-enfermeiro-t-esf-incompleta');
-  assert.ok(semMed, 'Deve detectar ESF sem médico');
-  assert.ok(semEnf, 'Deve detectar ESF sem enfermeiro');
 });
 
 test('5. Detecta contrato vencido e contrato próximo do vencimento', () => {
@@ -144,7 +112,6 @@ test('5. Detecta contrato vencido e contrato próximo do vencimento', () => {
       },
     ],
     units: [],
-    teams: [],
     cargos: [],
     professionals: [],
     vinculos: [],

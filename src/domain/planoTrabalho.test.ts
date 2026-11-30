@@ -59,8 +59,8 @@ test('ACS de unidade do Lote 1 sem serviço definido é tratado como APS', () =>
   assert.equal(selecionarItensDoModelo(aditivo, { ...v, servicos: servicosAceitos(null, 'lote-2') }).length, 0);
 });
 
-test('equipe eMulti recebe as metas de eMulti, não as de APS', () => {
-  assert.deepEqual(servicosAceitos('APS', 'lote-1', 'eMulti'), ['EMULTI']);
+test('unidade do serviço eMulti recebe as metas de eMulti, não as de APS', () => {
+  assert.deepEqual(servicosAceitos('EMULTI', 'lote-1'), ['EMULTI']);
   const fisio = selecionarItensDoModelo(aditivo, { cargo_id: CARGOS.FISIO.id, carga_horaria: 30, servicos: ['EMULTI'] });
   assert.ok(fisio.length === 1 && fisio[0].servico === 'EMULTI');
 });

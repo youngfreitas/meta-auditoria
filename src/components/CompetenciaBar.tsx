@@ -1,4 +1,5 @@
-import type { Competencia, Contract } from '../types';
+import type { ReactNode } from 'react';
+import type { Competencia, Contract, ContractLot } from '../types';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Select } from '../ui/Input';
@@ -16,10 +17,14 @@ interface Props {
   /** Quando informado, mostra o contrato escolhido e o botão para trocá-lo. */
   contrato?: Contract | null;
   onTrocarContrato?: () => void;
+  /** Botões extras ao lado de "Trocar contrato". */
+  acoes?: ReactNode;
+  lote?: ContractLot | null;
+  onTrocarLote?: () => void;
 }
 
 /** Seletor de competência exibido dentro das abas (não mais no menu principal). */
-export function CompetenciaBar({ competencias, value, onChange, contrato, onTrocarContrato }: Props) {
+export function CompetenciaBar({ competencias, value, onChange, contrato, onTrocarContrato, acoes, lote, onTrocarLote }: Props) {
   const atual = competencias.find((c) => c.id === value);
   const estado = atual ? ESTADOS[atual.estado] : undefined;
   const varios = new Set(competencias.map((c) => c.contrato_id)).size > 1;
@@ -28,7 +33,7 @@ export function CompetenciaBar({ competencias, value, onChange, contrato, onTroc
       {contrato ? (
         <div className="ma-compbar__contrato">
           <div className="text-caption text-ink-muted">Contrato / convênio</div>
-          <div className="text-body-strong text-ink truncate">{contrato.titulo}</div>
+          <div className="text-body-strong text-ink truncate">{contrato.titulo}{lote ? ` · Lote ${lote.numero} (${lote.area})` : ''}</div>
         </div>
       ) : null}
       <div className="ma-compbar__acoes">
@@ -41,6 +46,8 @@ export function CompetenciaBar({ competencias, value, onChange, contrato, onTroc
           </Select>
           {estado ? <Badge tone={estado.tone} icon={estado.tone === 'neutral' ? false : undefined}>{estado.label}</Badge> : null}
         </div>
+        {acoes}
+        {onTrocarLote ? <Button variant="secondary" icon="users" onClick={onTrocarLote}>Trocar lote</Button> : null}
         {onTrocarContrato ? <Button variant="secondary" icon="file-text" onClick={onTrocarContrato}>Trocar contrato</Button> : null}
       </div>
     </div>

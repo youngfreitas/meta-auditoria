@@ -123,7 +123,7 @@ export function MetasPlanoTab({ contract, modeloId, onModelo, onAdicionar, onExc
                       <table className="w-full text-left text-xs">
                         <thead className="text-ink-muted border-b border-line">
                           <tr>
-                            <th className="p-2.5 font-semibold">Cargo / Equipe</th>
+                            <th className="p-2.5 font-semibold">Cargo</th>
                             <th className="p-2.5 font-semibold text-right">CH</th>
                             <th className="p-2.5 font-semibold">Atividade</th>
                             <th className="p-2.5 font-semibold text-right">Qtd.</th>
@@ -157,8 +157,6 @@ function LinhaMeta({ meta, onExcluir }: { meta: MetaModeloItem; onExcluir: (id: 
         <td className="p-2.5">
           {meta.cargo_nome ? (
             <span className="inline-flex items-center gap-1"><Briefcase className="w-3 h-3 text-ink-subtle" />{meta.cargo_nome}</span>
-          ) : meta.tipo_equipe ? (
-            <span className="inline-flex items-center gap-1 text-accent-ink bg-accent-soft px-2 py-0.5 rounded text-[11px] font-bold"><Users className="w-3 h-3" />Equipe {meta.tipo_equipe}</span>
           ) : (
             <span className="text-ink-muted">Serviço</span>
           )}

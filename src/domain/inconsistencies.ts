@@ -23,13 +23,6 @@ export interface DiagnosticInput {
     cnes?: string | null;
     situacao: string;
   }>;
-  teams: Array<{
-    id: string;
-    unit_id: string;
-    nome: string;
-    ine?: string | null;
-    tipo: string;
-  }>;
   cargos: Array<{
     id: string;
     nome: string;
@@ -46,7 +39,6 @@ export interface DiagnosticInput {
     competencia_id: string;
     professional_id: string;
     unit_id: string;
-    team_id?: string | null;
     cargo_id: string;
     carga_horaria: number;
     data_entrada?: string | null;
@@ -57,7 +49,6 @@ export interface DiagnosticInput {
     id: string;
     competencia_id: string;
     vinculo_id?: string | null;
-    team_id?: string | null;
     meta_modelo_item_id: string;
     descricao_atividade: string;
     quantidade_referencia: number | null;
@@ -65,6 +56,8 @@ export interface DiagnosticInput {
     meta_mensal_ajustada_motivo?: string | null;
     is_total_resumo: number;
   }>;
+  /** Quantidade de semanas da competência (padrão 4). */
+  totalSemanas?: number;
   producoes: Record<string, Record<number, number | null>>; // vinculo_meta_id -> { 1: val, 2: val, ... }
   currentDate?: string;
 }
@@ -86,7 +79,6 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
 
   const profMap = new Map(input.professionals.map((p) => [p.id, p]));
   const unitMap = new Map(input.units.map((u) => [u.id, u]));
-  const teamMap = new Map(input.teams.map((t) => [t.id, t]));
   const cargoMap = new Map(input.cargos.map((c) => [c.id, c]));
 
   // ==========================================
@@ -100,7 +92,6 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
 
     const prof = profMap.get(v.professional_id);
     const unit = unitMap.get(v.unit_id);
-    const team = v.team_id ? teamMap.get(v.team_id) : null;
     const cargo = cargoMap.get(v.cargo_id);
 
     // 1.1 Profissional inativo em vínculo ativo
@@ -118,24 +109,6 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
         unidade_nome: unit?.nome,
         acao_sugerida: 'Reative o profissional ou encerre o vínculo na competência ativa.',
         link_acao: { tab: 'cadastros', subtab: 'profissionais', filtro: prof.nome_completo },
-      });
-    }
-
-    // 1.2 Atenção Básica / ESF sem equipe vinculada
-    if (unit && unit.tipo_servico === 'Atenção Básica' && !v.team_id) {
-      itens.push({
-        id: `inc-vinc-sem-equipe-${v.id}`,
-        categoria: 'vinculos',
-        severidade: 'alta',
-        titulo: 'Profissional da Atenção Básica sem equipe designada',
-        descricao: `O profissional "${prof?.nome_completo || v.professional_id}" (${cargo?.nome || 'Cargo não identificado'}) está lotado na unidade "${unit.nome}" sem equipe de ESF/ESB/eMulti associada.`,
-        impacto_fluxo: 'Impede o envio correto de dados ao e-SUS APS e invalida a contagem de produção para financiamento federal da equipe.',
-        entidade_tipo: 'vinculo',
-        entidade_id: v.id,
-        entidade_nome: prof?.nome_completo || v.professional_id,
-        unidade_nome: unit.nome,
-        acao_sugerida: 'Associe o profissional a uma equipe da unidade no módulo de Acompanhamento ou Cadastros.',
-        link_acao: { tab: 'acompanhamento', filtro: prof?.nome_completo },
       });
     }
 
@@ -219,7 +192,7 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
   // ==========================================
   // 2. CHECAGEM DE METAS E PRODUÇÃO
   // ==========================================
-  // 2.1 Metas pactuadas no Contrato que não possuem nenhum profissional/equipe para executá-las
+  // 2.1 Metas pactuadas no Contrato que não possuem nenhum profissional para executá-las
   if (activeContract?.meta_itens) {
     const assignedMetaModelItemIds = new Set(input.vinculoMetas.map((vm) => vm.meta_modelo_item_id));
     for (const item of activeContract.meta_itens) {
@@ -247,15 +220,16 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
   for (const vm of input.vinculoMetas) {
     if (vm.is_total_resumo === 1) continue;
     const prods = input.producoes[vm.id] || {};
-    const weeksRecorded = [1, 2, 3, 4].filter((s) => prods[s] !== null && prods[s] !== undefined).length;
+    const totalSemanas = input.totalSemanas ?? 4;
+    const weeksRecorded = Array.from({ length: totalSemanas }, (_, i) => i + 1).filter((s) => prods[s] !== null && prods[s] !== undefined).length;
 
-    if (input.competenciaEstado === 'encerrada' && weeksRecorded < 4 && vm.meta_mensal > 0) {
+    if (input.competenciaEstado === 'encerrada' && weeksRecorded < totalSemanas && vm.meta_mensal > 0) {
       itens.push({
         id: `inc-meta-incompleta-${vm.id}`,
         categoria: 'metas',
         severidade: 'alta',
         titulo: 'Competência encerrada com semanas de produção em branco',
-        descricao: `A atividade "${vm.descricao_atividade}" possui apenas ${weeksRecorded} de 4 semanas preenchidas na competência encerrada.`,
+        descricao: `A atividade "${vm.descricao_atividade}" possui apenas ${weeksRecorded} de ${totalSemanas} semanas preenchidas na competência encerrada.`,
         impacto_fluxo: 'Semanas vazias em competências encerradas geram falso cumprimento ou pendência na emissão do espelho de produção oficial.',
         entidade_tipo: 'meta',
         entidade_id: vm.id,
@@ -263,102 +237,6 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
         acao_sugerida: 'Reabra a competência com justificativa formal para auditar e preencher os lançamentos faltantes.',
         link_acao: { tab: 'acompanhamento' },
       });
-    }
-  }
-
-  // ==========================================
-  // 3. CHECAGEM DE EQUIPES
-  // ==========================================
-  for (const team of input.teams) {
-    const unit = unitMap.get(team.unit_id);
-    const teamVinculos = activeVinculosThisComp.filter((v) => v.team_id === team.id);
-
-    // 3.1 Equipe sem código INE
-    if (!team.ine || team.ine.trim().length === 0) {
-      itens.push({
-        id: `inc-team-sem-ine-${team.id}`,
-        categoria: 'equipes',
-        severidade: 'alta',
-        titulo: 'Equipe de Saúde sem código INE cadastrado',
-        descricao: `A equipe "${team.nome}" (${team.tipo}) na unidade "${unit?.nome || 'Unidade'}" não possui código INE (Identificador Nacional de Equipe).`,
-        impacto_fluxo: 'Impede o repasse financeiro do Ministério da Saúde via Programa Previne Brasil / APS do Governo Federal e a vinculação no SCNES.',
-        entidade_tipo: 'equipe',
-        entidade_id: team.id,
-        entidade_nome: team.nome,
-        unidade_nome: unit?.nome,
-        acao_sugerida: 'Cadastre o número INE oficial de 10 dígitos na aba Cadastros da Rede -> Equipes.',
-        link_acao: { tab: 'cadastros', subtab: 'equipes', filtro: team.nome },
-      });
-    }
-
-    // 3.2 ESF sem médico ou sem enfermeiro
-    if (team.tipo === 'ESF') {
-      const hasMedico = teamVinculos.some((v) => {
-        const c = cargoMap.get(v.cargo_id);
-        return c && c.nome.toLowerCase().includes('médic');
-      });
-      const hasEnfermeiro = teamVinculos.some((v) => {
-        const c = cargoMap.get(v.cargo_id);
-        return c && c.nome.toLowerCase().includes('enferm') && !c.nome.toLowerCase().includes('técnico');
-      });
-
-      if (!hasMedico) {
-        itens.push({
-          id: `inc-esf-sem-medico-${team.id}`,
-          categoria: 'equipes',
-          severidade: 'critica',
-          titulo: 'Equipe ESF sem Médico vinculado na competência',
-          descricao: `A "${team.nome}" está funcionando sem profissional Médico vinculado nesta competência.`,
-          impacto_fluxo: 'Infringe a Portaria de Consolidação nº 2/2017 (PNAB) e as diretrizes do Termo de Referência do Contrato 69/2025, sujeitando o município à desabilitação da equipe.',
-          entidade_tipo: 'equipe',
-          entidade_id: team.id,
-          entidade_nome: team.nome,
-          unidade_nome: unit?.nome,
-          acao_sugerida: 'Vincule um Médico da ESF a esta equipe para a competência ativa.',
-          link_acao: { tab: 'acompanhamento' },
-        });
-      }
-
-      if (!hasEnfermeiro) {
-        itens.push({
-          id: `inc-esf-sem-enfermeiro-${team.id}`,
-          categoria: 'equipes',
-          severidade: 'critica',
-          titulo: 'Equipe ESF sem Enfermeiro vinculado na competência',
-          descricao: `A "${team.nome}" não possui Enfermeiro responsável vinculado neste mês.`,
-          impacto_fluxo: 'Inviabiliza consultas de enfermagem, coordenação de visitas de ACS e vacinação da área adscrita.',
-          entidade_tipo: 'equipe',
-          entidade_id: team.id,
-          entidade_nome: team.nome,
-          unidade_nome: unit?.nome,
-          acao_sugerida: 'Vincule um Enfermeiro da ESF a esta equipe.',
-          link_acao: { tab: 'acompanhamento' },
-        });
-      }
-    }
-
-    // 3.3 ESB sem Cirurgião Dentista
-    if (team.tipo === 'ESB') {
-      const hasDentista = teamVinculos.some((v) => {
-        const c = cargoMap.get(v.cargo_id);
-        return c && (c.nome.toLowerCase().includes('dentista') || c.nome.toLowerCase().includes('odont'));
-      });
-      if (!hasDentista) {
-        itens.push({
-          id: `inc-esb-sem-dentista-${team.id}`,
-          categoria: 'equipes',
-          severidade: 'alta',
-          titulo: 'Equipe ESB sem Cirurgião Dentista vinculado',
-          descricao: `A equipe de Saúde Bucal "${team.nome}" na unidade "${unit?.nome || 'Unidade'}" está sem Cirurgião Dentista vinculado.`,
-          impacto_fluxo: 'Compromete o cumprimento das metas odontológicas pactuadas e o credenciamento de saúde bucal.',
-          entidade_tipo: 'equipe',
-          entidade_id: team.id,
-          entidade_nome: team.nome,
-          unidade_nome: unit?.nome,
-          acao_sugerida: 'Vincule um Cirurgião Dentista da ESB a esta equipe.',
-          link_acao: { tab: 'acompanhamento' },
-        });
-      }
     }
   }
 
@@ -491,7 +369,6 @@ export function diagnoseInconsistencies(input: DiagnosticInput): Inconsistencias
     por_categoria: {
       vinculos: itens.filter((i) => i.categoria === 'vinculos').length,
       metas: itens.filter((i) => i.categoria === 'metas').length,
-      equipes: itens.filter((i) => i.categoria === 'equipes').length,
       cargos: itens.filter((i) => i.categoria === 'cargos').length,
       contratos: itens.filter((i) => i.categoria === 'contratos').length,
     },

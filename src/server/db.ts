@@ -4,6 +4,8 @@ import fs from 'fs';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { calculateMonthlyTarget } from '../domain/redistribution';
+import { executarMigracoes, USERS_DDL } from './migracoes';
+import { aplicarContratoReal } from './seeds/aplicarContratoReal';
 
 // Ensure data folder exists
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -113,16 +115,6 @@ export function initDatabase() {
       FOREIGN KEY (lote_id) REFERENCES contract_lots(id)
     );
 
-    CREATE TABLE IF NOT EXISTS teams (
-      id TEXT PRIMARY KEY,
-      unit_id TEXT NOT NULL,
-      nome TEXT NOT NULL,
-      codigo_local TEXT,
-      ine TEXT, -- 10 digits preserved with zeros, optional
-      tipo TEXT NOT NULL, -- ESF, ESB, eMulti, EMAD, Outro
-      FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE CASCADE
-    );
-
     CREATE TABLE IF NOT EXISTS cargos (
       id TEXT PRIMARY KEY,
       nome TEXT NOT NULL,
@@ -141,17 +133,16 @@ export function initDatabase() {
       competencia_id TEXT NOT NULL,
       professional_id TEXT NOT NULL,
       unit_id TEXT NOT NULL,
-      team_id TEXT,
       cargo_id TEXT NOT NULL,
       carga_horaria INTEGER NOT NULL DEFAULT 40,
       data_entrada TEXT,
       data_saida TEXT,
       version INTEGER NOT NULL DEFAULT 1,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      ordem INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (competencia_id) REFERENCES competencias(id) ON DELETE CASCADE,
       FOREIGN KEY (professional_id) REFERENCES professionals(id),
       FOREIGN KEY (unit_id) REFERENCES units(id),
-      FOREIGN KEY (team_id) REFERENCES teams(id),
       FOREIGN KEY (cargo_id) REFERENCES cargos(id)
     );
 
@@ -210,12 +201,37 @@ export function initDatabase() {
       FOREIGN KEY (cargo_id) REFERENCES cargos(id)
     );
 
+    CREATE TABLE IF NOT EXISTS metas_avulsas (
+      id TEXT PRIMARY KEY,
+      contrato_id TEXT NOT NULL,
+      lote_id TEXT NOT NULL,
+      cargo_id TEXT NOT NULL,
+      codigo TEXT,
+      descricao TEXT NOT NULL,
+      periodicidade TEXT NOT NULL CHECK(periodicidade IN ('semanal', 'mensal')),
+      quantidade_referencia INTEGER,
+      ativa INTEGER NOT NULL DEFAULT 1,
+      criado_por TEXT,
+      criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (contrato_id) REFERENCES contracts(id),
+      FOREIGN KEY (cargo_id) REFERENCES cargos(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS cargo_metas (
+      cargo_id TEXT NOT NULL,
+      meta_modelo_item_id TEXT NOT NULL,
+      PRIMARY KEY (cargo_id, meta_modelo_item_id),
+      FOREIGN KEY (cargo_id) REFERENCES cargos(id) ON DELETE CASCADE,
+      FOREIGN KEY (meta_modelo_item_id) REFERENCES meta_modelo_itens(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS vinculo_metas (
       id TEXT PRIMARY KEY,
       competencia_id TEXT NOT NULL,
-      vinculo_id TEXT, -- NULL if team goal
-      team_id TEXT,    -- NULL if individual goal, populated for team goals
-      meta_modelo_item_id TEXT NOT NULL,
+      vinculo_id TEXT,
+      meta_modelo_item_id TEXT, -- origem: item do plano de trabalho...
+      meta_avulsa_id TEXT,      -- ...ou meta fora do contrato (exatamente uma das duas)
+      team_id TEXT,             -- legado: metas de equipe arquivadas (equipes foram removidas)
       descricao_atividade TEXT NOT NULL,
       periodicidade TEXT NOT NULL,
       quantidade_referencia INTEGER,
@@ -223,17 +239,20 @@ export function initDatabase() {
       meta_mensal_ajustada_motivo TEXT,
       is_total_resumo INTEGER NOT NULL DEFAULT 0,
       ordem INTEGER NOT NULL DEFAULT 0,
+      arquivada_em TEXT,
+      arquivada_motivo TEXT,
+      CHECK ((meta_modelo_item_id IS NULL) <> (meta_avulsa_id IS NULL)),
       FOREIGN KEY (competencia_id) REFERENCES competencias(id) ON DELETE CASCADE,
       FOREIGN KEY (vinculo_id) REFERENCES vinculos_mensais(id) ON DELETE CASCADE,
-      FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE,
-      FOREIGN KEY (meta_modelo_item_id) REFERENCES meta_modelo_itens(id)
+      FOREIGN KEY (meta_modelo_item_id) REFERENCES meta_modelo_itens(id),
+      FOREIGN KEY (meta_avulsa_id) REFERENCES metas_avulsas(id)
     );
 
     CREATE TABLE IF NOT EXISTS producoes_semanais (
       id TEXT PRIMARY KEY,
       competencia_id TEXT NOT NULL,
       vinculo_meta_id TEXT NOT NULL,
-      semana INTEGER NOT NULL CHECK(semana IN (1, 2, 3, 4)),
+      semana INTEGER NOT NULL CHECK(semana >= 1),
       quantidade INTEGER, -- NULL = not informed, 0 = confirmed 0
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_by TEXT,
@@ -293,7 +312,6 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_vinculos_competencia ON vinculos_mensais(competencia_id);
     CREATE INDEX IF NOT EXISTS idx_producoes_meta ON producoes_semanais(vinculo_meta_id);
     CREATE INDEX IF NOT EXISTS idx_metas_vinculo ON vinculo_metas(vinculo_id);
-    CREATE INDEX IF NOT EXISTS idx_metas_team ON vinculo_metas(team_id);
     CREATE INDEX IF NOT EXISTS idx_audit_entidade ON audit_logs(entidade, entidade_id);
   `);
 
@@ -350,9 +368,9 @@ export function initDatabase() {
       for (const jv of janVinculos) {
         const newVinculoId = `vinc-${jv.professional_id}-2026-02-${jv.id.split('-').slice(-2, -1)[0] || '1'}`;
         db.prepare(`
-          INSERT OR IGNORE INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria)
-          VALUES (?, '2026-02', ?, ?, ?, ?, ?)
-        `).run(newVinculoId, jv.professional_id, jv.unit_id, jv.team_id, jv.cargo_id, jv.carga_horaria);
+          INSERT OR IGNORE INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria)
+          VALUES (?, '2026-02', ?, ?, ?, ?)
+        `).run(newVinculoId, jv.professional_id, jv.unit_id, jv.cargo_id, jv.carga_horaria);
 
         // Copy population if ACS
         const acsPop = db.prepare("SELECT populacao FROM acs_populacao WHERE vinculo_id = ?").get(jv.id) as any;
@@ -368,8 +386,8 @@ export function initDatabase() {
         for (const jm of janMetas) {
           const newVmId = `vm-${newVinculoId}-${jm.meta_modelo_item_id}`;
           db.prepare(`
-            INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-            VALUES (?, '2026-02', ?, NULL, ?, ?, ?, ?, ?, ?, ?)
+            INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
+            VALUES (?, '2026-02', ?, ?, ?, ?, ?, ?, ?, ?)
           `).run(newVmId, newVinculoId, jm.meta_modelo_item_id, jm.descricao_atividade, jm.periodicidade, jm.quantidade_referencia, jm.meta_mensal, jm.is_total_resumo, jm.ordem);
         }
       }
@@ -390,6 +408,8 @@ export function initDatabase() {
 
   seedInitialData();
   popularDadosContrato69();
+  aplicarContratoReal(db);
+  executarMigracoes(db, undefined, DB_PATH);
 }
 
 const META_ITENS_DDL = (name: string, ifNotExists = false) => `
@@ -567,26 +587,6 @@ function seedInitialData() {
       );
     }
 
-    // 4. Teams
-    const teamsList = [
-      { id: 'team-pereque-1', unit_id: 'unit-pereque-acu', nome: 'Equipe ESF Perequê-Açu I', local: 'EQP-01', ine: '0001423851', tipo: 'ESF' },
-      { id: 'team-pereque-esb', unit_id: 'unit-pereque-acu', nome: 'Equipe ESB Perequê-Açu', local: 'ESB-01', ine: '0001423860', tipo: 'ESB' },
-      { id: 'team-centro-1', unit_id: 'unit-centro', nome: 'Equipe ESF Centro Histórico', local: 'EQP-02', ine: '0001509123', tipo: 'ESF' },
-      { id: 'team-maranduba-1', unit_id: 'unit-maranduba', nome: 'Equipe ESF Maranduba Sul', local: 'EQP-03', ine: '0001518290', tipo: 'ESF' },
-      { id: 'team-emulti-norte', unit_id: 'unit-pereque-acu', nome: 'Equipe eMulti Norte', local: 'EMULTI-01', ine: '0001602410', tipo: 'eMulti' },
-      { id: 'team-cem-ambulatorio', unit_id: 'unit-cem', nome: 'Ambulatório de Especialidades', local: 'AMB-01', ine: '0001705120', tipo: 'Especialidades' },
-    ];
-    for (const t of teamsList) {
-      db.prepare(`INSERT INTO teams (id, unit_id, nome, codigo_local, ine, tipo) VALUES (?, ?, ?, ?, ?, ?)`).run(
-        t.id,
-        t.unit_id,
-        t.nome,
-        t.local,
-        t.ine,
-        t.tipo
-      );
-    }
-
     // 5. Meta Model
     db.prepare(`
       INSERT INTO meta_modelos (id, versao, descricao, vigencia_inicio, vigencia_fim)
@@ -630,12 +630,7 @@ function seedInitialData() {
       { id: 'item-dent-reuniao', cargo: 'cargo-dentista-esb', cod: 'ODONT-03', desc: 'Reunião de equipe', nat: 'individual', per: 'mensal', qtd: 4, resumo: 0, ordem: 3 },
     ];
 
-    // Team goal (Reunião mensal eMulti - cadastrada 1 única vez por equipe)
-    const teamItems = [
-      { id: 'item-team-reuniao-emulti', cargo: null, cod: 'EMULTI-MAT', desc: 'Reunião mensal de matriciamento eMulti', nat: 'equipe', per: 'mensal', qtd: 2, resumo: 0, ordem: 1, tipo_equipe: 'eMulti' },
-    ];
-
-    const allModelItems = [...acsItems, ...medItems, ...enfItems, ...dentItems, ...teamItems];
+    const allModelItems = [...acsItems, ...medItems, ...enfItems, ...dentItems];
     for (const item of allModelItems) {
       db.prepare(`
         INSERT INTO meta_modelo_itens (id, modelo_id, cargo_id, tipo_equipe, codigo_atividade, descricao_atividade, natureza, periodicidade, quantidade_referencia, is_total_resumo, ordem)
@@ -691,22 +686,22 @@ function seedInitialData() {
     // Dentista (Dra. Marina): UBS Perequê-Açu, 40h
     // Dra. Fernanda: Vínculo 1: UBS Perequê-Açu (20h) + Vínculo 2: CEM Especialidades (20h)
     const vinculosList = [
-      { id: 'vinc-acs-luciana-jan', comp: '2026-01', prof: 'prof-acs-luciana', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-acs', ch: 40, pop: 720 },
-      { id: 'vinc-acs-marcos-jan', comp: '2026-01', prof: 'prof-acs-marcos', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-acs', ch: 40, pop: null },
-      { id: 'vinc-acs-camila-jan', comp: '2026-01', prof: 'prof-acs-camila', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-acs', ch: 40, pop: 0 },
-      { id: 'vinc-acs-rodrigo-jan', comp: '2026-01', prof: 'prof-acs-rodrigo', unit: 'unit-centro', team: 'team-centro-1', cargo: 'cargo-acs', ch: 40, pop: 645 },
-      { id: 'vinc-med-carlos-jan', comp: '2026-01', prof: 'prof-med-carlos', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-medico-esf', ch: 40, pop: null },
-      { id: 'vinc-enf-juliana-jan', comp: '2026-01', prof: 'prof-enf-juliana', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-enfermeiro-esf', ch: 40, pop: null },
-      { id: 'vinc-dent-marina-jan', comp: '2026-01', prof: 'prof-dent-marina', unit: 'unit-pereque-acu', team: 'team-pereque-esb', cargo: 'cargo-dentista-esb', ch: 40, pop: null },
-      { id: 'vinc-fernanda-esf-jan', comp: '2026-01', prof: 'prof-med-fernanda-multi', unit: 'unit-pereque-acu', team: 'team-pereque-1', cargo: 'cargo-medico-esf', ch: 20, pop: null },
-      { id: 'vinc-fernanda-cem-jan', comp: '2026-01', prof: 'prof-med-fernanda-multi', unit: 'unit-cem', team: 'team-cem-ambulatorio', cargo: 'cargo-cardiologista', ch: 20, pop: null },
+      { id: 'vinc-acs-luciana-jan', comp: '2026-01', prof: 'prof-acs-luciana', unit: 'unit-pereque-acu', cargo: 'cargo-acs', ch: 40, pop: 720 },
+      { id: 'vinc-acs-marcos-jan', comp: '2026-01', prof: 'prof-acs-marcos', unit: 'unit-pereque-acu', cargo: 'cargo-acs', ch: 40, pop: null },
+      { id: 'vinc-acs-camila-jan', comp: '2026-01', prof: 'prof-acs-camila', unit: 'unit-pereque-acu', cargo: 'cargo-acs', ch: 40, pop: 0 },
+      { id: 'vinc-acs-rodrigo-jan', comp: '2026-01', prof: 'prof-acs-rodrigo', unit: 'unit-centro', cargo: 'cargo-acs', ch: 40, pop: 645 },
+      { id: 'vinc-med-carlos-jan', comp: '2026-01', prof: 'prof-med-carlos', unit: 'unit-pereque-acu', cargo: 'cargo-medico-esf', ch: 40, pop: null },
+      { id: 'vinc-enf-juliana-jan', comp: '2026-01', prof: 'prof-enf-juliana', unit: 'unit-pereque-acu', cargo: 'cargo-enfermeiro-esf', ch: 40, pop: null },
+      { id: 'vinc-dent-marina-jan', comp: '2026-01', prof: 'prof-dent-marina', unit: 'unit-pereque-acu', cargo: 'cargo-dentista-esb', ch: 40, pop: null },
+      { id: 'vinc-fernanda-esf-jan', comp: '2026-01', prof: 'prof-med-fernanda-multi', unit: 'unit-pereque-acu', cargo: 'cargo-medico-esf', ch: 20, pop: null },
+      { id: 'vinc-fernanda-cem-jan', comp: '2026-01', prof: 'prof-med-fernanda-multi', unit: 'unit-cem', cargo: 'cargo-cardiologista', ch: 20, pop: null },
     ];
 
     for (const v of vinculosList) {
       db.prepare(`
-        INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, team_id, cargo_id, carga_horaria)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(v.id, v.comp, v.prof, v.unit, v.team, v.cargo, v.ch);
+        INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(v.id, v.comp, v.prof, v.unit, v.cargo, v.ch);
 
       if (v.cargo === 'cargo-acs') {
         db.prepare(`
@@ -723,8 +718,8 @@ function seedInitialData() {
         const metaMensal = calculateMonthlyTarget(item.quantidade_referencia, item.periodicidade) ?? 0;
         const vmId = `vm-${v.id}-${item.id}`;
         db.prepare(`
-          INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-          VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           vmId,
           v.comp,
@@ -738,26 +733,6 @@ function seedInitialData() {
           item.ordem
         );
       }
-    }
-
-    // Attach Team Goal (Reunião eMulti) registered once for the eMulti team!
-    const emultiItem = db.prepare(`SELECT * FROM meta_modelo_itens WHERE natureza = 'equipe' LIMIT 1`).get() as any;
-    if (emultiItem) {
-      db.prepare(`
-        INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, team_id, meta_modelo_item_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-        VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        'vm-team-emulti-norte-jan',
-        '2026-01',
-        'team-emulti-norte',
-        emultiItem.id,
-        emultiItem.descricao_atividade,
-        emultiItem.periodicidade,
-        emultiItem.quantidade_referencia,
-        emultiItem.quantidade_referencia,
-        0,
-        emultiItem.ordem
-      );
     }
 
     // 9. Initial Production Data for demonstration matching prompt examples:
@@ -830,26 +805,11 @@ function seedInitialData() {
 
 const DEMO_USER_ID = /^usr-(admin|gestor|auditor|med-.+|enf-.+|dent-.+|acs-.+)$/;
 
-const USERS_DDL = (name: string) => `
-  CREATE TABLE ${name} (
-    id TEXT PRIMARY KEY,
-    nome TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE, -- login
-    cargo TEXT NOT NULL DEFAULT 'Operador do Sistema',
-    perfil TEXT NOT NULL DEFAULT 'padrao' CHECK (perfil IN ('dev', 'padrao')),
-    senha_hash TEXT NOT NULL,
-    ativo INTEGER NOT NULL DEFAULT 1,
-    trocar_senha INTEGER NOT NULL DEFAULT 0,
-    tentativas_falhas INTEGER NOT NULL DEFAULT 0,
-    bloqueado_ate TEXT,
-    ultimo_login TEXT,
-    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    unidades_autorizadas TEXT -- JSON array of unit_ids
-  )`;
+
 
 /**
  * Migração idempotente da tabela users: senha em texto puro -> senha_hash (bcrypt),
- * perfis dev|padrao. Usuários demo são removidos; usuários reais antigos viram "padrao"
+ * perfis operador|auditor|acompanhamento. Usuários demo são removidos; usuários reais antigos viram "acompanhamento"
  * com troca de senha obrigatória.
  */
 function migrateUsers() {
@@ -867,7 +827,7 @@ function migrateUsers() {
       db.exec(USERS_DDL('users_novo'));
       const ins = db.prepare(`
         INSERT OR IGNORE INTO users_novo (id, nome, email, cargo, perfil, senha_hash, trocar_senha, unidades_autorizadas)
-        VALUES (?, ?, ?, ?, 'padrao', ?, 1, ?)
+        VALUES (?, ?, ?, ?, 'acompanhamento', ?, 1, ?)
       `);
       for (const u of old) {
         if (DEMO_USER_ID.test(u.id)) continue;
