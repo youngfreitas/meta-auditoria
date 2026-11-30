@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FileSignature } from 'lucide-react';
 import { api } from '../services/api';
-import type { Cargo, Competencia, Contract, MetaPrevia, Professional, Unit } from '../types';
+import type { Cargo, Competencia, Contract, Equipe, MetaPrevia, Professional, Unit } from '../types';
 import { Button } from '../ui/Button';
 import { Input, Select } from '../ui/Input';
 import { Modal } from '../ui/Modal';
@@ -16,6 +16,7 @@ export interface VinculoEdicao {
   cargo_id: string;
   carga_horaria: number;
   acs_populacao: number | null;
+  team_id?: string | null;
 }
 
 interface Props {
@@ -26,18 +27,23 @@ interface Props {
   cargos: Cargo[];
   profissionais: Professional[];
   unidadeInicial?: string;
+  /** Equipes das unidades (o profissional pode ficar "Geral da unidade", sem equipe). */
+  equipes?: Equipe[];
+  /** Equipe já escolhida ao incluir (ex.: aberto a partir da composição de uma equipe). */
+  equipeInicial?: string;
   edicao?: VinculoEdicao;
   onClose: () => void;
   onSaved: (msg: string) => void;
 }
 
 /** Inclui um profissional no lote (ou edita o vínculo): nome, unidade, cargo, carga horária, população e situação. */
-export function ProfissionalModal({ competencia, contracts, unidades, cargos, profissionais, unidadeInicial, edicao, onClose, onSaved }: Props) {
+export function ProfissionalModal({ competencia, contracts, unidades, cargos, profissionais, unidadeInicial, equipes = [], equipeInicial, edicao, onClose, onSaved }: Props) {
   const editando = !!edicao;
   const [modo, setModo] = useState<'existente' | 'novo'>('existente');
   const [profId, setProfId] = useState(edicao?.professional_id ?? '');
   const [nome, setNome] = useState('');
   const [unitId, setUnitId] = useState(edicao?.unit_id ?? unidadeInicial ?? unidades[0]?.id ?? '');
+  const [teamId, setTeamId] = useState(edicao?.team_id ?? equipeInicial ?? '');
   const [cargoId, setCargoId] = useState(edicao?.cargo_id ?? cargos[0]?.id ?? '');
   const [ch, setCh] = useState<number>(edicao?.carga_horaria ?? 40);
   const [pop, setPop] = useState<string>(edicao?.acs_populacao != null ? String(edicao.acs_populacao) : '');
@@ -49,6 +55,7 @@ export function ProfissionalModal({ competencia, contracts, unidades, cargos, pr
   const [salvando, setSalvando] = useState(false);
   const [enquadrar, setEnquadrar] = useState(false);
 
+  const equipesDaUnidade = equipes.filter((e) => e.unit_id === unitId);
   const cargo = cargos.find((c) => c.id === cargoId);
   const isAcs = cargo ? cargo.is_acs === 1 : false;
   const ordenados = useMemo(() => [...profissionais].sort((a, b) => a.nome_completo.localeCompare(b.nome_completo, 'pt-BR')), [profissionais]);
@@ -69,6 +76,7 @@ export function ProfissionalModal({ competencia, contracts, unidades, cargos, pr
   const salvar = async () => {
     setSalvando(true); setErro(null);
     try {
+      const equipeValida = equipesDaUnidade.some((e) => e.id === teamId) ? teamId : '';
       const populacao = isAcs && pop.trim() !== '' ? Math.max(0, parseInt(pop, 10)) : null;
       let pid = edicao?.professional_id ?? profId;
       if (!editando && modo === 'novo') {
@@ -78,9 +86,9 @@ export function ProfissionalModal({ competencia, contracts, unidades, cargos, pr
         await api.createOrUpdateProfissional({ id: atual.id, nome_completo: atual.nome_completo, situacao });
       }
       if (editando) {
-        await api.updateVinculo(edicao!.vinculo_id, { unit_id: unitId, cargo_id: cargoId, carga_horaria: ch, acs_populacao: isAcs ? populacao : null });
+        await api.updateVinculo(edicao!.vinculo_id, { unit_id: unitId, cargo_id: cargoId, carga_horaria: ch, acs_populacao: isAcs ? populacao : null, team_id: equipeValida || null });
       } else {
-        await api.createVinculo({ competencia_id: competencia.id, professional_id: pid, unit_id: unitId, cargo_id: cargoId, carga_horaria: ch, acs_populacao: isAcs ? populacao : null });
+        await api.createVinculo({ competencia_id: competencia.id, professional_id: pid, unit_id: unitId, cargo_id: cargoId, carga_horaria: ch, acs_populacao: isAcs ? populacao : null, team_id: equipeValida || null });
       }
       onSaved(editando ? 'Vínculo atualizado.' : 'Profissional incluído; as metas do cargo foram carregadas.');
       onClose();
@@ -123,9 +131,15 @@ export function ProfissionalModal({ competencia, contracts, unidades, cargos, pr
               )}
             </>
           )}
-          <Select label="Unidade de saúde" required value={unitId} onChange={(e) => setUnitId(e.target.value)}>
+          <Select label="Unidade de saúde" required value={unitId} onChange={(e) => { setUnitId(e.target.value); setTeamId(''); }}>
             {unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}{u.cnes ? ` (CNES ${u.cnes})` : ''}</option>)}
           </Select>
+          {equipesDaUnidade.length > 0 ? (
+            <Select label="Equipe" hint="Cada profissional fica em uma única equipe por competência." value={equipesDaUnidade.some((e) => e.id === teamId) ? teamId : ''} onChange={(e) => setTeamId(e.target.value)}>
+              <option value="">Geral da unidade (sem equipe)</option>
+              {equipesDaUnidade.map((e) => <option key={e.id} value={e.id}>{e.nome} ({e.tipo})</option>)}
+            </Select>
+          ) : null}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select label="Cargo / CBO" required value={cargoId} onChange={(e) => setCargoId(e.target.value)}>
               {cargos.map((c) => <option key={c.id} value={c.id}>{c.nome}{c.cbo ? ` (CBO ${c.cbo})` : ''}</option>)}

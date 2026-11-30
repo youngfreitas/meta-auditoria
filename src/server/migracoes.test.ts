@@ -129,3 +129,21 @@ test('migrações 006–009: equipe vira meta individual dos cargos do serviço,
   // exatamente uma origem por meta
   assert.throws(() => db.prepare("INSERT INTO vinculo_metas (id, competencia_id, descricao_atividade, periodicidade, meta_mensal) VALUES ('x','2026-03','d','mensal',1)").run());
 });
+
+test('migração 010: cria teams e vinculos_mensais.team_id (SET NULL ao apagar a equipe) sem tocar nos vínculos existentes', () => {
+  const db = novoDb();
+  db.exec(`
+    CREATE TABLE units (id TEXT PRIMARY KEY);
+    CREATE TABLE vinculos_mensais (id TEXT PRIMARY KEY, unit_id TEXT NOT NULL);
+    INSERT INTO units VALUES ('u1'); INSERT INTO vinculos_mensais VALUES ('v1', 'u1');
+  `);
+  executarMigracoes(db, MIGRACOES.filter((m) => m.id === '010_equipes'));
+  assert.ok((db.prepare('PRAGMA table_info(vinculos_mensais)').all() as any[]).some((c) => c.name === 'team_id'));
+  assert.equal((db.prepare('SELECT team_id FROM vinculos_mensais WHERE id = ?').get('v1') as any).team_id, null);
+  db.prepare("INSERT INTO teams (id, unit_id, nome) VALUES ('t1', 'u1', 'Sumaré')").run();
+  db.prepare("UPDATE vinculos_mensais SET team_id = 't1'").run();
+  db.prepare("DELETE FROM teams WHERE id = 't1'").run();
+  assert.equal((db.prepare('SELECT team_id FROM vinculos_mensais WHERE id = ?').get('v1') as any).team_id, null);
+  // idempotente
+  executarMigracoes(db, MIGRACOES.filter((m) => m.id === '010_equipes'));
+});

@@ -17,6 +17,7 @@ import {
   ProfissionalEnquadrado,
   TipoCadastro,
   Vinculo,
+  Equipe,
   InconsistenciasResumo,
   Professional,
   Sessao,
@@ -207,6 +208,11 @@ export const api = {
   deleteApostilamento: (contratoId: string, apostilamentoId: string, _user?: Autor) =>
     request(`/api/contratos/${contratoId}/apostilamentos/${apostilamentoId}`, { method: 'DELETE', erro: 'Erro ao excluir Apostilamento' }),
 
+  getEquipes: (unitId?: string): Promise<Equipe[]> => request(`/api/equipes${qs({ unit_id: unitId })}`),
+
+  createOrUpdateEquipe: (equipe: SemAutor<Partial<Equipe>>) =>
+    request('/api/equipes', { method: 'POST', body: equipe, erro: 'Erro ao salvar equipe' }),
+
   getUnidades: (): Promise<Unit[]> => request('/api/unidades'),
 
   createOrUpdateUnidade: (unit: SemAutor<Partial<Unit>>) =>
@@ -275,13 +281,15 @@ export const api = {
     cargo_id: string;
     carga_horaria?: number;
     acs_populacao?: number | null;
+    team_id?: string | null;
   }>) => request('/api/vinculos', { method: 'POST', body: data, erro: 'Erro ao vincular profissional' }),
 
   updateVinculo: (id: string, data: SemAutor<{
-    unit_id: string;
-    cargo_id: string;
+    unit_id?: string;
+    cargo_id?: string;
     carga_horaria?: number;
     acs_populacao?: number | null;
+    team_id?: string | null;
   }>) => request(`/api/vinculos/${id}`, { method: 'PUT', body: data, erro: 'Erro ao editar vínculo' }),
 
   deleteVinculo: (vinculoId: string, _user?: Autor) =>

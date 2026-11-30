@@ -258,7 +258,31 @@ const m009Ordem: Migracao = {
   },
 };
 
-export const MIGRACOES: Migracao[] = [m004Perfis, m005Semanas, m006Arquivamento, m007CargoMetas, m008RemoverEquipes, m009Ordem];
+/**
+ * 010: equipes voltam como agrupamento organizacional da unidade (várias por unidade, ex.: "Cícero Gomes" e "Sumaré").
+ * O profissional entra na equipe pelo vínculo mensal (`team_id`); as metas continuam individuais e não dependem da equipe.
+ */
+const m010Equipes: Migracao = {
+  id: '010_equipes',
+  up: (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS teams (
+      id TEXT PRIMARY KEY,
+      unit_id TEXT NOT NULL,
+      nome TEXT NOT NULL,
+      ine TEXT,
+      tipo TEXT NOT NULL DEFAULT 'ESF',
+      codigo_local TEXT,
+      FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE CASCADE
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_teams_unit ON teams(unit_id)');
+    if (!temColuna(db, 'vinculos_mensais', 'team_id')) {
+      db.exec('ALTER TABLE vinculos_mensais ADD COLUMN team_id TEXT REFERENCES teams(id) ON DELETE SET NULL');
+    }
+    db.exec('CREATE INDEX IF NOT EXISTS idx_vinculos_team ON vinculos_mensais(team_id)');
+  },
+};
+
+export const MIGRACOES: Migracao[] = [m004Perfis, m005Semanas, m006Arquivamento, m007CargoMetas, m008RemoverEquipes, m009Ordem, m010Equipes];
 
 /** Cópia consistente do banco (VACUUM INTO) antes da primeira migração pendente. */
 function backup(db: Db, dbPath: string): string | null {

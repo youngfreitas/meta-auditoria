@@ -44,7 +44,8 @@ para i de 1 até N:   # N = semanas da competência
 - Alterar a população em um mês não afeta competências anteriores nem gera rateios automáticos indevidos.
 
 ### Cargos, metas e cadastro da rede (sem equipes)
-- **Não existem mais equipes.** Metas que eram de equipe (ex.: reunião mensal eMulti) viraram **metas individuais** dos cargos do serviço; as metas de equipe antigas ficam **arquivadas** com a produção preservada.
+- **Equipes (composição por competência):** uma unidade pode ter várias equipes (ex.: UBS Cícero Gomes com "Cícero Gomes" e "Sumaré"). Em **Acompanhamento › Equipes** cria-se/edita-se/exclui-se a equipe e, em **Profissionais**, escolhe-se quem a compõe. A composição vale por competência (usa o vínculo mensal, `vinculos_mensais.team_id`; a cópia de competência leva a equipe) e cada profissional fica em **uma** equipe por competência (a API responde 409 se tentar duas). Excluir a equipe devolve os vínculos para "Geral da unidade". A equipe é só agrupamento: as metas continuam individuais.
+- **Metas de equipe foram removidas.** Metas que eram de equipe (ex.: reunião mensal eMulti) viraram **metas individuais** dos cargos do serviço; as metas de equipe antigas ficam **arquivadas** com a produção preservada.
 - O cadastro da rede vive dentro do Acompanhamento do lote: **Unidades**, **Cargos** (com a lista "Metas do cargo") e **+ Profissional**.
 - **Metas do cargo:** o cargo carrega as metas do plano de trabalho que estiverem ligadas a ele (`cargo_metas`), ainda filtradas por serviço da unidade e carga horária, mais as **metas fora do contrato** (`metas_avulsas`, por cargo e lote, com o selo "fora do contrato"). "Aplicar alterações" mostra antes o impacto (quantos profissionais ganham ou perdem cada meta) nas competências abertas.
 - Incluir profissional ou trocar o cargo mostra as metas que serão carregadas; metas que deixam de valer são **arquivadas, nunca apagadas**.

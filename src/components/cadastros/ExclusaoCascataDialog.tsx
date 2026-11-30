@@ -8,7 +8,7 @@ import type { ImpactoExclusao } from '../../types';
 import type { AlvoExclusao } from './shared';
 import { FormErro } from './shared';
 
-const ROTULO: Record<string, string> = { unidade: 'a unidade', cargo: 'o cargo', profissional: 'o profissional' };
+const ROTULO: Record<string, string> = { unidade: 'a unidade', equipe: 'a equipe', cargo: 'o cargo', profissional: 'o profissional' };
 
 function linhas(tipo: string, i: ImpactoExclusao): { n: number; texto: string }[] {
   const todas = [
@@ -64,12 +64,20 @@ export function ExclusaoCascataDialog({ alvo, onClose, onDone }: Props) {
       {impacto && !impacto.bloqueado ? (
         <>
           <div>
+            {alvo.tipo === 'equipe' ? (
+              <p className="text-body text-ink">
+                {impacto.vinculos > 0
+                  ? <><strong>{impacto.vinculos}</strong> vínculo(s) mensais deixam de ter equipe e voltam para "Geral da unidade". Os vínculos, as metas e a produção são mantidos.</>
+                  : 'Nenhum profissional está nesta equipe.'}
+              </p>
+            ) : (<>
             <p className="text-body-strong text-ink mb-2">Esta ação é permanente e remove também:</p>
             {itens.length ? (
               <ul className="list-disc pl-5 text-body text-ink space-y-1">
                 {itens.map((l) => <li key={l.texto}><strong>{l.n}</strong> {l.texto}</li>)}
               </ul>
             ) : <p className="text-body text-ink-muted">Nenhum dado dependente.</p>}
+            </>)}
           </div>
           <Input label={<>Digite <strong>{alvo.nome}</strong> para confirmar</>} value={confirmacao} autoComplete="off"
             onChange={(e) => setConfirmacao(e.target.value)} />

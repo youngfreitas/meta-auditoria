@@ -88,6 +88,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
   const getCategoryBadge = (cat: InconsistenciaCategoria) => {
     const map: Record<InconsistenciaCategoria, { label: string; icon: any }> = {
       vinculos: { label: 'Vínculos & RH', icon: Users },
+      equipes: { label: 'Equipes', icon: Users },
       metas: { label: 'Metas Contratuais', icon: Target },
       cargos: { label: 'Cargos & CBO', icon: Briefcase },
       contratos: { label: 'Contratos & Aditivos', icon: FileText },
@@ -277,6 +278,7 @@ export const InconsistenciasView: React.FC<InconsistenciasViewProps> = ({
           {[
             { id: 'todas', label: 'Todas as Categorias', count: resumo?.total },
             { id: 'vinculos', label: 'Vínculos & RH', count: resumo?.por_categoria.vinculos },
+            { id: 'equipes', label: 'Equipes', count: resumo?.por_categoria.equipes },
             { id: 'metas', label: 'Metas Contratuais', count: resumo?.por_categoria.metas },
             { id: 'cargos', label: 'Cargos & CBO', count: resumo?.por_categoria.cargos },
             { id: 'contratos', label: 'Contratos & Aditivos', count: resumo?.por_categoria.contratos },

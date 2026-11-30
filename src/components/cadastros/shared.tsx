@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import type { Cargo, Professional, TipoCadastro, Unit, Vinculo, Competencia, Contract, User } from '../../types';
+import type { Cargo, Equipe, Professional, TipoCadastro, Unit, Vinculo, Competencia, Contract, User } from '../../types';
 
 export interface CadastrosDados {
   unidades: Unit[];
+  equipes: Equipe[];
   cargos: Cargo[];
   profissionais: Professional[];
   vinculos: Vinculo[];
@@ -25,6 +26,8 @@ export interface TabProps {
   loteFixoId?: string;
   /** Abre as metas do cargo (ligação cargo ↔ meta e metas fora do contrato). */
   onMetasCargo?: (cargo: Cargo) => void;
+  /** Abre a lista de equipes filtrada por uma unidade. */
+  onEquipesDaUnidade?: (unit: Unit) => void;
 }
 
 export const norm = (s?: string | null) => (s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

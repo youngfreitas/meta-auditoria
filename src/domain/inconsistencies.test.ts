@@ -127,3 +127,31 @@ test('5. Detecta contrato vencido e contrato próximo do vencimento', () => {
   assert.ok(vencido, 'Deve detectar contrato vencido');
   assert.ok(vencendo, 'Deve detectar contrato vencendo em menos de 60 dias');
 });
+
+test('Detecta profissional em duas equipes na mesma competência (categoria equipes)', () => {
+  const input: DiagnosticInput = {
+    competenciaId: '2026-03',
+    competenciaNome: 'Março/2026',
+    competenciaEstado: 'aberta',
+    contracts: [],
+    units: [{ id: 'u1', nome: 'UBS Cícero Gomes', tipo_servico: 'Atenção Básica', situacao: 'ativo' }],
+    cargos: [{ id: 'c1', nome: 'Enfermeiro', cbo: '223505', is_acs: 0 }],
+    professionals: [{ id: 'p1', nome_completo: 'Ana', situacao: 'ativo' }, { id: 'p2', nome_completo: 'Bia', situacao: 'ativo' }],
+    teams: [{ id: 't1', nome: 'Cícero Gomes' }, { id: 't2', nome: 'Sumaré' }],
+    vinculos: [
+      { id: 'v1', competencia_id: '2026-03', professional_id: 'p1', unit_id: 'u1', cargo_id: 'c1', carga_horaria: 20, team_id: 't1' },
+      { id: 'v2', competencia_id: '2026-03', professional_id: 'p1', unit_id: 'u1', cargo_id: 'c1', carga_horaria: 20, team_id: 't2' },
+      { id: 'v3', competencia_id: '2026-03', professional_id: 'p2', unit_id: 'u1', cargo_id: 'c1', carga_horaria: 20, team_id: 't1' },
+    ],
+    acsPopulacoes: {},
+    vinculoMetas: [],
+    producoes: {},
+  };
+  const res = diagnoseInconsistencies(input);
+  const dup = res.itens.filter((i) => i.categoria === 'equipes');
+  assert.equal(dup.length, 1, 'só Ana está em duas equipes');
+  assert.equal(dup[0].entidade_id, 'p1');
+  assert.match(dup[0].descricao, /Cícero Gomes, Sumaré/);
+  assert.equal(dup[0].link_acao?.subtab, 'equipes');
+  assert.equal(res.por_categoria.equipes, 1);
+});

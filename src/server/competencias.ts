@@ -23,8 +23,8 @@ export function copiarConfiguracao(sourceId: string, targetId: string): { copiad
   for (const v of vinculos) {
     const novoId = `vinc-${crypto.createHash('sha1').update(v.id).digest('hex').slice(0, 10)}-${targetId}`;
     if (db.prepare('SELECT 1 FROM vinculos_mensais WHERE id = ?').get(novoId)) continue;
-    db.prepare(`INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria, data_entrada, data_saida, ordem)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(novoId, targetId, v.professional_id, v.unit_id, v.cargo_id, v.carga_horaria, v.data_entrada, v.data_saida, v.ordem ?? 0);
+    db.prepare(`INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria, data_entrada, data_saida, ordem, team_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(novoId, targetId, v.professional_id, v.unit_id, v.cargo_id, v.carga_horaria, v.data_entrada, v.data_saida, v.ordem ?? 0, v.team_id ?? null);
 
     const cargo = db.prepare('SELECT cbo FROM cargos WHERE id = ?').get(v.cargo_id) as any;
     const pop = isCargoAcs(cargo?.cbo) ? db.prepare('SELECT populacao FROM acs_populacao WHERE vinculo_id = ?').get(v.id) as any : undefined;
