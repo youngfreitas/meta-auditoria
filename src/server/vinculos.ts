@@ -55,32 +55,48 @@ export function previaMetasDoVinculo(competenciaId: string, unitId: string, carg
   return u ? metasDoCargo(competenciaId, cargoId, u, cargaHoraria) : [];
 }
 
-/** Insere (ou reativa, se estiverem arquivadas) as metas do vínculo conforme o cargo atual. */
-export function gerarMetasDoVinculo(vinculoId: string, competenciaId: string, cargoId?: string) {
-  const v = db.prepare(`
-    SELECT v.cargo_id, v.carga_horaria, v.unit_id FROM vinculos_mensais v WHERE v.id = ?
-  `).get(vinculoId) as any;
-  if (!v) return;
-  const metas = previaMetasDoVinculo(competenciaId, v.unit_id, cargoId ?? v.cargo_id, v.carga_horaria);
+export interface DiffMetas {
+  ganhas: MetaPrevia[];
+  perdidas: { id: string; descricao: string; ref_id: string }[];
+}
+
+/** Compara as metas ativas do vínculo com as que o cargo/unidade/carga atuais geram (sem gravar). */
+export function diffMetasDoVinculo(vinculoId: string, competenciaId: string): DiffMetas {
+  const v = db.prepare('SELECT cargo_id, carga_horaria, unit_id FROM vinculos_mensais WHERE id = ?').get(vinculoId) as any;
+  if (!v) return { ganhas: [], perdidas: [] };
+  const desejadas = previaMetasDoVinculo(competenciaId, v.unit_id, v.cargo_id, v.carga_horaria);
+  const ativas = db.prepare(`SELECT id, descricao_atividade, COALESCE(meta_modelo_item_id, meta_avulsa_id) AS ref_id
+    FROM vinculo_metas WHERE vinculo_id = ? AND arquivada_em IS NULL`).all(vinculoId) as any[];
+  const refsAtivas = new Set(ativas.map((a) => a.ref_id));
+  const refsDesejadas = new Set(desejadas.map((d) => d.ref_id));
+  return {
+    ganhas: desejadas.filter((d) => !refsAtivas.has(d.ref_id)),
+    perdidas: ativas.filter((a) => !refsDesejadas.has(a.ref_id)).map((a) => ({ id: a.id, descricao: a.descricao_atividade, ref_id: a.ref_id })),
+  };
+}
+
+/**
+ * Deixa as metas do vínculo iguais às que o cargo gera: as que deixaram de valer são ARQUIVADAS (a produção
+ * lançada fica preservada) e as novas são criadas ou reativadas (se já existiam arquivadas).
+ */
+export function gerarMetasDoVinculo(vinculoId: string, competenciaId: string, _cargoId?: string, motivo = 'alteracao_vinculo'): DiffMetas {
+  const diff = diffMetasDoVinculo(vinculoId, competenciaId);
+  const arq = db.prepare('UPDATE vinculo_metas SET arquivada_em = CURRENT_TIMESTAMP, arquivada_motivo = ? WHERE id = ?');
+  for (const p of diff.perdidas) arq.run(motivo, p.id);
+  const existente = db.prepare('SELECT id FROM vinculo_metas WHERE vinculo_id = ? AND (meta_modelo_item_id = ? OR meta_avulsa_id = ?)');
+  const reativar = db.prepare('UPDATE vinculo_metas SET arquivada_em = NULL, arquivada_motivo = NULL, ordem = ? WHERE id = ?');
   const ins = db.prepare(`
-    INSERT OR IGNORE INTO vinculo_metas (id, competencia_id, vinculo_id, meta_modelo_item_id, meta_avulsa_id, descricao_atividade, periodicidade,
+    INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, meta_modelo_item_id, meta_avulsa_id, descricao_atividade, periodicidade,
       quantidade_referencia, meta_mensal, is_total_resumo, ordem)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  const reativar = db.prepare('UPDATE vinculo_metas SET arquivada_em = NULL, arquivada_motivo = NULL WHERE id = ?');
-  for (const m of metas) {
-    const id = `vm-${vinculoId}-${m.ref_id}`;
-    ins.run(id, competenciaId, vinculoId, m.origem === 'plano' ? m.ref_id : null, m.origem === 'avulsa' ? m.ref_id : null,
+  for (const m of diff.ganhas) {
+    const ex = existente.get(vinculoId, m.ref_id, m.ref_id) as { id: string } | undefined;
+    if (ex) { reativar.run(m.ordem, ex.id); continue; }
+    ins.run(`vm-${vinculoId}-${m.ref_id}`, competenciaId, vinculoId, m.origem === 'plano' ? m.ref_id : null, m.origem === 'avulsa' ? m.ref_id : null,
       m.descricao, m.periodicidade, m.quantidade_referencia, m.meta_mensal, m.is_total_resumo, m.ordem);
-    reativar.run(id);
   }
-}
-
-/** Arquiva (sem apagar) as metas ativas do vínculo que não estão em `manter` (ids de vinculo_metas). */
-export function arquivarMetasDoVinculo(vinculoId: string, motivo: string, manter: Set<string> = new Set()) {
-  const ativas = db.prepare('SELECT id FROM vinculo_metas WHERE vinculo_id = ? AND arquivada_em IS NULL').all(vinculoId) as { id: string }[];
-  const arq = db.prepare('UPDATE vinculo_metas SET arquivada_em = CURRENT_TIMESTAMP, arquivada_motivo = ? WHERE id = ?');
-  for (const m of ativas) if (!manter.has(m.id)) arq.run(motivo, m.id);
+  return diff;
 }
 
 export function limparPopulacao(valor: unknown): number | null {

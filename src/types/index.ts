@@ -342,7 +342,8 @@ export interface AtividadeCalculada {
   id: string;
   competencia_id: string;
   vinculo_id?: string | null;
-  meta_modelo_item_id: string;
+  meta_modelo_item_id: string | null;
+  meta_avulsa_id?: string | null;
   descricao_atividade: string;
   periodicidade: 'semanal' | 'mensal';
   quantidade_referencia: number | null;
@@ -464,4 +465,47 @@ export interface VisaoContrato {
   vigencia_inicio: string; vigencia_fim: string; status_vigencia?: string; valor_global?: number; valor_mensal?: number;
   aditivos: number; apostilamentos: number; enquadrados: number; unidades: number;
   competencias: VisaoCompetencia[];
+}
+
+// ---- Metas do cargo ----
+export interface MetaPlanoDoCargo {
+  id: string;
+  codigo_atividade: string;
+  descricao_atividade: string;
+  servico: string | null;
+  carga_horaria_ref: number | null;
+  periodicidade: 'semanal' | 'mensal';
+  quantidade_referencia: number | null;
+  cargo_original: string | null;
+  cargo_original_nome: string | null;
+  ligado: number;
+}
+export interface MetaAvulsa {
+  id?: string;
+  codigo?: string | null;
+  descricao: string;
+  periodicidade: 'semanal' | 'mensal';
+  quantidade_referencia: number | string | null;
+}
+export interface MetasDoCargo {
+  modelo_id: string | null;
+  modelos: { id: string; versao: string; descricao?: string | null }[];
+  plano: MetaPlanoDoCargo[];
+  avulsas: MetaAvulsa[];
+}
+export interface ImpactoMetasCargo {
+  vinculos_considerados: number;
+  vinculos_afetados: number;
+  competencias: number;
+  impacto: { descricao: string; ganham: number; perdem: number }[];
+  aplicado: boolean;
+}
+export interface MetaPrevia {
+  origem: 'plano' | 'avulsa';
+  ref_id: string;
+  codigo: string | null;
+  descricao: string;
+  periodicidade: string;
+  quantidade_referencia: number | null;
+  meta_mensal: number;
 }

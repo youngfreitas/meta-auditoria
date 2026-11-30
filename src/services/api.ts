@@ -1,5 +1,9 @@
 import {
   UserPerfil,
+  MetasDoCargo,
+  MetaAvulsa,
+  ImpactoMetasCargo,
+  MetaPrevia,
   AuditFiltro,
   AuditoriaPagina,
   Cargo,
@@ -208,6 +212,17 @@ export const api = {
 
 
   getCargos: (): Promise<Cargo[]> => request('/api/cargos'),
+
+  getMetasDoCargo: (cargoId: string, contratoId: string, loteId: string, modeloId?: string): Promise<MetasDoCargo> =>
+    request(`/api/cargos/${cargoId}/metas?contrato_id=${encodeURIComponent(contratoId)}&lote_id=${encodeURIComponent(loteId)}${modeloId ? `&modelo_id=${encodeURIComponent(modeloId)}` : ''}`),
+
+  salvarMetasDoCargo: (cargoId: string, body: {
+    contrato_id: string; lote_id: string; modelo_id: string; item_ids: string[]; avulsas: MetaAvulsa[]; simular?: boolean;
+  }): Promise<ImpactoMetasCargo> =>
+    request(`/api/cargos/${cargoId}/metas`, { method: 'PUT', body, erro: 'Erro ao salvar as metas do cargo' }),
+
+  getPreviaMetas: (p: { competencia_id: string; unit_id: string; cargo_id: string; carga_horaria: number; vinculo_id?: string }): Promise<{ metas: MetaPrevia[]; arquivadas: { descricao: string }[] }> =>
+    request(`/api/vinculos/previa-metas?${new URLSearchParams({ ...p, carga_horaria: String(p.carga_horaria) } as Record<string, string>).toString()}`),
 
   salvarCargo: (cargo: { id?: string; nome: string; cbo: string }) =>
     request('/api/cargos', { method: 'POST', body: cargo, erro: 'Erro ao salvar cargo' }),

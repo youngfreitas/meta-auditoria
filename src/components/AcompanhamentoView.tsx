@@ -28,7 +28,9 @@ import {
 } from '../types';
 import { api } from '../services/api';
 import { AjusteMetaModal } from './AjusteMetaModal';
-import { VincularProfissionalModal } from './VincularProfissionalModal';
+import { ProfissionalModal, type VinculoEdicao } from './ProfissionalModal';
+import { UnidadesModal, CargosModal } from './RedeModais';
+import { useAuth } from '../auth/AuthContext';
 
 interface AcompanhamentoViewProps {
   competencia: Competencia;
@@ -57,7 +59,12 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   const [savingStatus, setSavingStatus] = useState<string | null>(null);
 
   // Vincular Modal State
-  const [showVincularModal, setShowVincularModal] = useState<boolean>(false);
+  const { pode } = useAuth();
+  const podeRede = pode('cadastro.rede') && !(competencia.estado === 'encerrada');
+  const contratoAtual = contracts.find((c) => c.id === competencia.contrato_id) ?? null;
+  const [profModal, setProfModal] = useState<{ edicao?: VinculoEdicao } | null>(null);
+  const [showUnidades, setShowUnidades] = useState(false);
+  const [showCargos, setShowCargos] = useState(false);
   const [auxData, setAuxData] = useState<{
     professionals: Professional[];
     units: Unit[];
@@ -252,7 +259,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
     fetchQuadro();
   };
 
-  const handleOpenVincularModal = async () => {
+  const abrirProfissionalModal = async (edicao?: VinculoEdicao) => {
     try {
       const [p, u, c] = await Promise.all([
         api.getProfissionais(),
@@ -260,7 +267,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         api.getCargos(),
       ]);
       setAuxData({ professionals: p, units: u, cargos: c });
-      setShowVincularModal(true);
+      setProfModal({ edicao });
     } catch (err) {
       console.error(err);
     }
@@ -302,14 +309,18 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                 {savingStatus}
               </span>
             )}
-            {!isReadOnly && (
-              <button
-                onClick={handleOpenVincularModal}
-                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-primary shadow-sm transition"
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>+ Vincular Profissional</span>
-              </button>
+            {podeRede && (
+              <>
+                <button onClick={() => setShowUnidades(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Unidades</button>
+                <button onClick={() => setShowCargos(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Cargos</button>
+                <button
+                  onClick={() => abrirProfissionalModal()}
+                  className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-primary shadow-sm transition"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>+ Profissional</span>
+                </button>
+              </>
             )}
             <button
               onClick={fetchQuadro}
@@ -572,6 +583,15 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                   <span className="text-xs font-normal text-ink-muted">
                                     ({prof.carga_horaria}h semanais)
                                   </span>
+                                  {podeRede && (
+                                    <button
+                                      type="button"
+                                      onClick={() => abrirProfissionalModal({ vinculo_id: prof.vinculo_id, professional_id: prof.professional_id, nome: prof.nome_completo, unit_id: unidade.id, cargo_id: cargo.cargo_id, carga_horaria: prof.carga_horaria, acs_populacao: prof.acs_populacao })}
+                                      className="text-[11px] font-semibold text-accent-ink hover:underline"
+                                    >
+                                      Editar
+                                    </button>
+                                  )}
                                 </h5>
                               </div>
 
@@ -670,6 +690,11 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     <td className="p-2.5 text-ink">
                                       <div className="flex items-center gap-1.5">
                                         <span>{atv.descricao_atividade}</span>
+                                        {atv.meta_avulsa_id && (
+                                          <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-warning-soft text-warning border border-warning/30">
+                                            fora do contrato
+                                          </span>
+                                        )}
                                         {isSummary && (
                                           <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-sunken text-ink border border-line">
                                             Resumo
@@ -686,7 +711,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     <td className="p-2 text-center font-bold text-accent-ink">
                                       <div className="flex items-center justify-center gap-1">
                                         <span>{atv.meta_mensal}</span>
-                                        {!isReadOnly && !isSummary && (
+                                        {!isReadOnly && !isSummary && pode('meta.ajustar') && (
                                           <button
                                             onClick={() => setAjusteModalAtividade({ atividade: atv, profissionalNome: prof.nome_completo })}
                                             title="Ajustar meta mensal com justificativa"
@@ -856,22 +881,28 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
       )}
 
       {/* Vincular Profissional Modal */}
-      {showVincularModal && (
-        <VincularProfissionalModal
-          isOpen={showVincularModal}
-          onClose={() => setShowVincularModal(false)}
-          initialCompetenciaId={competencia.id}
-          competencias={competencias.length > 0 ? competencias : [competencia]}
-          professionals={auxData.professionals}
-          units={auxData.units}
+      {profModal && contratoAtual && (
+        <ProfissionalModal
+          competencia={competencia}
+          contracts={contracts}
+          unidades={auxData.units.filter((u) => u.lote_id === lote.id && u.situacao === 'ativo')}
           cargos={auxData.cargos}
-          currentUser={currentUser}
-          onSuccess={() => {
-            setSavingStatus('Profissional vinculado com sucesso!');
+          profissionais={auxData.professionals}
+          unidadeInicial={selectedUnidade || undefined}
+          edicao={profModal.edicao}
+          onClose={() => setProfModal(null)}
+          onSaved={(msg) => {
+            setSavingStatus(msg);
             setTimeout(() => setSavingStatus(null), 3000);
             fetchQuadro();
           }}
         />
+      )}
+      {showUnidades && contratoAtual && (
+        <UnidadesModal contrato={contratoAtual} lote={lote} contracts={contracts} onClose={() => setShowUnidades(false)} onChanged={fetchQuadro} />
+      )}
+      {showCargos && contratoAtual && (
+        <CargosModal contrato={contratoAtual} lote={lote} contracts={contracts} onClose={() => setShowCargos(false)} onChanged={fetchQuadro} />
       )}
     </div>
   );

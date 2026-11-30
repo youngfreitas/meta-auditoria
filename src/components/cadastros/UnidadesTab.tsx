@@ -10,7 +10,7 @@ import { Table, Th, Td } from '../../ui/Table';
 import { SERVICOS_PLANO } from '../../domain/planoTrabalho';
 import { FormErro, Toolbar, Vazio, norm, type TabProps } from './shared';
 
-export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtroInicial }: TabProps) {
+export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtroInicial, loteFixoId }: TabProps) {
   const [busca, setBusca] = useState(filtroInicial ?? '');
   const [form, setForm] = useState<Partial<Unit> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtr
     <>
       <Toolbar>
         <Input aria-label="Buscar unidade" icon="search" placeholder="Buscar por nome ou CNES…" value={busca} onChange={(e) => setBusca(e.target.value)} fieldClassName="flex-1 min-w-[220px] max-w-sm" />
-        <Button icon="plus" onClick={() => { setErro(null); setForm({ situacao: 'ativo', lote_id: lotes[0]?.id, tipo_servico: 'Atenção Básica' }); }}>Nova unidade</Button>
+        <Button icon="plus" onClick={() => { setErro(null); setForm({ situacao: 'ativo', lote_id: loteFixoId ?? lotes[0]?.id, tipo_servico: 'Atenção Básica' }); }}>Nova unidade</Button>
       </Toolbar>
       {lista.length === 0 ? <Vazio>Nenhuma unidade encontrada.</Vazio> : (
         <Table>
@@ -58,7 +58,7 @@ export function UnidadesTab({ dados, contracts, reload, feedback, excluir, filtr
           <form id="form-unidade" onSubmit={salvar} className="flex flex-col gap-4">
             <Input label="Nome do estabelecimento" required value={form.nome ?? ''} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
             <Input label="CNES (7 dígitos, opcional)" maxLength={7} className="font-mono" value={form.cnes ?? ''} onChange={(e) => setForm({ ...form, cnes: e.target.value })} />
-            <Select label="Lote contratual" value={form.lote_id ?? ''} onChange={(e) => setForm({ ...form, lote_id: e.target.value })}>
+            <Select label="Lote contratual" disabled={!!loteFixoId} value={form.lote_id ?? ''} onChange={(e) => setForm({ ...form, lote_id: e.target.value })}>
               {lotes.map((l) => <option key={l.id} value={l.id}>Lote {l.numero} · {l.area} ({l.contrato})</option>)}
             </Select>
             <Select label="Serviço do plano de trabalho (define as metas dos vínculos)" value={form.servico_plano ?? ''} onChange={(e) => setForm({ ...form, servico_plano: e.target.value || null })}>
