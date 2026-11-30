@@ -12,6 +12,7 @@ import { AcompanhamentoView } from './components/AcompanhamentoView';
 import { VisaoGeralView } from './components/VisaoGeralView';
 import { ContratosView } from './components/ContratosView';
 import { CompetenciaBar } from './components/CompetenciaBar';
+import { SelecionarLote } from './components/SelecionarLote';
 import { SelecionarContrato } from './components/SelecionarContrato';
 import { CadastrosView } from './components/CadastrosView';
 import { ImportExportView } from './components/ImportExportView';
@@ -47,6 +48,9 @@ function AuthGate() {
   return <Shell />;
 }
 
+function lerSalvo(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
+function salvar(k: string, v: string | null) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch {} }
+
 function Shell() {
   const { user: currentUser, pode } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('acompanhamento');
@@ -55,7 +59,13 @@ function Shell() {
   const [competencias, setCompetencias] = useState<Competencia[]>([]);
   const [selectedCompetenciaId, setSelectedCompetenciaId] = useState<string>('2026-01');
   // Acompanhamento só carrega profissionais depois de escolher o contrato/convênio.
-  const [selectedContratoId, setSelectedContratoId] = useState<string | null>(null);
+  const [selectedContratoId, setSelectedContratoIdRaw] = useState<string | null>(() => lerSalvo('ma_contrato'));
+  const [selectedLoteId, setSelectedLoteIdRaw] = useState<string | null>(() => lerSalvo('ma_lote'));
+  const setSelectedContratoId = (id: string | null) => {
+    setSelectedContratoIdRaw(id); salvar('ma_contrato', id);
+    if (id !== selectedContratoId) { setSelectedLoteIdRaw(null); salvar('ma_lote', null); }
+  };
+  const setSelectedLoteId = (id: string | null) => { setSelectedLoteIdRaw(id); salvar('ma_lote', id); };
   const [menuAberto, setMenuAberto] = useState<boolean>(false);
   const [showTrocarSenha, setShowTrocarSenha] = useState<boolean>(false);
   const [contracts, setContracts] = useState<Contract[]>([]);
@@ -136,6 +146,7 @@ function Shell() {
 
   const selectedCompetencia = competencias.find((c) => c.id === selectedCompetenciaId) || competencias[0];
   const selectedContrato = contracts.find((c) => c.id === selectedContratoId) || null;
+  const selectedLote = selectedContrato?.lots?.find((l) => l.id === selectedLoteId) || null;
   const competenciasDoContrato = competencias.filter((c) => c.contrato_id === selectedContratoId);
 
   const escolherContrato = (c: Contract) => {
@@ -215,6 +226,9 @@ function Shell() {
             {activeTab === 'acompanhamento' && (
               !selectedContrato ? (
                 <SelecionarContrato contracts={contracts} competencias={competencias} onSelect={escolherContrato} />
+              ) : !selectedLote ? (
+                <SelecionarLote contrato={selectedContrato} competenciaId={selectedCompetencia.id}
+                  onSelect={(l) => setSelectedLoteId(l.id)} onTrocarContrato={() => setSelectedContratoId(null)} />
               ) : (
                 <div className="flex flex-col gap-6">
                   <CompetenciaBar
@@ -223,11 +237,14 @@ function Shell() {
                     onChange={setSelectedCompetenciaId}
                     contrato={selectedContrato}
                     onTrocarContrato={() => setSelectedContratoId(null)}
+                    lote={selectedLote}
+                    onTrocarLote={() => setSelectedLoteId(null)}
                     acoes={pode('cadastro.rede') ? <Button variant="secondary" onClick={() => handleNavigateTab('cadastros')}>Cadastros da rede</Button> : null}
                   />
                   <AcompanhamentoView
                     competencia={selectedCompetencia}
                     competencias={competencias}
+                    lote={selectedLote}
                     currentUser={currentUser}
                     contracts={contracts}
                     inconsistenciasResumo={inconsistenciasResumo}
