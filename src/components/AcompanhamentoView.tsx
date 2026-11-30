@@ -28,6 +28,8 @@ import {
   InconsistenciasResumo,
 } from '../types';
 import { api } from '../services/api';
+import { situacaoAtividade, ROTULO_SITUACAO, type SituacaoAtividade } from '../domain/situacao';
+import { Badge } from '../ui/Badge';
 import { AjusteMetaModal } from './AjusteMetaModal';
 import { ProfissionalModal, type VinculoEdicao } from './ProfissionalModal';
 import { UnidadesModal, CargosModal, EquipesModal } from './RedeModais';
@@ -683,6 +685,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                 <th className="p-2 text-center font-bold bg-line/60 min-w-[75px]">Prod. Mensal</th>
                                 <th className="p-2 text-center font-bold min-w-[75px]">Falta Cumprir</th>
                                 <th className="p-2 text-center font-bold min-w-[120px]">Cumprimento</th>
+                                <th className="p-2 text-center font-bold min-w-[120px]">Situação</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-line bg-surface">
@@ -805,6 +808,11 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                         <span className="text-ink-subtle text-xs">-</span>
                                       )}
                                     </td>
+
+                                    {/* Situação (como nas planilhas) */}
+                                    <td className="p-2 text-center">
+                                      <SituacaoBadge atv={atv} />
+                                    </td>
                                   </tr>
                                 );
                               })}
@@ -851,6 +859,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     <div className="text-[11px] text-ink-muted">
                                       Meta S{mobileWeek}: <span className="font-semibold text-accent-ink">{metaProj}</span> • Mês: {atv.producaoMensal}/{atv.meta_mensal}
                                     </div>
+                                    <div className="mt-1"><SituacaoBadge atv={atv} /></div>
                                   </div>
                                   <div className="w-16">
                                     <input
@@ -932,3 +941,16 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
     </div>
   );
 };
+
+const TOM_SITUACAO: Record<SituacaoAtividade, 'success' | 'danger' | 'warning' | 'neutral'> = {
+  atingida: 'success', nao_atingida: 'danger', em_andamento: 'warning', sem_lancamento: 'neutral', sem_meta: 'neutral',
+};
+
+/** Situação da atividade no mês (Atingida, Não atingida, Em andamento, Sem lançamento, Sem meta numérica). */
+function SituacaoBadge({ atv }: { atv: AtividadeCalculada }) {
+  const sit = situacaoAtividade({
+    metaMensal: atv.meta_mensal, quantidadeReferencia: atv.quantidade_referencia,
+    producoes: atv.semanas.map((w) => w.producao), producaoMensal: atv.producaoMensal,
+  });
+  return <Badge tone={TOM_SITUACAO[sit]} icon={sit === 'atingida' || sit === 'nao_atingida' ? undefined : false}>{ROTULO_SITUACAO[sit]}</Badge>;
+}
