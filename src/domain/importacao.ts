@@ -55,7 +55,7 @@ function numero(v: unknown, rotulo: string, erros: string[]): number | undefined
 }
 
 /** Lê uma linha da planilha (modelo oficial ou colunas equivalentes). */
-export function lerLinha(row: Record<string, any>, idx: number): LinhaImportacao {
+export function lerLinha(row: Record<string, any>, idx: number, totalSemanas = 4): LinhaImportacao {
   const erros: string[] = [];
   const codigo = String(pegar(row, ['Código (não alterar)', 'Código', 'codigo']) ?? '').trim();
   const profissional = String(pegar(row, ['Profissional', 'Nome do Profissional', 'nome']) ?? '').trim();
@@ -65,7 +65,7 @@ export function lerLinha(row: Record<string, any>, idx: number): LinhaImportacao
   const atividade = String(pegar(row, ['Atividade', 'descricao_atividade']) ?? '').trim();
   if (!codigo && !profissional) erros.push('Informe o código da meta ou o nome do profissional.');
   if (!codigo && !atividade) erros.push('Informe a atividade.');
-  const prod = [1, 2, 3, 4].map((s) => numero(pegar(row, [`Produção S${s}`, `S${s}`, `Produção semana ${s}`, `semana_${s}`, `Semana ${s}`]), `Semana ${s}`, erros));
+  const prod = Array.from({ length: totalSemanas }, (_, i) => i + 1).map((s) => numero(pegar(row, [`Produção S${s}`, `S${s}`, `Produção semana ${s}`, `semana_${s}`, `Semana ${s}`]), `Semana ${s}`, erros));
   const populacao = numero(pegar(row, ['População vinculada (ACS)', 'População Vinculada (ACS)']), 'População', erros);
   const deCidZ760Z01 = numero(pegar(row, ['de_cid_z760_z01']), 'de_cid_z760_z01', erros);
   const deCiapA98 = numero(pegar(row, ['de_ciap_a98']), 'de_ciap_a98', erros);

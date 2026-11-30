@@ -1,5 +1,6 @@
 export type CompetenciaEstado = 'em_preparacao' | 'aberta' | 'encerrada';
-export type UserPerfil = 'dev' | 'padrao';
+import type { Perfil } from '../domain/permissoes';
+export type UserPerfil = Perfil;
 
 export interface User {
   id: string;
@@ -71,10 +72,9 @@ export interface MetaModeloItem {
   contrato_id?: string;
   cargo_id?: string | null;
   cargo_nome?: string;
-  tipo_equipe?: string | null;
   codigo_atividade: string;
   descricao_atividade: string;
-  natureza: 'individual' | 'equipe' | 'servico';
+  natureza: 'individual' | 'servico';
   periodicidade: 'semanal' | 'mensal';
   quantidade_referencia: number | null;
   is_total_resumo: number;
@@ -251,16 +251,6 @@ export interface Unit {
   lote_area?: string;
 }
 
-export interface Team {
-  id: string;
-  unit_id: string;
-  unidade_nome?: string;
-  nome: string;
-  codigo_local?: string | null;
-  ine?: string | null;
-  tipo: string;
-}
-
 export interface Cargo {
   id: string;
   nome: string;
@@ -308,13 +298,11 @@ export interface ProfissionalEnquadrado {
   apostilamento_numero?: string | null;
 }
 
-export type TipoCadastro = 'unidade' | 'equipe' | 'cargo' | 'profissional';
+export type TipoCadastro = 'unidade' | 'cargo' | 'profissional';
 
 export interface ImpactoExclusao {
   nome: string;
-  equipes: number;
   vinculos: number;
-  vinculos_sem_equipe: number;
   metas: number;
   producoes: number;
   populacoes: number;
@@ -334,8 +322,6 @@ export interface Vinculo {
   professional_nome: string;
   unit_id: string;
   unit_nome: string;
-  team_id?: string | null;
-  team_nome?: string | null;
   cargo_id: string;
   cargo_nome: string;
   cargo_cbo?: string | null;
@@ -344,12 +330,20 @@ export interface Vinculo {
   acs_populacao?: number | null;
 }
 
+export interface SemanaProjetada {
+  numero: number;
+  inicio: string; // ISO yyyy-mm-dd
+  fim: string;
+  meta: number;
+  producao: number | null;
+}
+
 export interface AtividadeCalculada {
   id: string;
   competencia_id: string;
   vinculo_id?: string | null;
-  team_id?: string | null;
-  meta_modelo_item_id: string;
+  meta_modelo_item_id: string | null;
+  meta_avulsa_id?: string | null;
   descricao_atividade: string;
   periodicidade: 'semanal' | 'mensal';
   quantidade_referencia: number | null;
@@ -357,15 +351,8 @@ export interface AtividadeCalculada {
   meta_mensal_ajustada_motivo?: string | null;
   is_total_resumo: number;
   ordem: number;
-  // Projections:
-  metaS1: number;
-  producaoS1: number | null;
-  metaS2: number;
-  producaoS2: number | null;
-  metaS3: number;
-  producaoS3: number | null;
-  metaS4: number;
-  producaoS4: number | null;
+  // Projeção por semana da competência (N semanas):
+  semanas: SemanaProjetada[];
   producaoMensal: number;
   faltaCumprir: number;
   cumprimentoPercentual: number | null;
@@ -376,9 +363,6 @@ export interface ProfissionalQuadro {
   vinculo_id: string;
   professional_id: string;
   nome_completo: string;
-  equipe_id?: string | null;
-  equipe_nome?: string | null;
-  equipe_ine?: string | null;
   carga_horaria: number;
   version: number;
   is_acs: boolean;
@@ -396,7 +380,6 @@ export interface CargoQuadro {
 
 export interface UnidadeQuadro extends Unit {
   cargos: CargoQuadro[];
-  metas_equipe: AtividadeCalculada[];
 }
 
 export interface AuditLog {
@@ -433,7 +416,7 @@ export interface DashboardStats {
 }
 
 export type InconsistenciaSeveridade = 'critica' | 'alta' | 'media' | 'informativa';
-export type InconsistenciaCategoria = 'vinculos' | 'metas' | 'equipes' | 'cargos' | 'contratos';
+export type InconsistenciaCategoria = 'vinculos' | 'metas' | 'cargos' | 'contratos';
 
 export interface Inconsistencia {
   id: string;
@@ -442,7 +425,7 @@ export interface Inconsistencia {
   titulo: string;
   descricao: string;
   impacto_fluxo: string; // Explica exatamente como este problema atrapalha o fluxo do projeto
-  entidade_tipo: 'vinculo' | 'meta' | 'equipe' | 'cargo' | 'contrato' | 'profissional';
+  entidade_tipo: 'vinculo' | 'meta' | 'cargo' | 'contrato' | 'profissional';
   entidade_id: string;
   entidade_nome: string;
   unidade_nome?: string;
@@ -463,7 +446,6 @@ export interface InconsistenciasResumo {
   por_categoria: {
     vinculos: number;
     metas: number;
-    equipes: number;
     cargos: number;
     contratos: number;
   };
@@ -483,4 +465,57 @@ export interface VisaoContrato {
   vigencia_inicio: string; vigencia_fim: string; status_vigencia?: string; valor_global?: number; valor_mensal?: number;
   aditivos: number; apostilamentos: number; enquadrados: number; unidades: number;
   competencias: VisaoCompetencia[];
+}
+
+// ---- Metas do cargo ----
+export interface MetaPlanoDoCargo {
+  id: string;
+  codigo_atividade: string;
+  descricao_atividade: string;
+  servico: string | null;
+  carga_horaria_ref: number | null;
+  periodicidade: 'semanal' | 'mensal';
+  quantidade_referencia: number | null;
+  cargo_original: string | null;
+  cargo_original_nome: string | null;
+  ligado: number;
+}
+export interface MetaAvulsa {
+  id?: string;
+  codigo?: string | null;
+  descricao: string;
+  periodicidade: 'semanal' | 'mensal';
+  quantidade_referencia: number | string | null;
+}
+export interface MetasDoCargo {
+  modelo_id: string | null;
+  modelos: { id: string; versao: string; descricao?: string | null }[];
+  plano: MetaPlanoDoCargo[];
+  avulsas: MetaAvulsa[];
+}
+export interface ImpactoMetasCargo {
+  vinculos_considerados: number;
+  vinculos_afetados: number;
+  competencias: number;
+  impacto: { descricao: string; ganham: number; perdem: number }[];
+  aplicado: boolean;
+}
+export interface MetaPrevia {
+  origem: 'plano' | 'avulsa';
+  ref_id: string;
+  codigo: string | null;
+  descricao: string;
+  periodicidade: string;
+  quantidade_referencia: number | null;
+  meta_mensal: number;
+}
+
+export interface PeriodoSemana { numero?: number; data_inicio: string; data_fim: string }
+export interface PreviaNovaCompetencia {
+  nome: string;
+  origem: { id: string; nome: string } | null;
+  versao_plano: string;
+  regera_metas: boolean;
+  profissionais: { profissional: string; unidade: string; cargo: string; carga_horaria: number; metas_ativas: number }[];
+  semanas: PeriodoSemana[];
 }

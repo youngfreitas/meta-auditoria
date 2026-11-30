@@ -12,7 +12,7 @@ const { db, initDatabase } = await import('./db');
 const auth = await import('./auth');
 initDatabase();
 
-const mkUser = (id: string, perfil: 'dev' | 'padrao' = 'padrao', senha = 'senha-forte-1') =>
+const mkUser = (id: string, perfil: 'operador' | 'auditor' | 'acompanhamento' = 'acompanhamento', senha = 'senha-forte-1') =>
   db.prepare(`INSERT INTO users (id, nome, email, cargo, perfil, senha_hash) VALUES (?, ?, ?, 'Teste', ?, ?)`)
     .run(id, id, id, perfil, auth.hashSenha(senha, 4));
 
@@ -71,8 +71,8 @@ test('bloqueio após 5 falhas', () => {
   assert.ok(!auth.estaBloqueado((db.prepare('SELECT bloqueado_ate FROM users WHERE id = ?').get('u3') as any).bloqueado_ate));
 });
 
-test('requireAuth / requireDev', () => {
-  mkUser('padrao1'); mkUser('dev1', 'dev');
+test('requireAuth / requirePerm', () => {
+  mkUser('padrao1'); mkUser('dev1', 'operador');
   const semCookie: any = { cookies: {} };
   const r1 = resMock(); let n = false;
   auth.requireAuth(semCookie, r1, () => { n = true; });
@@ -81,14 +81,14 @@ test('requireAuth / requireDev', () => {
   const t = auth.criarSessao('padrao1').token;
   const reqP: any = { cookies: { [auth.COOKIE_NAME]: t } };
   auth.requireAuth(reqP, resMock(), () => { n = true; });
-  assert.ok(n); assert.equal(reqP.user.perfil, 'padrao');
+  assert.ok(n); assert.equal(reqP.user.perfil, 'acompanhamento');
   const r2 = resMock(); n = false;
-  auth.requireDev(reqP, r2, () => { n = true; });
+  auth.requirePerm('admin.usuarios')(reqP, r2, () => { n = true; });
   assert.equal(r2.code, 403); assert.ok(!n);
 
   const reqD: any = { cookies: { [auth.COOKIE_NAME]: auth.criarSessao('dev1').token } };
   auth.requireAuth(reqD, resMock(), () => {});
-  auth.requireDev(reqD, resMock(), () => { n = true; });
+  auth.requirePerm('admin.usuarios')(reqD, resMock(), () => { n = true; });
   assert.ok(n);
 });
 
@@ -101,12 +101,12 @@ test('mutações exigem application/json', () => {
 });
 
 test('bootstrap cria dev uma vez, com hash e troca obrigatória se senha gerada', () => {
-  db.prepare("DELETE FROM users WHERE perfil = 'dev'").run();
-  delete process.env.DEV_PASSWORD;
+  db.prepare("DELETE FROM users WHERE perfil = 'operador'").run();
+  delete process.env.OPERADOR_PASSWORD;
   const log = console.log; console.log = () => {};
-  auth.bootstrapDev(); auth.bootstrapDev();
+  auth.bootstrapOperador(); auth.bootstrapOperador();
   console.log = log;
-  const devs = db.prepare("SELECT * FROM users WHERE perfil = 'dev'").all() as any[];
+  const devs = db.prepare("SELECT * FROM users WHERE perfil = 'operador'").all() as any[];
   assert.equal(devs.length, 1);
   assert.equal(devs[0].trocar_senha, 1);
   assert.match(devs[0].senha_hash, /^\$2[aby]\$/);

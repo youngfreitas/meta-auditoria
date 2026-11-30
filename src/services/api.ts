@@ -1,5 +1,10 @@
 import {
   UserPerfil,
+  PreviaNovaCompetencia,
+  MetasDoCargo,
+  MetaAvulsa,
+  ImpactoMetasCargo,
+  MetaPrevia,
   AuditFiltro,
   AuditoriaPagina,
   Cargo,
@@ -15,7 +20,6 @@ import {
   InconsistenciasResumo,
   Professional,
   Sessao,
-  Team,
   Unit,
   UnidadeQuadro,
   User,
@@ -27,8 +31,10 @@ type Autor = { id?: string; nome?: string; perfil?: string } | null | undefined;
 type SemAutor<T> = Omit<T, 'user_id' | 'user_nome'> & { user_id?: string; user_nome?: string };
 
 /** Baixa um arquivo gerado pelo servidor; mostra a mensagem real do servidor se algo falhar. */
-export async function baixarArquivo(url: string, nomePadrao: string): Promise<string> {
-  const res = await fetch(url, { credentials: 'same-origin' });
+export async function baixarArquivo(url: string, nomePadrao: string, corpo?: unknown): Promise<string> {
+  const res = await fetch(url, corpo === undefined ? { credentials: 'same-origin' } : {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+  });
   if (!res.ok) {
     if (res.status === 401) window.dispatchEvent(new Event('auth:expirada'));
     let msg = 'Não foi possível gerar o arquivo. Tente novamente.';
@@ -129,6 +135,8 @@ export const admin = {
     request<{ user: User; senha_temporaria: string }>('/api/admin/usuarios', { method: 'POST', body: u }),
   atualizarUsuario: (id: string, u: Partial<NovoUsuario>) =>
     request<{ user: User }>(`/api/admin/usuarios/${id}`, { method: 'PUT', body: u }),
+  alterarPerfil: (id: string, perfil: UserPerfil) =>
+    request<{ user: User }>(`/api/admin/usuarios/${id}/perfil`, { method: 'PUT', body: { perfil } }),
   excluirUsuario: (id: string) => request(`/api/admin/usuarios/${id}`, { method: 'DELETE' }),
   bloquear: (id: string, justificativa?: string) =>
     request(`/api/admin/usuarios/${id}/bloquear`, { method: 'POST', body: { justificativa } }),
@@ -204,12 +212,29 @@ export const api = {
   createOrUpdateUnidade: (unit: SemAutor<Partial<Unit>>) =>
     request('/api/unidades', { method: 'POST', body: unit, erro: 'Erro ao salvar unidade' }),
 
-  getEquipes: (): Promise<Team[]> => request('/api/equipes'),
 
-  createOrUpdateEquipe: (team: SemAutor<Partial<Team>>) =>
-    request('/api/equipes', { method: 'POST', body: team, erro: 'Erro ao salvar equipe' }),
+
+  getPreviaNovaCompetencia: (contratoId: string, ano: number, mes: number): Promise<PreviaNovaCompetencia> =>
+    request(`/api/competencias/nova/previa?contrato_id=${encodeURIComponent(contratoId)}&ano=${ano}&mes=${mes}`),
+
+  criarCompetenciaNova: (body: { contrato_id: string; ano: number; mes: number; semanas: { data_inicio: string; data_fim: string }[] }): Promise<{ id: string; nome: string; vinculos_importados: number }> =>
+    request('/api/competencias/nova', { method: 'POST', body, erro: 'Erro ao criar a competência' }),
+
+  salvarSemanas: (competenciaId: string, semanas: { numero?: number; data_inicio: string; data_fim: string }[]) =>
+    request(`/api/competencias/${competenciaId}/semanas`, { method: 'PUT', body: { semanas }, erro: 'Erro ao salvar as semanas' }),
 
   getCargos: (): Promise<Cargo[]> => request('/api/cargos'),
+
+  getMetasDoCargo: (cargoId: string, contratoId: string, loteId: string, modeloId?: string): Promise<MetasDoCargo> =>
+    request(`/api/cargos/${cargoId}/metas?contrato_id=${encodeURIComponent(contratoId)}&lote_id=${encodeURIComponent(loteId)}${modeloId ? `&modelo_id=${encodeURIComponent(modeloId)}` : ''}`),
+
+  salvarMetasDoCargo: (cargoId: string, body: {
+    contrato_id: string; lote_id: string; modelo_id: string; item_ids: string[]; avulsas: MetaAvulsa[]; simular?: boolean;
+  }): Promise<ImpactoMetasCargo> =>
+    request(`/api/cargos/${cargoId}/metas`, { method: 'PUT', body, erro: 'Erro ao salvar as metas do cargo' }),
+
+  getPreviaMetas: (p: { competencia_id: string; unit_id: string; cargo_id: string; carga_horaria: number; vinculo_id?: string }): Promise<{ metas: MetaPrevia[]; arquivadas: { descricao: string }[] }> =>
+    request(`/api/vinculos/previa-metas?${new URLSearchParams({ ...p, carga_horaria: String(p.carga_horaria) } as Record<string, string>).toString()}`),
 
   salvarCargo: (cargo: { id?: string; nome: string; cbo: string }) =>
     request('/api/cargos', { method: 'POST', body: cargo, erro: 'Erro ao salvar cargo' }),
@@ -247,7 +272,6 @@ export const api = {
     competencia_id: string;
     professional_id: string;
     unit_id: string;
-    team_id?: string | null;
     cargo_id: string;
     carga_horaria?: number;
     acs_populacao?: number | null;
@@ -255,7 +279,6 @@ export const api = {
 
   updateVinculo: (id: string, data: SemAutor<{
     unit_id: string;
-    team_id?: string | null;
     cargo_id: string;
     carga_horaria?: number;
     acs_populacao?: number | null;
@@ -265,10 +288,12 @@ export const api = {
     request(`/api/vinculos/${vinculoId}`, { method: 'DELETE', erro: 'Erro ao remover vínculo' }),
 
   // Monitoring Grid Dataset
+  getSemanas: (competenciaId: string): Promise<{ numero: number; data_inicio: string; data_fim: string }[]> =>
+    request(`/api/competencias/${competenciaId}/semanas`),
   getQuadro: (
     competenciaId: string,
-    filters?: { unidade_id?: string; lote_id?: string; cargo_id?: string; equipe_id?: string; search?: string }
-  ): Promise<{ competencia: Competencia; unidades: UnidadeQuadro[] }> =>
+    filters?: { unidade_id?: string; lote_id?: string; cargo_id?: string; search?: string }
+  ): Promise<{ competencia: Competencia; semanas: { numero: number; data_inicio: string; data_fim: string }[]; unidades: UnidadeQuadro[] }> =>
     request(`/api/competencias/${competenciaId}/quadro${qs({ ...filters })}`, { erro: 'Erro ao carregar quadro de acompanhamento' }),
 
   // Batch save weekly production

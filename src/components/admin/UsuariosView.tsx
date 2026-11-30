@@ -4,14 +4,13 @@ import { useAuth } from '../../auth/AuthContext';
 import type { UsuarioAdmin } from '../../types';
 import { Badge, Button, ConfirmDialog, Input, Modal, Select, Table, Td, Th } from '../../ui';
 import { fmtDataHora } from '../../lib/format';
+import { PERFIS as PERFIS_LISTA, ROTULO_PERFIL, DESCRICAO_PERFIL, rotuloPerfil, type Perfil } from '../../domain/permissoes';
 
-type Perfil = 'padrao' | 'dev';
-type Edicao = { id?: string; nome: string; email: string; cargo: string; perfil: Perfil; senha: string };
+type Edicao = { id?: string; nome: string; email: string; cargo: string; perfil: Perfil; perfilOriginal?: Perfil; senha: string };
 
-const PERFIS: { valor: Perfil; rotulo: string; descricao: string }[] = [
-  { valor: 'padrao', rotulo: 'Padrão', descricao: 'Acompanhamento, cadastros, importação e exportação.' },
-  { valor: 'dev', rotulo: 'Dev (administrador)', descricao: 'Tudo do perfil Padrão, mais a aba Administração.' },
-];
+const PERFIS: { valor: Perfil; rotulo: string; descricao: string }[] = PERFIS_LISTA.map((valor) => ({
+  valor, rotulo: ROTULO_PERFIL[valor], descricao: DESCRICAO_PERFIL[valor],
+}));
 
 /** Senha aleatória segura (16 caracteres, com maiúsculas, minúsculas, números e símbolos), via CSPRNG do navegador. */
 function gerarSenhaSegura(): string {
@@ -63,6 +62,7 @@ export function UsuariosView() {
     try {
       if (edicao.id) {
         await admin.atualizarUsuario(edicao.id, { nome: edicao.nome, email: edicao.email, cargo: edicao.cargo });
+        if (edicao.perfilOriginal && edicao.perfil !== edicao.perfilOriginal) await admin.alterarPerfil(edicao.id, edicao.perfil);
       } else {
         const r = await admin.criarUsuario({ nome: edicao.nome, email: edicao.email, cargo: cargoDoPerfil(edicao.perfil), perfil: edicao.perfil, senha: edicao.senha });
         setSenhaTemp({ nome: r.user.nome, senha: r.senha_temporaria, novo: true });
@@ -116,7 +116,7 @@ export function UsuariosView() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-body text-ink-muted">{lista.length} usuário(s). Usuários novos entram com o perfil escolhido e uma senha temporária aleatória.</p>
-        <Button icon="plus" onClick={() => { setErroForm(''); setEdicao({ nome: '', email: '', cargo: '', perfil: 'padrao', senha: gerarSenhaSegura() }); }}>Novo usuário</Button>
+        <Button icon="plus" onClick={() => { setErroForm(''); setEdicao({ nome: '', email: '', cargo: '', perfil: 'acompanhamento', senha: gerarSenhaSegura() }); }}>Novo usuário</Button>
       </div>
 
       {erro ? <p role="alert" className="text-body text-danger">{erro}</p> : null}
@@ -129,25 +129,25 @@ export function UsuariosView() {
           <tbody>
             {lista.map((u) => {
               const souEu = u.id === eu?.id;
-              const isDev = u.perfil === 'dev';
+              const isOperador = u.perfil === 'operador';
               return (
                 <tr key={u.id}>
                   <Td>
                     <div className="text-body-strong text-ink">{u.nome}{souEu ? <span className="text-caption text-ink-muted"> (você)</span> : null}</div>
                     <div className="text-caption text-ink-muted">{u.cargo} · <span className="font-mono">{u.email}</span></div>
                   </Td>
-                  <Td><Badge tone={isDev ? 'brand' : 'neutral'} icon={false}>{isDev ? 'Dev' : 'Padrão'}</Badge></Td>
+                  <Td><Badge tone={isOperador ? 'brand' : 'neutral'} icon={false}>{rotuloPerfil(u.perfil)}</Badge></Td>
                   <Td>{status(u)}</Td>
                   <Td numeric>{u.sessoes_ativas}</Td>
                   <Td className="text-caption text-ink-muted whitespace-nowrap">{fmtDataHora(u.ultimo_login)}</Td>
                   <Td>
                     <div className="flex flex-wrap justify-end gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => { setErroForm(''); setEdicao({ id: u.id, nome: u.nome, email: u.email, cargo: u.cargo, perfil: u.perfil, senha: '' }); }}>Editar</Button>
+                      <Button size="sm" variant="ghost" onClick={() => { setErroForm(''); setEdicao({ id: u.id, nome: u.nome, email: u.email, cargo: u.cargo, perfil: u.perfil, perfilOriginal: u.perfil, senha: '' }); }}>Editar</Button>
                       <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'redefinir', usuario: u })}>Redefinir senha</Button>
                       {!u.ativo || u.bloqueado
                         ? <Button size="sm" variant="ghost" onClick={() => desbloquear(u)}>Desbloquear</Button>
                         : <Button size="sm" variant="ghost" disabled={souEu} onClick={() => setAcao({ tipo: 'bloquear', usuario: u })}>Bloquear</Button>}
-                      {!isDev ? <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'excluir', usuario: u })}>Excluir</Button> : null}
+                      {!isOperador ? <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'excluir', usuario: u })}>Excluir</Button> : null}
                     </div>
                   </Td>
                 </tr>
@@ -165,7 +165,14 @@ export function UsuariosView() {
             <Input label="Nome completo" value={edicao.nome} onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })} autoFocus />
             <Input label="Login" value={edicao.email} onChange={(e) => setEdicao({ ...edicao, email: e.target.value })} autoComplete="off" />
             {edicao.id ? (
-              <Input label="Cargo" value={edicao.cargo} onChange={(e) => setEdicao({ ...edicao, cargo: e.target.value })} error={erroForm || undefined} />
+              <>
+                <Input label="Cargo" value={edicao.cargo} onChange={(e) => setEdicao({ ...edicao, cargo: e.target.value })} error={erroForm || undefined} />
+                <Select label="Perfil de acesso" value={edicao.perfil} disabled={edicao.id === eu?.id}
+                  onChange={(e) => setEdicao({ ...edicao, perfil: e.target.value as Perfil })}
+                  hint={edicao.id === eu?.id ? 'Você não pode alterar o seu próprio perfil.' : `${PERFIS.find((x) => x.valor === edicao.perfil)?.descricao} A sessão do usuário é encerrada ao trocar o perfil.`}>
+                  {PERFIS.map((p) => <option key={p.valor} value={p.valor}>{p.rotulo}</option>)}
+                </Select>
+              </>
             ) : (
               <>
                 <Select label="Perfil de acesso" value={edicao.perfil} onChange={(e) => setEdicao({ ...edicao, perfil: e.target.value as Perfil, cargo: cargoDoPerfil(e.target.value as Perfil) })}

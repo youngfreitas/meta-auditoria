@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { NovaCompetenciaModal } from './NovaCompetenciaModal';
 import { ProfissionaisEnquadrados } from './cadastros/ProfissionaisEnquadrados';
 import {
   FileText,
@@ -54,6 +55,13 @@ interface ContratosViewProps {
   onSelectCompetencia: (id: string) => void;
 }
 
+const instrumentTypes: Record<string, string> = {
+  contrato_gestao: 'Contrato de gestão',
+  contrato_servico: 'Contrato de prestação de serviços',
+  convenio: 'Convênio',
+  termo_parceria: 'Termo de parceria',
+};
+
 export const ContratosView: React.FC<ContratosViewProps> = ({
   contracts,
   competencias,
@@ -61,9 +69,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   onRefresh,
   onSelectCompetencia,
 }) => {
-  const [selectedContractId, setSelectedContractId] = useState<string>(
-    contracts[0]?.id || ''
-  );
+  const [selectedContractId, setSelectedContractId] = useState<string>('');
   const [activeSubTab, setActiveSubTab] = useState<
     | 'visao_geral'
     | 'termo_referencia'
@@ -111,10 +117,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   const [editandoMetaId, setEditandoMetaId] = useState<string | null>(null);
   const [metaForm, setMetaForm] = useState<{
     cargo_id?: string;
-    tipo_equipe?: string;
     codigo_atividade: string;
     descricao_atividade: string;
-    natureza: 'individual' | 'equipe';
+    natureza: 'individual';
     periodicidade: 'semanal' | 'mensal';
     quantidade_referencia: string;
     ordem: number;
@@ -147,12 +152,6 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   const [planoTextDraft, setPlanoTextDraft] = useState<string>('');
 
   useEffect(() => {
-    if (contracts.length > 0 && !selectedContractId) {
-      setSelectedContractId(contracts[0].id);
-    }
-  }, [contracts]);
-
-  useEffect(() => {
     const fetchCargos = async () => {
       try {
         const c = await api.getCargos();
@@ -164,7 +163,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
     fetchCargos();
   }, []);
 
-  const selectedContract = contracts.find((c) => c.id === selectedContractId) || contracts[0];
+  const selectedContract = contracts.find((c) => c.id === selectedContractId);
 
   useEffect(() => {
     if (selectedContract) {
@@ -430,8 +429,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
       setLoading(true);
       await api.createContratoMeta(selectedContract.id, {
         ...metaForm,
-        cargo_id: metaForm.natureza === 'individual' ? metaForm.cargo_id : null,
-        tipo_equipe: metaForm.natureza === 'equipe' ? metaForm.tipo_equipe : null,
+        cargo_id: metaForm.cargo_id,
         quantidade_referencia: metaForm.quantidade_referencia ? parseInt(metaForm.quantidade_referencia, 10) : null,
         user_id: currentUser?.id || 'usr-admin',
         user_nome: currentUser?.nome || 'Usuário',
@@ -464,33 +462,6 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
         nome: currentUser?.nome || 'Usuário',
       });
       setFeedback({ text: 'Meta removida do plano de trabalho!', type: 'success' });
-      onRefresh();
-    } catch (err: any) {
-      setFeedback({ text: err.message, type: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCreateCompetencia = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedContract) return;
-    const id = `${newAno}-${String(newMes).padStart(2, '0')}`;
-    const nome = `${mesesNomes[newMes - 1]}/${newAno}`;
-
-    try {
-      setLoading(true);
-      await api.createCompetencia({
-        id,
-        nome,
-        ano: newAno,
-        mes: newMes,
-        contrato_id: selectedContract.id,
-        user_id: currentUser?.id || 'usr-admin',
-        user_nome: currentUser?.nome || 'Usuário',
-      });
-      setFeedback({ text: `Competência ${nome} criada para o contrato!`, type: 'success' });
-      setShowCompModal(false);
       onRefresh();
     } catch (err: any) {
       setFeedback({ text: err.message, type: 'error' });
@@ -690,29 +661,23 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
           </div>
         </div>
 
-        {/* Contract Selector Tabs */}
-        <div className="px-5 pt-3 border-b border-line flex items-center gap-2 flex-wrap">
-          {contracts.map((c) => {
-            const isSelected = c.id === selectedContract?.id;
-            return (
-              <button
-                key={c.id}
-                onClick={() => setSelectedContractId(c.id)}
-                className={`flex items-center gap-2 py-2.5 px-3.5 text-xs font-bold rounded-t-md border-b-2 transition whitespace-nowrap ${
- isSelected
- ?'border-accent-ink text-accent-ink bg-accent-soft/50'
- :'border-transparent text-ink-muted hover:text-ink hover:bg-surface-sunken'
- }`}
-              >
-                <FileCheck className="w-4 h-4" />
-                <span>{c.titulo}</span>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-line text-ink">
-                  {c.numero_processo}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {selectedContract && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
+            <button
+              type="button"
+              id="voltar-aos-instrumentos"
+              onClick={() => {
+                setSelectedContractId('');
+                requestAnimationFrame(() => document.getElementById(`instrumento-${selectedContract.id}`)?.focus());
+              }}
+              className="inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-semibold text-accent-ink hover:bg-accent-soft focus-visible:outline-2"
+            >
+              <ArrowRight aria-hidden="true" className="size-4 rotate-180" />
+              Voltar aos instrumentos
+            </button>
+            <span className="min-w-0 break-words text-sm font-semibold text-ink">{selectedContract.titulo}</span>
+          </div>
+        )}
 
         {selectedContract ? (
           <div>
@@ -1382,7 +1347,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       Metas Contratuais do Plano de Trabalho
                     </h3>
                     <p className="text-xs text-ink-muted">
-                      Atividades e quotas de referência por Cargo ou Equipe aplicadas automaticamente aos vínculos do contrato.
+                      Atividades e quotas de referência por Cargo aplicadas automaticamente aos vínculos do contrato.
                     </p>
                   </div>
                   <button
@@ -1412,7 +1377,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       <tr>
                         <th className="p-3 font-semibold">Código</th>
                         <th className="p-3 font-semibold">Descrição da Atividade</th>
-                        <th className="p-3 font-semibold">Cargo / Equipe</th>
+                        <th className="p-3 font-semibold">Cargo</th>
                         <th className="p-3 font-semibold">Natureza</th>
                         <th className="p-3 font-semibold">Periodicidade</th>
                         <th className="p-3 font-semibold text-right">Quota Referência</th>
@@ -1435,21 +1400,12 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                                   <Briefcase className="w-3 h-3 text-ink-subtle" />
                                   {meta.cargo_nome}
                                 </span>
-                              ) : meta.tipo_equipe ? (
-                                <span className="inline-flex items-center gap-1 text-accent-ink bg-accent-soft px-2 py-0.5 rounded text-[11px] font-bold">
-                                  <Users className="w-3 h-3" />
-                                  Equipe {meta.tipo_equipe}
-                                </span>
                               ) : (
                                 'Geral'
                               )}
                             </td>
                             <td className="p-3 capitalize">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
- meta.natureza ==='equipe'
- ?'bg-accent-soft text-accent-ink'
- :'bg-surface-sunken text-ink'
- }`}>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-surface-sunken text-ink">
                                 {meta.natureza}
                               </span>
                             </td>
@@ -1465,10 +1421,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                                   setEditandoMetaId(meta.id);
                                   setMetaForm({
                                     cargo_id: meta.cargo_id || undefined,
-                                    tipo_equipe: meta.tipo_equipe || undefined,
                                     codigo_atividade: meta.codigo_atividade,
                                     descricao_atividade: meta.descricao_atividade,
-                                    natureza: meta.natureza === 'equipe' ? 'equipe' : 'individual',
+                                    natureza: 'individual',
                                     periodicidade: meta.periodicidade === 'mensal' ? 'mensal' : 'semanal',
                                     quantidade_referencia: meta.quantidade_referencia != null ? String(meta.quantidade_referencia) : '',
                                     ordem: meta.ordem || 1,
@@ -1512,7 +1467,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       Meses de Competência de {selectedContract.titulo}
                     </h3>
                     <p className="text-xs text-ink-muted">
-                      Crie meses para este contrato para gerenciar equipes, profissionais e registrar a produção semanal.
+                      Crie meses para este contrato para gerenciar profissionais e registrar a produção semanal.
                     </p>
                   </div>
                   <button
@@ -1616,9 +1571,47 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="p-12 text-center text-ink-subtle">
-            Nenhum contrato cadastrado.
-          </div>
+          <section aria-label="Seleção de contratos e convênios" className="p-5">
+            {contracts.length === 0 ? (
+              <p className="py-8 text-center text-sm text-ink-muted">Nenhum contrato ou convênio cadastrado.</p>
+            ) : (
+              <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {contracts.map((contract) => {
+                  const Icon = contract.tipo === 'convenio' ? Users : FileSignature;
+                  return (
+                    <button
+                      type="button"
+                      key={contract.id}
+                      id={`instrumento-${contract.id}`}
+                      title={contract.titulo}
+                      onClick={() => {
+                        setActiveSubTab('visao_geral');
+                        setEditingPlanoText(false);
+                        setSelectedContractId(contract.id);
+                        requestAnimationFrame(() => document.getElementById('voltar-aos-instrumentos')?.focus());
+                      }}
+                      className="group relative isolate flex h-full min-h-56 min-w-0 flex-col items-start overflow-hidden rounded-xl border border-line bg-surface p-5 text-left shadow-sm hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-accent-ink motion-safe:transition motion-safe:hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <Icon aria-hidden="true" className="pointer-events-none absolute -right-4 -top-5 -z-10 size-32 -rotate-12 text-accent-ink opacity-[0.06]" />
+                      <span className="flex items-center gap-2 text-xs font-semibold text-accent-ink">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft">
+                          <Icon aria-hidden="true" className="size-5" />
+                        </span>
+                        {instrumentTypes[contract.tipo || 'contrato_gestao'] || 'Instrumento'}
+                      </span>
+                      <span className="my-3 block break-words text-base font-bold leading-snug text-ink">{contract.titulo}</span>
+                      {contract.numero_processo && (
+                        <span className="break-words text-xs text-ink-muted">{/^processo\b/i.test(contract.numero_processo) ? contract.numero_processo : `Processo ${contract.numero_processo}`}</span>
+                      )}
+                      <span className="mt-auto flex w-full items-center justify-between pt-4 text-sm font-semibold text-accent-ink">
+                        Abrir instrumento <ArrowRight aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         )}
       </div>
 
@@ -1986,7 +1979,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     <option value="prorrogacao_vigencia">Prorrogação de Prazo de Vigência</option>
                     <option value="acrescimo_valor">Acréscimo de Valor e Metas (+ até 25%)</option>
                     <option value="supressao_valor">Supressão de Valor e Metas (- até 25%)</option>
-                    <option value="alteracao_qualitativa">Alteração Qualitativa do Objeto / Equipes</option>
+                    <option value="alteracao_qualitativa">Alteração Qualitativa do Objeto</option>
                     <option value="reequilibrio">Reequilíbrio Econômico-Financeiro (Revisão)</option>
                     <option value="misto">Misto (Prorrogação + Ajuste Financeiro)</option>
                   </select>
@@ -2302,7 +2295,6 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
                   >
                     <option value="individual">Individual (Por Profissional)</option>
-                    <option value="equipe">Equipe (Meta Coletiva, ex: eMulti)</option>
                   </select>
                 </div>
 
@@ -2320,19 +2312,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       ))}
                     </select>
                   </div>
-                ) : (
-                  <div>
-                    <label className="block font-semibold mb-1">Tipo de Equipe *</label>
-                    <input
-                      type="text"
-                      placeholder="Ex: eMulti, ESF, EMAD"
-                      value={metaForm.tipo_equipe || ''}
-                    disabled={!!editandoMetaId}
-                      onChange={(e) => setMetaForm({ ...metaForm, tipo_equipe: e.target.value })}
-                      className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm"
-                    />
-                  </div>
-                )}
+                ) : null}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2407,75 +2387,13 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
         </div>
       )}
 
-      {/* MODAL 6: CRIAR NOVA COMPETÊNCIA */}
+      {/* MODAL 6: NOVA COMPETÊNCIA (4 passos) */}
       {showCompModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-accent-ink" />
-                Criar Mês de Competência
-              </h3>
-              <button onClick={() => setShowCompModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
-                Fechar
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateCompetencia} className="space-y-3.5 text-xs">
-              <div className="p-3 bg-accent-soft/70 rounded-md border border-accent-ink/30">
-                <span className="text-[11px] text-accent-ink block">
-                  Contrato Vinculado: <strong>{selectedContract.titulo}</strong> ({selectedContract.numero_processo})
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Mês *</label>
-                  <select
-                    value={newMes}
-                    onChange={(e) => setNewMes(parseInt(e.target.value, 10))}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                  >
-                    {mesesNomes.map((nome, idx) => (
-                      <option key={idx + 1} value={idx + 1}>
-                        {nome} ({idx + 1})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold mb-1">Ano *</label>
-                  <input
-                    type="number"
-                    min="2025"
-                    max="2035"
-                    value={newAno}
-                    onChange={(e) => setNewAno(parseInt(e.target.value, 10))}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setShowCompModal(false)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Criando...' : 'Confirmar e Criar Mês'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <NovaCompetenciaModal
+          contrato={selectedContract}
+          onClose={() => setShowCompModal(false)}
+          onCreated={(_id, msg) => { setFeedback({ text: msg, type: 'success' }); onRefresh(); }}
+        />
       )}
 
       {/* MODAL 7: COPIAR CONFIGURAÇÃO */}
@@ -2513,7 +2431,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
               <div className="p-3 bg-warning-soft rounded-md border border-warning/30 text-[11px] text-warning space-y-1">
                 <span className="font-bold block">Garantia Regulatória de Integridade:</span>
                 <span>
-                  A cópia replica os vínculos, unidades, equipes, cargos, carga horária e metas de referência. <strong>Nenhum dado de produção ou saldo do mês anterior é copiado</strong>. O mês de destino inicia com saldo limpo.
+                  A cópia replica os vínculos, unidades, cargos, carga horária e metas de referência. <strong>Nenhum dado de produção ou saldo do mês anterior é copiado</strong>. O mês de destino inicia com saldo limpo.
                 </span>
               </div>
 

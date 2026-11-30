@@ -55,8 +55,8 @@ export function ImportExportView({ competencia, onRefreshQuadro }: Props) {
       const nomeAba = wb.SheetNames.find((n) => /lan[cç]amento/i.test(n)) || wb.SheetNames[0];
       const brutas = XLSX.utils.sheet_to_json<Record<string, any>>(wb.Sheets[nomeAba], { defval: '' });
       if (!brutas.length) throw new Error('O arquivo está vazio ou não tem linhas de dados.');
-      const lidas = brutas.map((r, i) => lerLinha(r, i));
       const quadro = await api.getQuadro(competencia.id);
+      const lidas = brutas.map((r, i) => lerLinha(r, i, quadro.semanas.length));
       const lista: AlvoMeta[] = [];
       for (const u of quadro.unidades) for (const c of u.cargos) for (const p of c.profissionais) for (const a of p.atividades)
         lista.push({ meta_id: a.id, vinculo_id: p.vinculo_id, profissional: p.nome_completo, unidade: u.nome, atividade: a.descricao_atividade, is_acs: p.is_acs, cnes: u.cnes ?? undefined, cbo: c.cargo_cbo ?? undefined });
@@ -109,7 +109,7 @@ export function ImportExportView({ competencia, onRefreshQuadro }: Props) {
         {aviso ? <p role={aviso.tom === 'erro' ? 'alert' : 'status'} className={`mt-4 text-body ${aviso.tom === 'erro' ? 'text-danger' : 'text-success'}`}>{aviso.msg}</p> : null}
       </Card>
 
-      <Card title="Importar produção" subtitle="Envie o modelo de lançamento preenchido ou o CSV do PEC (semana_1..semana_4). Você confere tudo antes de gravar.">
+      <Card title="Importar produção" subtitle="Envie o modelo de lançamento preenchido ou o CSV do PEC (semana_1, semana_2…). Você confere tudo antes de gravar.">
         {encerrada ? <p className="text-body text-warning mb-3">Esta competência está encerrada: a importação está bloqueada.</p> : null}
         <label className={`inline-flex items-center gap-2 px-4 h-10 rounded-full border border-line bg-surface font-semibold text-ink ${encerrada ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-surface-sunken'}`}>
           <Upload className="w-4 h-4" /> {lendo ? 'Lendo arquivo…' : 'Escolher planilha (.xlsx, .xls ou .csv)'}

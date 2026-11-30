@@ -81,15 +81,13 @@ export interface ItemSelecionavel {
 }
 
 /**
- * Serviços do plano aceitos para um vínculo: equipe eMulti → EMULTI; senão o `servico_plano` da unidade;
+ * Serviços do plano aceitos para um vínculo: o `servico_plano` da unidade;
  * unidade do Lote 1 sem serviço informado é tratada como APS. Sem correspondência → lista vazia.
  */
 export function servicosAceitos(
   unidadeServico: string | null | undefined,
   loteId: string | null | undefined,
-  tipoEquipe?: string | null,
 ): string[] {
-  if ((tipoEquipe || '').toLowerCase() === 'emulti') return ['EMULTI'];
   if (unidadeServico) return [unidadeServico];
   if (loteId === 'lote-1') return ['APS'];
   return [];
@@ -98,10 +96,11 @@ export function servicosAceitos(
 /** Itens individuais do modelo que se aplicam ao vínculo (cargo, serviço da unidade e carga horária). */
 export function selecionarItensDoModelo<T extends ItemSelecionavel>(
   itens: T[],
-  vinculo: { cargo_id: string; carga_horaria: number; servicos: string[] },
+  vinculo: { cargo_id: string; carga_horaria: number; servicos: string[]; /** itens já ligados ao cargo em cargo_metas */ ligado?: boolean },
 ): T[] {
   return itens.filter((it) => {
-    if (it.natureza === 'equipe' || it.cargo_id !== vinculo.cargo_id) return false;
+    if (it.natureza === 'equipe') return false;
+    if (!vinculo.ligado && it.cargo_id !== vinculo.cargo_id) return false;
     if (it.servico && !vinculo.servicos.includes(it.servico)) return false;
     if (it.carga_horaria_ref != null && it.carga_horaria_ref !== vinculo.carga_horaria) return false;
     return true;

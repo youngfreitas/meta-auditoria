@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { rotuloPerfil } from '../domain/permissoes';
 import { admin, baixarArquivo } from '../services/api';
 import type { AuditFiltro, AuditoriaPagina } from '../types';
 import { Button, Input, Select, Table, Td, Th } from '../ui';
@@ -88,7 +89,7 @@ export function AuditoriaView() {
               {dados.itens.map((l) => (
                 <tr key={l.id}>
                   <Td className="text-caption whitespace-nowrap">{fmtDataHora(l.created_at)}</Td>
-                  <Td><div className="text-body-strong text-ink">{l.user_nome}</div>{l.user_perfil ? <div className="text-caption text-ink-muted">{l.user_perfil === 'dev' ? 'Administrador' : 'Usuário padrão'}</div> : null}</Td>
+                  <Td><div className="text-body-strong text-ink">{l.user_nome}</div>{l.user_perfil ? <div className="text-caption text-ink-muted">{rotuloPerfil(l.user_perfil)}</div> : null}</Td>
                   <Td>
                     <div className="text-body-strong text-ink">{nomeAcao(l.acao)}</div>
                     <div className="text-caption text-ink-muted">{nomeEntidade(l.entidade)}</div>

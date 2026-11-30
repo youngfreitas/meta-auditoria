@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import type { Express, Request } from 'express';
 import * as XLSX from 'xlsx';
 import { db } from './db';
+import { ehPerfil, rotuloPerfil } from '../domain/permissoes';
 import { nomeAcao, nomeEntidade, resumirValor } from '../lib/auditoria';
 import { fmtDataHora } from '../lib/format';
 import {
@@ -15,7 +16,7 @@ import {
   registrarFalha,
   registrarSucesso,
   requireAuth,
-  requireDev,
+  requirePerm,
   revogarSessao,
   revogarSessoesDoUsuario,
   tokenDoRequest,
@@ -173,7 +174,7 @@ export function registerAuthRoutes(app: Express) {
 // ---------- Rotas administrativas (somente dev) ----------
 
 export function registerAdminRoutes(app: Express) {
-  app.use('/api/admin', requireDev);
+  app.use('/api/admin', requirePerm('admin.usuarios'));
 
   app.get('/api/admin/usuarios', (_req, res) => {
     const agora = new Date().toISOString();
@@ -209,8 +210,8 @@ export function registerAdminRoutes(app: Express) {
     if (db.prepare('SELECT 1 FROM users WHERE LOWER(email) = ?').get(login)) {
       return res.status(400).json({ error: 'Este login já está em uso.' });
     }
-    const perfil = req.body.perfil ?? 'padrao';
-    if (perfil !== 'padrao' && perfil !== 'dev') return res.status(400).json({ error: 'Selecione um perfil de acesso válido.' });
+    const perfil = req.body.perfil ?? 'acompanhamento';
+    if (!ehPerfil(perfil)) return res.status(400).json({ error: 'Selecione um perfil de acesso válido.' });
     // Senha gerada pelo formulário (aleatória); sem ela, o servidor gera uma. A troca é sempre obrigatória no 1º acesso.
     let senhaTemp: string;
     if (req.body.senha !== undefined) {
@@ -236,7 +237,7 @@ export function registerAdminRoutes(app: Express) {
     const erro = validarCampos(req.body, true);
     if (erro) return res.status(400).json({ error: erro });
     if (req.body.perfil !== undefined && req.body.perfil !== atual.perfil) {
-      return res.status(400).json({ error: 'O perfil de um usuário não pode ser alterado pela interface.' });
+      return res.status(400).json({ error: 'Use a troca de perfil (PUT /api/admin/usuarios/:id/perfil).' });
     }
     const login = req.body.email !== undefined ? String(req.body.email).trim().toLowerCase() : atual.email;
     if (db.prepare('SELECT 1 FROM users WHERE LOWER(email) = ? AND id != ?').get(login, id)) {
@@ -252,12 +253,33 @@ export function registerAdminRoutes(app: Express) {
     res.json({ success: true, user: userDto(db.prepare(`SELECT ${USER_PUBLICO} FROM users WHERE id = ?`).get(id)) });
   });
 
+  app.put('/api/admin/usuarios/:id/perfil', (req, res) => {
+    const { id } = req.params;
+    const perfil = req.body.perfil;
+    if (!ehPerfil(perfil)) return res.status(400).json({ error: 'Selecione um perfil de acesso válido.' });
+    const atual = db.prepare('SELECT id, perfil FROM users WHERE id = ?').get(id) as any;
+    if (!atual) return res.status(404).json({ error: 'Usuário não encontrado.' });
+    if (atual.perfil === perfil) return res.json({ success: true, user: userDto(db.prepare(`SELECT ${USER_PUBLICO} FROM users WHERE id = ?`).get(id)) });
+    if (id === req.user!.id) return res.status(400).json({ error: 'Você não pode alterar o seu próprio perfil.' });
+    if (atual.perfil === 'operador') {
+      const n = (db.prepare("SELECT COUNT(*) AS n FROM users WHERE perfil = 'operador' AND ativo = 1").get() as any).n;
+      if (n <= 1) return res.status(400).json({ error: 'Deve restar ao menos um Operador ativo.' });
+    }
+    db.transaction(() => {
+      db.prepare('UPDATE users SET perfil = ? WHERE id = ?').run(perfil, id);
+      // Sessões abertas carregam o perfil antigo na interface: força novo login.
+      db.prepare('UPDATE sessoes SET revogada_em = CURRENT_TIMESTAMP WHERE user_id = ? AND revogada_em IS NULL').run(id);
+    })();
+    recordAudit(req, 'ALTERACAO_PERFIL_USUARIO', 'USER', id, { perfil: atual.perfil }, { perfil });
+    res.json({ success: true, user: userDto(db.prepare(`SELECT ${USER_PUBLICO} FROM users WHERE id = ?`).get(id)) });
+  });
+
   app.delete('/api/admin/usuarios/:id', (req, res) => {
     const { id } = req.params;
     if (id === req.user!.id) return res.status(400).json({ error: 'Você não pode excluir a si mesmo.' });
     const alvo = db.prepare('SELECT id, nome, email, cargo, perfil FROM users WHERE id = ?').get(id) as any;
     if (!alvo) return res.status(404).json({ error: 'Usuário não encontrado.' });
-    if (alvo.perfil === 'dev') return res.status(400).json({ error: 'Usuários dev não podem ser excluídos pela interface.' });
+    if (alvo.perfil === 'operador') return res.status(400).json({ error: 'Usuários Operador não podem ser excluídos pela interface.' });
     db.prepare('DELETE FROM users WHERE id = ?').run(id);
     recordAudit(req, 'EXCLUSAO_USUARIO', 'USER', id, alvo, null);
     res.json({ success: true });
@@ -353,7 +375,7 @@ export function registerAdminRoutes(app: Express) {
         return {
           'Data e hora': fmtDataHora(r.created_at),
           'Quem fez': r.user_nome,
-          Perfil: r.user_perfil === 'dev' ? 'Administrador' : r.user_perfil ? 'Usuário padrão' : '',
+          Perfil: rotuloPerfil(r.user_perfil),
           'O que foi feito': nomeAcao(r.acao),
           Sobre: nomeEntidade(r.entidade),
           Antes: txt(r.valor_anterior),

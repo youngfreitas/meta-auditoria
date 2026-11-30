@@ -20,30 +20,38 @@ import {
   AtividadeCalculada,
   User,
   Contract,
+  ContractLot,
   Professional,
   Unit,
-  Team,
   Cargo,
   InconsistenciasResumo,
 } from '../types';
 import { api } from '../services/api';
 import { AjusteMetaModal } from './AjusteMetaModal';
-import { VincularProfissionalModal } from './VincularProfissionalModal';
+import { ProfissionalModal, type VinculoEdicao } from './ProfissionalModal';
+import { UnidadesModal, CargosModal } from './RedeModais';
+import { ExportarProducaoModal } from './ExportarProducaoModal';
+import { useAuth } from '../auth/AuthContext';
 
 interface AcompanhamentoViewProps {
   competencia: Competencia;
   competencias?: Competencia[];
   currentUser: User | null;
   contracts: Contract[];
+  /** Lote escolhido na navegação (contrato → lote → acompanhamento). */
+  lote: ContractLot;
   inconsistenciasResumo?: InconsistenciasResumo | null;
   onNavigateTab?: (tab: string, subtab?: string, filtro?: string) => void;
 }
+
+const fmtData = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 
 export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   competencia,
   competencias = [],
   currentUser,
   contracts,
+  lote,
   inconsistenciasResumo,
   onNavigateTab,
 }) => {
@@ -52,21 +60,27 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   const [savingStatus, setSavingStatus] = useState<string | null>(null);
 
   // Vincular Modal State
-  const [showVincularModal, setShowVincularModal] = useState<boolean>(false);
+  const { pode } = useAuth();
+  const podeRede = pode('cadastro.rede') && !(competencia.estado === 'encerrada');
+  const contratoAtual = contracts.find((c) => c.id === competencia.contrato_id) ?? null;
+  const [profModal, setProfModal] = useState<{ edicao?: VinculoEdicao } | null>(null);
+  const [showUnidades, setShowUnidades] = useState(false);
+  const [showCargos, setShowCargos] = useState(false);
+  const [showExportar, setShowExportar] = useState(false);
   const [auxData, setAuxData] = useState<{
     professionals: Professional[];
     units: Unit[];
-    teams: Team[];
     cargos: Cargo[];
-  }>({ professionals: [], units: [], teams: [], cargos: [] });
+  }>({ professionals: [], units: [], cargos: [] });
 
   // Filters
-  const [selectedLote, setSelectedLote] = useState<string>('');
+  const selectedLote = lote.id;
   const [selectedUnidade, setSelectedUnidade] = useState<string>('');
   const [selectedCargo, setSelectedCargo] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
-  // Mobile week selector (1, 2, 3, 4)
+  // Semanas da competência (datas editáveis) e seletor mobile
+  const [semanas, setSemanas] = useState<{ numero: number; data_inicio: string; data_fim: string }[]>([]);
   const [mobileWeek, setMobileWeek] = useState<number>(1);
 
   // Editable ACS population state
@@ -98,6 +112,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         search: searchTerm || undefined,
       });
       setUnidades(res.unidades);
+      setSemanas(res.semanas);
     } catch (err) {
       console.error(err);
     } finally {
@@ -169,6 +184,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           search: searchTerm || undefined,
         });
         setUnidades(res.unidades);
+      setSemanas(res.semanas);
       } catch (err: any) {
         setSavingStatus('Erro ao salvar');
         alert(err.message || 'Erro ao registrar produção');
@@ -245,30 +261,21 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
     fetchQuadro();
   };
 
-  const handleOpenVincularModal = async () => {
+  const abrirProfissionalModal = async (edicao?: VinculoEdicao) => {
     try {
-      const [p, u, e, c] = await Promise.all([
+      const [p, u, c] = await Promise.all([
         api.getProfissionais(),
         api.getUnidades(),
-        api.getEquipes(),
         api.getCargos(),
       ]);
-      setAuxData({ professionals: p, units: u, teams: e, cargos: c });
-      setShowVincularModal(true);
+      setAuxData({ professionals: p, units: u, cargos: c });
+      setProfModal({ edicao });
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Collect available lotes and cargos for filter dropdowns
-  const availableLots = useMemo(() => {
-    const list: { id: string; num: string; area: string }[] = [];
-    contracts.forEach((c) => {
-      c.lots?.forEach((l) => list.push({ id: l.id, num: l.numero, area: l.area }));
-    });
-    return list;
-  }, [contracts]);
-
+  // Cargos disponíveis para o filtro
   const availableCargos = useMemo(() => {
     const map = new Map<string, string>();
     unidades.forEach((u) => {
@@ -304,14 +311,19 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                 {savingStatus}
               </span>
             )}
-            {!isReadOnly && (
-              <button
-                onClick={handleOpenVincularModal}
-                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-primary shadow-sm transition"
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>+ Vincular Profissional</span>
-              </button>
+            <button onClick={() => setShowExportar(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Exportar</button>
+            {podeRede && (
+              <>
+                <button onClick={() => setShowUnidades(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Unidades</button>
+                <button onClick={() => setShowCargos(true)} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-sunken hover:bg-line text-ink transition">Cargos</button>
+                <button
+                  onClick={() => abrirProfissionalModal()}
+                  className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-primary shadow-sm transition"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>+ Profissional</span>
+                </button>
+              </>
             )}
             <button
               onClick={fetchQuadro}
@@ -324,27 +336,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         </div>
 
         {/* Connected Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* Lote */}
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-              Lote / Área
-            </label>
-            <select
-              aria-label="Filtrar por Lote ou Área"
-              value={selectedLote}
-              onChange={(e) => setSelectedLote(e.target.value)}
-              className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-md text-xs font-medium focus:ring-2 focus:ring-focus-ring focus:outline-none"
-            >
-              <option value="">Todos os Lotes</option>
-              {availableLots.map((l) => (
-                <option key={l.id} value={l.id}>
-                  Lote {l.num} - {l.area}
-                </option>
-              ))}
-            </select>
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {/* Unidade */}
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
@@ -388,7 +380,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           {/* Busca por texto */}
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-              Buscar Profissional / Equipe
+              Buscar Profissional / Cargo
             </label>
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-ink-subtle" />
@@ -424,7 +416,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                   </span>
                 )}
                 <span className="text-ink-muted hidden sm:inline ml-1.5">
-                  • Vínculos, metas contratuais, equipes ou contratos com pendências.
+                  • Vínculos, metas contratuais ou contratos com pendências.
                 </span>
               </div>
             </div>
@@ -463,7 +455,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           <Users className="w-10 h-10 text-ink-subtle mx-auto mb-2" />
           <h3 className="text-sm font-bold text-ink">Nenhum registro encontrado</h3>
           <p className="text-xs text-ink-muted mt-1">
-            Verifique os filtros selecionados ou cadastre novos profissionais e equipes.
+            Verifique os filtros selecionados ou cadastre novos profissionais.
           </p>
         </div>
       ) : (
@@ -494,115 +486,6 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
               </div>
             </div>
 
-            {/* Metas da Equipe (Reunião mensal, matriciamento eMulti - Cadastradas uma única vez por equipe) */}
-            {unidade.metas_equipe && unidade.metas_equipe.length > 0 && (
-              <div className="p-4 bg-warning-soft/40 border-b border-line">
-                <div className="flex items-center gap-2 mb-3">
-                  <Users className="w-4 h-4 text-warning" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-warning">
-                    Metas Coletivas da Equipe (Cadastradas uma única vez por equipe)
-                  </h4>
-                </div>
-                <div className="w-full">
-                  <table className="w-full text-left text-xs border border-warning/30 rounded-md overflow-hidden">
-                    <thead className="bg-warning-soft/60 text-warning font-semibold">
-                      <tr>
-                        <th className="p-2.5">Equipe</th>
-                        <th className="p-2.5">Atividade de Equipe</th>
-                        <th className="p-2.5 text-center">Periodicidade</th>
-                        <th className="p-2.5 text-center">Meta Mensal</th>
-                        <th className="p-2.5 text-center">Meta S1</th>
-                        <th className="p-2.5 text-center">Prod S1</th>
-                        <th className="p-2.5 text-center">Meta S2</th>
-                        <th className="p-2.5 text-center">Prod S2</th>
-                        <th className="p-2.5 text-center">Meta S3</th>
-                        <th className="p-2.5 text-center">Prod S3</th>
-                        <th className="p-2.5 text-center">Meta S4</th>
-                        <th className="p-2.5 text-center">Prod S4</th>
-                        <th className="p-2.5 text-center font-bold">Total Mês</th>
-                        <th className="p-2.5 text-center font-bold">Falta</th>
-                        <th className="p-2.5 text-center font-bold">Cumprimento</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-warning/30 bg-surface">
-                      {unidade.metas_equipe.map((tm) => (
-                        <tr key={tm.id} className="hover:bg-warning-soft/30">
-                          <td className="p-2.5 font-bold text-ink">
-                            {(tm as any).equipe_nome}
-                          </td>
-                          <td className="p-2.5 font-medium text-ink">
-                            {tm.descricao_atividade}
-                          </td>
-                          <td className="p-2.5 text-center capitalize text-ink-muted">
-                            {tm.periodicidade}
-                          </td>
-                          <td className="p-2.5 text-center font-bold text-accent-ink">
-                            {tm.meta_mensal}
-                          </td>
-                          {/* S1 */}
-                          <td className="p-2 text-center text-ink-muted font-medium">{tm.metaS1}</td>
-                          <td className="p-2 text-center">
-                            <input
-                              type="number"
-                              min="0"
-                              disabled={!isUnitEditable(unidade.id)}
-                              value={draftProduction[`${tm.id}_s1`] ?? (tm.producaoS1 ?? '')}
-                              onChange={(e) => handleProductionChange(tm.id, 1, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
-                            />
-                          </td>
-                          {/* S2 */}
-                          <td className="p-2 text-center text-ink-muted font-medium">{tm.metaS2}</td>
-                          <td className="p-2 text-center">
-                            <input
-                              type="number"
-                              min="0"
-                              disabled={!isUnitEditable(unidade.id)}
-                              value={draftProduction[`${tm.id}_s2`] ?? (tm.producaoS2 ?? '')}
-                              onChange={(e) => handleProductionChange(tm.id, 2, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
-                            />
-                          </td>
-                          {/* S3 */}
-                          <td className="p-2 text-center text-ink-muted font-medium">{tm.metaS3}</td>
-                          <td className="p-2 text-center">
-                            <input
-                              type="number"
-                              min="0"
-                              disabled={!isUnitEditable(unidade.id)}
-                              value={draftProduction[`${tm.id}_s3`] ?? (tm.producaoS3 ?? '')}
-                              onChange={(e) => handleProductionChange(tm.id, 3, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
-                            />
-                          </td>
-                          {/* S4 */}
-                          <td className="p-2 text-center text-ink-muted font-medium">{tm.metaS4}</td>
-                          <td className="p-2 text-center">
-                            <input
-                              type="number"
-                              min="0"
-                              disabled={!isUnitEditable(unidade.id)}
-                              value={draftProduction[`${tm.id}_s4`] ?? (tm.producaoS4 ?? '')}
-                              onChange={(e) => handleProductionChange(tm.id, 4, e.target.value)}
-                              className="w-14 text-center py-1 text-xs font-bold rounded border border-line bg-surface disabled:opacity-60"
-                            />
-                          </td>
-                          <td className="p-2.5 text-center font-bold text-ink">
-                            {tm.producaoMensal}
-                          </td>
-                          <td className="p-2.5 text-center font-bold text-warning">
-                            {tm.faltaCumprir}
-                          </td>
-                          <td className="p-2.5 text-center font-bold">
-                            {tm.cumprimentoPercentual !== null ? `${Math.round(tm.cumprimentoPercentual)}%` : '-'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
 
             {/* Cargos & Professionals */}
             <div className="p-4 space-y-6">
@@ -703,16 +586,16 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                   <span className="text-xs font-normal text-ink-muted">
                                     ({prof.carga_horaria}h semanais)
                                   </span>
-                                </h5>
-                                <div className="flex items-center gap-2 text-xs text-ink-muted mt-0.5">
-                                  <span>Equipe: <strong className="font-semibold text-ink">{prof.equipe_nome || 'Geral'}</strong></span>
-                                  {prof.equipe_ine && (
-                                    <>
-                                      <span>•</span>
-                                      <span>INE: <strong className="font-mono text-ink">{prof.equipe_ine}</strong></span>
-                                    </>
+                                  {podeRede && (
+                                    <button
+                                      type="button"
+                                      onClick={() => abrirProfissionalModal({ vinculo_id: prof.vinculo_id, professional_id: prof.professional_id, nome: prof.nome_completo, unit_id: unidade.id, cargo_id: cargo.cargo_id, carga_horaria: prof.carga_horaria, acs_populacao: prof.acs_populacao })}
+                                      className="text-[11px] font-semibold text-accent-ink hover:underline"
+                                    >
+                                      Editar
+                                    </button>
                                   )}
-                                </div>
+                                </h5>
                               </div>
 
                               {otherVinculos && otherVinculos.length > 0 && (
@@ -784,14 +667,12 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                 <th className="p-2 text-center">Meta Ref.</th>
                                 <th className="p-2 text-center">Period.</th>
                                 <th className="p-2 text-center min-w-[90px]">Meta Mensal</th>
-                                <th className="p-2 text-center bg-accent-soft/50">Meta S1</th>
-                                <th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S1</th>
-                                <th className="p-2 text-center bg-accent-soft/50">Meta S2</th>
-                                <th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S2</th>
-                                <th className="p-2 text-center bg-accent-soft/50">Meta S3</th>
-                                <th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S3</th>
-                                <th className="p-2 text-center bg-accent-soft/50">Meta S4</th>
-                                <th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S4</th>
+                                {semanas.map((w) => (
+<React.Fragment key={w.numero}>
+<th className="p-2 text-center bg-accent-soft/50" title={`${fmtData(w.data_inicio)} a ${fmtData(w.data_fim)}`}>Meta S{w.numero}</th>
+<th className="p-2 text-center bg-accent-soft/50 min-w-[65px]">Prod S{w.numero}</th>
+</React.Fragment>
+))}
                                 <th className="p-2 text-center font-bold bg-line/60 min-w-[75px]">Prod. Mensal</th>
                                 <th className="p-2 text-center font-bold min-w-[75px]">Falta Cumprir</th>
                                 <th className="p-2 text-center font-bold min-w-[120px]">Cumprimento</th>
@@ -812,6 +693,11 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     <td className="p-2.5 text-ink">
                                       <div className="flex items-center gap-1.5">
                                         <span>{atv.descricao_atividade}</span>
+                                        {atv.meta_avulsa_id && (
+                                          <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-warning-soft text-warning border border-warning/30">
+                                            fora do contrato
+                                          </span>
+                                        )}
                                         {isSummary && (
                                           <span className="text-[10px] font-normal uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-sunken text-ink border border-line">
                                             Resumo
@@ -828,7 +714,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     <td className="p-2 text-center font-bold text-accent-ink">
                                       <div className="flex items-center justify-center gap-1">
                                         <span>{atv.meta_mensal}</span>
-                                        {!isReadOnly && !isSummary && (
+                                        {!isReadOnly && !isSummary && pode('meta.ajustar') && (
                                           <button
                                             onClick={() => setAjusteModalAtividade({ atividade: atv, profissionalNome: prof.nome_completo })}
                                             title="Ajustar meta mensal com justificativa"
@@ -840,89 +726,30 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                       </div>
                                     </td>
 
-                                    {/* S1 */}
+                                    {atv.semanas.map((w) => (
+<React.Fragment key={w.numero}>
+{/* Semana */}
                                     <td className="p-2 text-center text-ink-muted font-medium bg-accent-soft/30">
-                                      {atv.metaS1}
+                                      {w.meta}
                                     </td>
                                     <td className="p-1.5 text-center bg-accent-soft/30">
                                       {isSummary ? (
-                                        <span className="font-semibold text-ink">{atv.producaoS1 ?? '-'}</span>
+                                        <span className="font-semibold text-ink">{w.producao ?? '-'}</span>
                                       ) : (
                                         <input
                                           type="number"
                                           min="0"
                                           disabled={!isUnitEditable(unidade.id)}
-                                          value={draftProduction[`${atv.id}_s1`] ?? (atv.producaoS1 ?? '')}
-                                          onChange={(e) => handleProductionChange(atv.id, 1, e.target.value)}
-                                          onPaste={(e) => handlePaste(e, atv.id, 1)}
+                                          value={draftProduction[`${atv.id}_s${w.numero}`] ?? (w.producao ?? '')}
+                                          onChange={(e) => handleProductionChange(atv.id, w.numero, e.target.value)}
+                                          onPaste={(e) => handlePaste(e, atv.id, w.numero)}
                                           placeholder="-"
                                           className="w-14 text-center py-1 text-xs font-bold rounded-sm border border-line bg-surface text-ink focus:ring-2 focus:ring-focus-ring focus:outline-none disabled:opacity-50"
                                         />
                                       )}
                                     </td>
-
-                                    {/* S2 */}
-                                    <td className="p-2 text-center text-ink-muted font-medium bg-accent-soft/30">
-                                      {atv.metaS2}
-                                    </td>
-                                    <td className="p-1.5 text-center bg-accent-soft/30">
-                                      {isSummary ? (
-                                        <span className="font-semibold text-ink">{atv.producaoS2 ?? '-'}</span>
-                                      ) : (
-                                        <input
-                                          type="number"
-                                          min="0"
-                                          disabled={!isUnitEditable(unidade.id)}
-                                          value={draftProduction[`${atv.id}_s2`] ?? (atv.producaoS2 ?? '')}
-                                          onChange={(e) => handleProductionChange(atv.id, 2, e.target.value)}
-                                          onPaste={(e) => handlePaste(e, atv.id, 2)}
-                                          placeholder="-"
-                                          className="w-14 text-center py-1 text-xs font-bold rounded-sm border border-line bg-surface text-ink focus:ring-2 focus:ring-focus-ring focus:outline-none disabled:opacity-50"
-                                        />
-                                      )}
-                                    </td>
-
-                                    {/* S3 */}
-                                    <td className="p-2 text-center text-ink-muted font-medium bg-accent-soft/30">
-                                      {atv.metaS3}
-                                    </td>
-                                    <td className="p-1.5 text-center bg-accent-soft/30">
-                                      {isSummary ? (
-                                        <span className="font-semibold text-ink">{atv.producaoS3 ?? '-'}</span>
-                                      ) : (
-                                        <input
-                                          type="number"
-                                          min="0"
-                                          disabled={!isUnitEditable(unidade.id)}
-                                          value={draftProduction[`${atv.id}_s3`] ?? (atv.producaoS3 ?? '')}
-                                          onChange={(e) => handleProductionChange(atv.id, 3, e.target.value)}
-                                          onPaste={(e) => handlePaste(e, atv.id, 3)}
-                                          placeholder="-"
-                                          className="w-14 text-center py-1 text-xs font-bold rounded-sm border border-line bg-surface text-ink focus:ring-2 focus:ring-focus-ring focus:outline-none disabled:opacity-50"
-                                        />
-                                      )}
-                                    </td>
-
-                                    {/* S4 */}
-                                    <td className="p-2 text-center text-ink-muted font-medium bg-accent-soft/30">
-                                      {atv.metaS4}
-                                    </td>
-                                    <td className="p-1.5 text-center bg-accent-soft/30">
-                                      {isSummary ? (
-                                        <span className="font-semibold text-ink">{atv.producaoS4 ?? '-'}</span>
-                                      ) : (
-                                        <input
-                                          type="number"
-                                          min="0"
-                                          disabled={!isUnitEditable(unidade.id)}
-                                          value={draftProduction[`${atv.id}_s4`] ?? (atv.producaoS4 ?? '')}
-                                          onChange={(e) => handleProductionChange(atv.id, 4, e.target.value)}
-                                          onPaste={(e) => handlePaste(e, atv.id, 4)}
-                                          placeholder="-"
-                                          className="w-14 text-center py-1 text-xs font-bold rounded-sm border border-line bg-surface text-ink focus:ring-2 focus:ring-focus-ring focus:outline-none disabled:opacity-50"
-                                        />
-                                      )}
-                                    </td>
+</React.Fragment>
+))}
 
                                     {/* Produção Mensal (Soma apenas das informadas) */}
                                     <td className="p-2 text-center font-bold text-ink bg-surface-sunken/70">
@@ -983,7 +810,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                           <div className="flex items-center justify-between border-b border-line pb-2">
                             <span className="text-xs font-bold text-ink-muted">Selecionar Semana:</span>
                             <div className="flex space-x-1">
-                              {[1, 2, 3, 4].map((s) => (
+                              {semanas.map((w) => w.numero).map((s) => (
                                 <button
                                   key={s}
                                   onClick={() => setMobileWeek(s)}
@@ -1001,22 +828,9 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
                           <div className="space-y-2">
                             {prof.atividades.map((atv) => {
-                              const metaProj =
-                                mobileWeek === 1
-                                  ? atv.metaS1
-                                  : mobileWeek === 2
-                                  ? atv.metaS2
-                                  : mobileWeek === 3
-                                  ? atv.metaS3
-                                  : atv.metaS4;
-                              const prodVal =
-                                mobileWeek === 1
-                                  ? atv.producaoS1
-                                  : mobileWeek === 2
-                                  ? atv.producaoS2
-                                  : mobileWeek === 3
-                                  ? atv.producaoS3
-                                  : atv.producaoS4;
+                              const semAtual = atv.semanas.find((w) => w.numero === mobileWeek);
+                              const metaProj = semAtual?.meta ?? 0;
+                              const prodVal = semAtual?.producao ?? null;
 
                               return (
                                 <div
@@ -1070,23 +884,37 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
       )}
 
       {/* Vincular Profissional Modal */}
-      {showVincularModal && (
-        <VincularProfissionalModal
-          isOpen={showVincularModal}
-          onClose={() => setShowVincularModal(false)}
-          initialCompetenciaId={competencia.id}
-          competencias={competencias.length > 0 ? competencias : [competencia]}
-          professionals={auxData.professionals}
-          units={auxData.units}
-          teams={auxData.teams}
+      {profModal && contratoAtual && (
+        <ProfissionalModal
+          competencia={competencia}
+          contracts={contracts}
+          unidades={auxData.units.filter((u) => u.lote_id === lote.id && u.situacao === 'ativo')}
           cargos={auxData.cargos}
-          currentUser={currentUser}
-          onSuccess={() => {
-            setSavingStatus('Profissional vinculado com sucesso!');
+          profissionais={auxData.professionals}
+          unidadeInicial={selectedUnidade || undefined}
+          edicao={profModal.edicao}
+          onClose={() => setProfModal(null)}
+          onSaved={(msg) => {
+            setSavingStatus(msg);
             setTimeout(() => setSavingStatus(null), 3000);
             fetchQuadro();
           }}
         />
+      )}
+      {showExportar && (
+        <ExportarProducaoModal
+          competencias={competencias.filter((c) => c.contrato_id === competencia.contrato_id)}
+          competenciaAtualId={competencia.id}
+          unidades={unidades.filter((u) => u.lote_id === lote.id)}
+          profissionais={[...new Map(unidades.flatMap((u) => u.cargos.flatMap((c) => c.profissionais)).map((p) => [p.professional_id, { id: p.professional_id, nome: p.nome_completo }])).values()]}
+          onClose={() => setShowExportar(false)}
+        />
+      )}
+      {showUnidades && contratoAtual && (
+        <UnidadesModal contrato={contratoAtual} lote={lote} contracts={contracts} onClose={() => setShowUnidades(false)} onChanged={fetchQuadro} />
+      )}
+      {showCargos && contratoAtual && (
+        <CargosModal contrato={contratoAtual} lote={lote} contracts={contracts} onClose={() => setShowCargos(false)} onChanged={fetchQuadro} />
       )}
     </div>
   );

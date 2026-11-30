@@ -16,7 +16,6 @@ type Db = Database.Database;
 /** Ids criados pela antiga carga de demonstração (seedInitialData). Só estes são removidos. */
 const DEMO = {
   profissionais: ['prof-acs-luciana', 'prof-acs-marcos', 'prof-acs-camila', 'prof-acs-rodrigo', 'prof-med-carlos', 'prof-enf-juliana', 'prof-dent-marina', 'prof-med-fernanda-multi'],
-  equipes: ['team-pereque-1', 'team-pereque-esb', 'team-centro-1', 'team-maranduba-1', 'team-emulti-norte', 'team-cem-ambulatorio'],
   unidades: ['unit-pereque-acu', 'unit-centro', 'unit-maranduba', 'unit-ipiranguinha', 'unit-itamambuca', 'unit-cem', 'unit-upa', 'unit-ccz'],
   itens: [
     'item-acs-visita', 'item-acs-grupo', 'item-acs-reuniao', 'item-acs-demandas', 'item-acs-total',
@@ -44,17 +43,13 @@ function removerDemonstracao(db: Db) {
 
   // Vínculos dos profissionais demo (cascateia metas, produção e população ACS).
   run('vinculos', `DELETE FROM vinculos_mensais WHERE professional_id IN (${marks(profs.length)})`, profs);
-  // Metas de equipe das equipes demo (produções caem em cascata).
-  run('metas_equipe', `DELETE FROM vinculo_metas WHERE team_id IN (${marks(DEMO.equipes.length)})`, DEMO.equipes);
   run('profissionais', `DELETE FROM professionals WHERE id IN (${marks(profs.length)})`, profs);
-  // Equipes e unidades demo, somente se nenhum vínculo (do usuário) ainda as referenciar.
-  run('equipes', `DELETE FROM teams WHERE id IN (${marks(DEMO.equipes.length)})
-    AND id NOT IN (SELECT team_id FROM vinculos_mensais WHERE team_id IS NOT NULL)`, DEMO.equipes);
+  // Unidades demo, somente se nenhum vínculo (do usuário) ainda as referenciar.
   run('unidades', `DELETE FROM units WHERE id IN (${marks(DEMO.unidades.length)})
     AND id NOT IN (SELECT unit_id FROM vinculos_mensais)`, DEMO.unidades);
 
   run('itens', `DELETE FROM meta_modelo_itens WHERE id IN (${marks(DEMO.itens.length)})
-    AND id NOT IN (SELECT meta_modelo_item_id FROM vinculo_metas)`, DEMO.itens);
+    AND id NOT IN (SELECT meta_modelo_item_id FROM vinculo_metas WHERE meta_modelo_item_id IS NOT NULL)`, DEMO.itens);
 
   run('termo_referencia', 'DELETE FROM contract_termo_referencia WHERE id = ?', [DEMO.tr]);
   run('apostilamentos', 'DELETE FROM contract_apostilamentos WHERE id = ?', [DEMO.apostilamento]);

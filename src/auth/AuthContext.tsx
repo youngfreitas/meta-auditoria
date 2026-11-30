@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { auth, EVENTO_SESSAO_EXPIRADA } from '../services/api';
 import type { User } from '../types';
+import { pode, type Permissao } from '../domain/permissoes';
 
 interface AuthValue {
   user: User | null;
   /** true enquanto /api/auth/me ainda não respondeu. */
   loading: boolean;
-  isDev: boolean;
+  /** Checa a matriz de permissões do perfil logado (o servidor aplica a mesma regra). */
+  pode: (permissao: Permissao) => boolean;
   login: (login: string, senha: string) => Promise<User>;
   logout: () => Promise<void>;
   trocarSenha: (atual: string, nova: string) => Promise<void>;
@@ -42,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({ user, loading, isDev: user?.perfil === 'dev', login, logout, trocarSenha }),
+    () => ({ user, loading, pode: (p: Permissao) => pode(user?.perfil, p), login, logout, trocarSenha }),
     [user, loading, login, logout, trocarSenha]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

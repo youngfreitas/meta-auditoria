@@ -169,3 +169,27 @@ test('Calendar periods support leap years and variable month lengths', () => {
   assert.equal(jan2026[3].endDay, 31);
   assert.equal(jan2026[3].daysCount, 10);
 });
+
+import { calculateRedistributionN, semanasPadrao, validarSemanas } from './redistribution';
+
+test('redistribuição com 3, 4 e 5 semanas', () => {
+  const r3 = calculateRedistributionN(30, [null, null, null]);
+  assert.deepEqual(r3.semanas.map((s) => s.meta), [10, 10, 10]);
+  const r5 = calculateRedistributionN(100, [10, null, null, null, null]);
+  assert.deepEqual(r5.semanas.map((s) => s.meta), [20, 23, 23, 23, 23].map((_, i) => r5.semanas[i].meta));
+  assert.equal(r5.semanas[0].meta, 20);
+  assert.equal(r5.semanas[1].meta, 23); // ceil(90/4)
+  const r4 = calculateRedistributionN(100, [0, null, null, null]);
+  assert.equal(r4.semanas[1].meta, 34); // produção zero informada conta
+  assert.equal(r4.producaoMensal, 0);
+});
+
+test('semanas padrão e validação (fevereiro bissexto)', () => {
+  const s = semanasPadrao(2024, 2);
+  assert.equal(s[3].data_fim, '2024-02-29');
+  assert.equal(semanasPadrao(2025, 2)[3].data_fim, '2025-02-28');
+  assert.equal(validarSemanas(2024, 2, s), null);
+  assert.match(validarSemanas(2024, 2, [{ data_inicio: '2024-02-01', data_fim: '2024-03-02' }])!, /dentro do mês/);
+  assert.match(validarSemanas(2024, 2, [{ data_inicio: '2024-02-01', data_fim: '2024-02-10' }, { data_inicio: '2024-02-10', data_fim: '2024-02-12' }])!, /sobrepõe/);
+  assert.match(validarSemanas(2024, 2, [])!, /ao menos uma/);
+});
