@@ -7,6 +7,8 @@ type Regra = [metodo: string, caminho: RegExp, permissao: Permissao | null];
 export const REGRAS: Regra[] = [
   ['*', /^\/api\/admin(\/|$)/, 'admin.usuarios'],
   ['POST', /^\/api\/competencias\/[^/]+\/copiar$/, 'competencia.criar'],
+  ['POST', /^\/api\/competencias\/nova$/, 'competencia.criar'],
+  ['PUT', /^\/api\/competencias\/[^/]+\/semanas$/, 'competencia.gerir'],
   ['POST', /^\/api\/competencias$/, 'competencia.criar'],
   ['PUT', /^\/api\/competencias\/[^/]+\/status$/, 'competencia.gerir'],
   ['*', /^\/api\/contratos(\/|$)/, 'contrato.editar'],

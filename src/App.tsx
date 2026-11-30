@@ -4,6 +4,9 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { Button } from './ui/Button';
+import { NovaCompetenciaModal } from './components/NovaCompetenciaModal';
+import { EditarSemanasModal } from './components/EditarSemanasModal';
 import { Header } from './components/Header';
 import { Sidebar, type SidebarItem } from './ui/Sidebar';
 import { ClipboardCheck, LayoutDashboard, FileText, TriangleAlert, FileSpreadsheet, ShieldCheck } from 'lucide-react';
@@ -64,6 +67,9 @@ function Shell() {
     if (id !== selectedContratoId) { setSelectedLoteIdRaw(null); salvar('ma_lote', null); }
   };
   const setSelectedLoteId = (id: string | null) => { setSelectedLoteIdRaw(id); salvar('ma_lote', id); };
+  const [novaCompetencia, setNovaCompetencia] = useState(false);
+  const [editarSemanas, setEditarSemanas] = useState(false);
+  const [quadroKey, setQuadroKey] = useState(0);
   const [menuAberto, setMenuAberto] = useState<boolean>(false);
   const [showTrocarSenha, setShowTrocarSenha] = useState<boolean>(false);
   const [contracts, setContracts] = useState<Contract[]>([]);
@@ -194,6 +200,13 @@ function Shell() {
         onToggleDarkMode={toggleDarkMode}
         onAbrirMenu={() => setMenuAberto(true)}
       />
+      {novaCompetencia && selectedContrato ? (
+        <NovaCompetenciaModal contrato={selectedContrato} onClose={() => setNovaCompetencia(false)}
+          onCreated={async (id) => { await loadInitialData(true); setSelectedCompetenciaId(id); }} />
+      ) : null}
+      {editarSemanas && selectedCompetencia ? (
+        <EditarSemanasModal competencia={selectedCompetencia} onClose={() => setEditarSemanas(false)} onSaved={() => { atualizarDados(); setQuadroKey((k) => k + 1); }} />
+      ) : null}
       <div className="ma-shell">
       <Sidebar items={itensMenu} value={activeTab} onChange={(id) => handleNavigateTab(id)} aberto={menuAberto} onFechar={() => setMenuAberto(false)} />
 
@@ -227,8 +240,13 @@ function Shell() {
                     onTrocarContrato={() => setSelectedContratoId(null)}
                     lote={selectedLote}
                     onTrocarLote={() => setSelectedLoteId(null)}
+                    acoes={<>
+                      {pode('competencia.criar') ? <Button variant="secondary" icon="plus" onClick={() => setNovaCompetencia(true)}>Nova competência</Button> : null}
+                      {pode('competencia.gerir') && selectedCompetencia.estado !== 'encerrada' ? <Button variant="secondary" icon="calendar" onClick={() => setEditarSemanas(true)}>Semanas</Button> : null}
+                    </>}
                   />
                   <AcompanhamentoView
+                    key={`${selectedCompetencia.id}-${quadroKey}`}
                     competencia={selectedCompetencia}
                     competencias={competencias}
                     lote={selectedLote}

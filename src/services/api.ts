@@ -1,5 +1,6 @@
 import {
   UserPerfil,
+  PreviaNovaCompetencia,
   MetasDoCargo,
   MetaAvulsa,
   ImpactoMetasCargo,
@@ -210,6 +211,15 @@ export const api = {
     request('/api/unidades', { method: 'POST', body: unit, erro: 'Erro ao salvar unidade' }),
 
 
+
+  getPreviaNovaCompetencia: (contratoId: string, ano: number, mes: number): Promise<PreviaNovaCompetencia> =>
+    request(`/api/competencias/nova/previa?contrato_id=${encodeURIComponent(contratoId)}&ano=${ano}&mes=${mes}`),
+
+  criarCompetenciaNova: (body: { contrato_id: string; ano: number; mes: number; semanas: { data_inicio: string; data_fim: string }[] }): Promise<{ id: string; nome: string; vinculos_importados: number }> =>
+    request('/api/competencias/nova', { method: 'POST', body, erro: 'Erro ao criar a competência' }),
+
+  salvarSemanas: (competenciaId: string, semanas: { numero?: number; data_inicio: string; data_fim: string }[]) =>
+    request(`/api/competencias/${competenciaId}/semanas`, { method: 'PUT', body: { semanas }, erro: 'Erro ao salvar as semanas' }),
 
   getCargos: (): Promise<Cargo[]> => request('/api/cargos'),
 

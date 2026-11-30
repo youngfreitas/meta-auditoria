@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { NovaCompetenciaModal } from './NovaCompetenciaModal';
 import { ProfissionaisEnquadrados } from './cadastros/ProfissionaisEnquadrados';
 import {
   FileText,
@@ -462,33 +463,6 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
         nome: currentUser?.nome || 'Usuário',
       });
       setFeedback({ text: 'Meta removida do plano de trabalho!', type: 'success' });
-      onRefresh();
-    } catch (err: any) {
-      setFeedback({ text: err.message, type: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCreateCompetencia = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedContract) return;
-    const id = `${newAno}-${String(newMes).padStart(2, '0')}`;
-    const nome = `${mesesNomes[newMes - 1]}/${newAno}`;
-
-    try {
-      setLoading(true);
-      await api.createCompetencia({
-        id,
-        nome,
-        ano: newAno,
-        mes: newMes,
-        contrato_id: selectedContract.id,
-        user_id: currentUser?.id || 'usr-admin',
-        user_nome: currentUser?.nome || 'Usuário',
-      });
-      setFeedback({ text: `Competência ${nome} criada para o contrato!`, type: 'success' });
-      setShowCompModal(false);
       onRefresh();
     } catch (err: any) {
       setFeedback({ text: err.message, type: 'error' });
@@ -2382,75 +2356,13 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
         </div>
       )}
 
-      {/* MODAL 6: CRIAR NOVA COMPETÊNCIA */}
+      {/* MODAL 6: NOVA COMPETÊNCIA (4 passos) */}
       {showCompModal && selectedContract && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-dock/60 backdrop-blur-sm p-4">
-          <div className="m-auto bg-surface rounded-lg max-w-md w-full border border-line shadow-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h3 className="text-base font-bold text-ink flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-accent-ink" />
-                Criar Mês de Competência
-              </h3>
-              <button onClick={() => setShowCompModal(false)} className="text-ink-subtle hover:text-ink-muted text-xs">
-                Fechar
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateCompetencia} className="space-y-3.5 text-xs">
-              <div className="p-3 bg-accent-soft/70 rounded-md border border-accent-ink/30">
-                <span className="text-[11px] text-accent-ink block">
-                  Contrato Vinculado: <strong>{selectedContract.titulo}</strong> ({selectedContract.numero_processo})
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Mês *</label>
-                  <select
-                    value={newMes}
-                    onChange={(e) => setNewMes(parseInt(e.target.value, 10))}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-medium"
-                  >
-                    {mesesNomes.map((nome, idx) => (
-                      <option key={idx + 1} value={idx + 1}>
-                        {nome} ({idx + 1})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold mb-1">Ano *</label>
-                  <input
-                    type="number"
-                    min="2025"
-                    max="2035"
-                    value={newAno}
-                    onChange={(e) => setNewAno(parseInt(e.target.value, 10))}
-                    className="w-full px-3 py-2 bg-surface-sunken border border-line rounded-sm font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => setShowCompModal(false)}
-                  className="px-4 py-2 text-ink-muted hover:bg-surface-sunken rounded-sm"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-4 py-2 font-bold text-on-primary bg-primary hover:bg-primary-hover rounded-full shadow-sm disabled:opacity-50"
-                >
-                  {loading ? 'Criando...' : 'Confirmar e Criar Mês'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <NovaCompetenciaModal
+          contrato={selectedContract}
+          onClose={() => setShowCompModal(false)}
+          onCreated={(_id, msg) => { setFeedback({ text: msg, type: 'success' }); onRefresh(); }}
+        />
       )}
 
       {/* MODAL 7: COPIAR CONFIGURAÇÃO */}

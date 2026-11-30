@@ -509,3 +509,13 @@ export interface MetaPrevia {
   quantidade_referencia: number | null;
   meta_mensal: number;
 }
+
+export interface PeriodoSemana { numero?: number; data_inicio: string; data_fim: string }
+export interface PreviaNovaCompetencia {
+  nome: string;
+  origem: { id: string; nome: string } | null;
+  versao_plano: string;
+  regera_metas: boolean;
+  profissionais: { profissional: string; unidade: string; cargo: string; carga_horaria: number; metas_ativas: number }[];
+  semanas: PeriodoSemana[];
+}

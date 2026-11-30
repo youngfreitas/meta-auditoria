@@ -18,6 +18,7 @@ import { isCargoAcs } from './src/domain/acs';
 import { semanasDaCompetencia, producoesDaCompetencia, calcularMeta, gravarSemanas } from './src/server/semanas';
 import { semanasPadrao } from './src/domain/redistribution';
 import { pode } from './src/domain/permissoes';
+import { copiarConfiguracao, registerCompetenciaRoutes } from './src/server/competencias';
 import { guardaPermissoes } from './src/server/permissoesRotas';
 import { bootstrapOperador, requireAuth, requireJsonMutation } from './src/server/auth';
 
@@ -205,58 +206,11 @@ app.post('/api/competencias/:id/copiar', (req, res) => {
   const sourceComp = db.prepare('SELECT * FROM competencias WHERE id = ?').get(source_competencia_id) as any;
   if (!sourceComp) return res.status(404).json({ error: 'Competência de origem não encontrada' });
 
-  const sourceVinculos = db.prepare('SELECT * FROM vinculos_mensais WHERE competencia_id = ?').all(source_competencia_id) as any[];
-  // Versões diferentes (ex.: Junho → Julho/2026): as metas são regeradas pelo modelo do destino, não copiadas.
-  const regerar = sourceComp.meta_versao_id !== targetComp.meta_versao_id;
+  const tx = db.transaction(() => copiarConfiguracao(source_competencia_id, id));
 
-  const tx = db.transaction(() => {
-    let copiedCount = 0;
-    for (const v of sourceVinculos) {
-      const newVinculoId = `vinc-${v.professional_id}-${id}`;
-      const exists = db.prepare('SELECT id FROM vinculos_mensais WHERE id = ?').get(newVinculoId);
-      if (!exists) {
-        db.prepare(`
-          INSERT INTO vinculos_mensais (id, competencia_id, professional_id, unit_id, cargo_id, carga_horaria, data_entrada, data_saida, ordem)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(newVinculoId, id, v.professional_id, v.unit_id, v.cargo_id, v.carga_horaria, v.data_entrada, v.data_saida, v.ordem ?? 0);
-
-        // Copy ACS population as a suggested value (if exists)
-        const cargoOrigem = db.prepare('SELECT cbo FROM cargos WHERE id = ?').get(v.cargo_id) as any;
-        const acsPop = isCargoAcs(cargoOrigem?.cbo)
-          ? db.prepare('SELECT populacao FROM acs_populacao WHERE vinculo_id = ?').get(v.id) as any
-          : undefined;
-        if (acsPop !== undefined) {
-          db.prepare(`
-            INSERT INTO acs_populacao (id, vinculo_id, competencia_id, populacao, updated_by)
-            VALUES (?, ?, ?, ?, ?)
-          `).run(`pop-${newVinculoId}`, newVinculoId, id, acsPop?.populacao ?? null, `Sugerido de ${sourceComp.nome}`);
-        }
-
-        // Copy goals for this vinculo (ou regera pelo modelo do destino)
-        const sourceMetas = regerar ? [] : db.prepare('SELECT * FROM vinculo_metas WHERE vinculo_id = ? AND arquivada_em IS NULL').all(v.id) as any[];
-        if (regerar) gerarMetasDoVinculo(newVinculoId, id);
-        for (const m of sourceMetas) {
-          const origem = m.meta_modelo_item_id ?? m.meta_avulsa_id;
-          db.prepare(`
-            INSERT INTO vinculo_metas (id, competencia_id, vinculo_id, meta_modelo_item_id, meta_avulsa_id, descricao_atividade, periodicidade, quantidade_referencia, meta_mensal, is_total_resumo, ordem)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            `vm-${newVinculoId}-${origem}`, id, newVinculoId, m.meta_modelo_item_id, m.meta_avulsa_id,
-            m.descricao_atividade, m.periodicidade, m.quantidade_referencia, m.meta_mensal, m.is_total_resumo, m.ordem
-          );
-        }
-
-        copiedCount++;
-      }
-    }
-
-    // NOTE: NEVER copy production or unfulfilled balance!
-    return copiedCount;
-  });
-
-  const count = tx();
-  recordAudit(req, 'COPIA_CONFIGURACAO', 'COMPETENCIA', id, { origem: source_competencia_id }, { vinculos_copiados: count });
-  res.json({ success: true, vinculos_copiados: count, metas_regeradas: regerar });
+  const r = tx();
+  recordAudit(req, 'COPIA_CONFIGURACAO', 'COMPETENCIA', id, { origem: source_competencia_id }, { vinculos_copiados: r.copiados });
+  res.json({ success: true, vinculos_copiados: r.copiados, metas_regeradas: r.regerou });
 });
 
 // 3. Cadastros (Contratos, Unidades, Equipes, Cargos, Profissionais)
@@ -1328,6 +1282,7 @@ app.get('/api/dashboard/stats', (req, res) => {
 // Cadastros: cargos, edição de vínculos, exclusão em cascata e enquadramentos.
 // Registrado depois das rotas acima para que /api/vinculos/meta não seja capturado por /api/vinculos/:id.
 registerCadastrosRoutes(app);
+registerCompetenciaRoutes(app);
 registerExportRoutes(app);
 registerVisaoGeralRoutes(app);
 
