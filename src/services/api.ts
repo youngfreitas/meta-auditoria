@@ -129,6 +129,8 @@ export const admin = {
     request<{ user: User; senha_temporaria: string }>('/api/admin/usuarios', { method: 'POST', body: u }),
   atualizarUsuario: (id: string, u: Partial<NovoUsuario>) =>
     request<{ user: User }>(`/api/admin/usuarios/${id}`, { method: 'PUT', body: u }),
+  alterarPerfil: (id: string, perfil: UserPerfil) =>
+    request<{ user: User }>(`/api/admin/usuarios/${id}/perfil`, { method: 'PUT', body: { perfil } }),
   excluirUsuario: (id: string) => request(`/api/admin/usuarios/${id}`, { method: 'DELETE' }),
   bloquear: (id: string, justificativa?: string) =>
     request(`/api/admin/usuarios/${id}/bloquear`, { method: 'POST', body: { justificativa } }),

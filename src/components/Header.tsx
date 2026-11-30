@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2, FileSpreadsheet, LogOut, Moon, KeyRound, Sun, Users2, Briefcase, UserCheck, Link2, Layers } from 'lucide-react';
+import { rotuloPerfil } from '../domain/permissoes';
 import { useAuth } from '../auth/AuthContext';
 import type { InconsistenciasResumo } from '../types';
 import { Avatar, Badge, IconButton, NavMenu, type NavMenuGroup } from '../ui';
@@ -19,7 +20,7 @@ export function Header({
   activeTab, activeSubtab, onNavigate, onChangePassword,
   darkMode, onToggleDarkMode, inconsistenciasResumo,
 }: HeaderProps) {
-  const { user, isDev, logout } = useAuth();
+  const { user, pode, logout } = useAuth();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const total = inconsistenciasResumo?.total || 0;
@@ -52,8 +53,8 @@ export function Header({
       { id: 'inconsistencias', label: 'Inconsistências e alertas', icon: 'triangle-alert', badge: total, badgeTone: criticas > 0 ? 'danger' : 'warning' },
       { id: 'import_export', label: 'Importação e exportação', icon: FileSpreadsheet },
     ] },
-    // Administração só aparece para o perfil dev (o servidor também exige dev).
-    ...(isDev ? [{ id: 'sistema', label: 'Sistema', icon: 'shield-check' as const, items: [
+    // Administração só aparece para o Operador (o servidor também exige).
+    ...(pode('admin.usuarios') ? [{ id: 'sistema', label: 'Sistema', icon: 'shield-check' as const, items: [
       { id: 'administracao', label: 'Administração', icon: 'shield-check' as const },
     ] }] : []),
   ];
@@ -90,7 +91,7 @@ export function Header({
                   <div className="p-3 border-b border-line mb-1">
                     <div className="text-body-strong text-ink">{user.nome}</div>
                     <div className="text-caption text-ink-muted mb-2">{user.cargo} · <span className="font-mono">{user.email}</span></div>
-                    <Badge tone="brand" icon={false}>{user.perfil === 'dev' ? 'Dev' : 'Padrão'}</Badge>
+                    <Badge tone="brand" icon={false}>{rotuloPerfil(user.perfil)}</Badge>
                   </div>
                   <button type="button" role="menuitem" className="ma-menuitem" onClick={() => { setMenu(false); onChangePassword(); }}>
                     <Icon name={KeyRound} size={18} /> Alterar senha

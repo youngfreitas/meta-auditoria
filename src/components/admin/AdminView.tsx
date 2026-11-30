@@ -12,7 +12,7 @@ const ABAS = [
   { id: 'auditoria', label: 'Histórico de alterações' },
 ];
 
-/** Área restrita ao perfil dev (o servidor também bloqueia: /api/admin exige dev). */
+/** Área restrita ao Operador (o servidor também bloqueia: /api/admin exige admin.usuarios). */
 export function AdminView() {
   const [aba, setAba] = useState('usuarios');
   return (

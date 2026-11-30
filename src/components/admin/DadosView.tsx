@@ -4,7 +4,7 @@ import { Badge, Button, Table, Td, Th } from '../../ui';
 
 interface Tabela { nome: string; linhas: number; colunas: number }
 
-/** Exportação do banco em CSV (somente perfil dev): uma tabela por arquivo. */
+/** Exportação do banco em CSV (somente Operador): uma tabela por arquivo. */
 export function DadosView() {
   const [tabelas, setTabelas] = useState<Tabela[] | null>(null);
   const [erro, setErro] = useState('');

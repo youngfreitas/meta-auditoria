@@ -147,7 +147,7 @@ Os testes automatizados cobrem todos os 20 critérios de aceite:
 - `dev`: tudo, mais a aba **Administração** (usuários, bloqueio/desbloqueio, redefinição de senha, sessões ativas, auditoria e logs com filtros e exportação XLSX). As rotas `/api/admin/*` exigem `dev` no servidor.
 - `padrao`: todas as demais telas.
 
-**Variáveis de ambiente** (veja `.env.example`): `DEV_LOGIN`, `DEV_NOME`, `DEV_PASSWORD`. O dev é criado na primeira execução se não houver nenhum; sem `DEV_PASSWORD` uma senha aleatória é impressa uma vez no console e a troca é obrigatória no primeiro acesso. Usuários criados pela interface são sempre `padrao`.
+**Variáveis de ambiente** (veja `.env.example`): `OPERADOR_LOGIN`, `OPERADOR_NOME`, `OPERADOR_PASSWORD` (as antigas `DEV_*` ainda são aceitas). O Operador é criado na primeira execução se não houver nenhum; sem `OPERADOR_PASSWORD` uma senha aleatória é impressa uma vez no console e a troca é obrigatória no primeiro acesso. Perfis: **Operador** (tudo, inclusive Administração e contratos), **Auditor** (cadastros da rede, competências, ajuste de metas) e **Acompanhamento** (consulta, produção, importação e exportação). A matriz fica em `src/domain/permissoes.ts` e é aplicada no servidor (`src/server/permissoesRotas.ts`; mutação sem regra é negada). O Operador troca o perfil de um usuário em Administração.
 
 **Design system.** Tokens em `src/styles/tokens.css` (tema claro em `:root`, escuro em `.dark`), mapeados para utilitários Tailwind em `src/index.css` (`bg-surface`, `text-ink`, `text-heading-1`…). Componentes em `src/ui/`; fontes em `public/fonts`, logos em `public/brand`.
 

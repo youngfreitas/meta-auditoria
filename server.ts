@@ -15,7 +15,9 @@ import { registerVisaoGeralRoutes } from './src/server/visaoGeral';
 import { registerExportRoutes } from './src/server/exportacao';
 import { registerCadastrosRoutes } from './src/server/routes-cadastros';
 import { isCargoAcs } from './src/domain/acs';
-import { bootstrapDev, requireAuth, requireJsonMutation } from './src/server/auth';
+import { pode } from './src/domain/permissoes';
+import { guardaPermissoes } from './src/server/permissoesRotas';
+import { bootstrapOperador, requireAuth, requireJsonMutation } from './src/server/auth';
 
 dotenv.config();
 
@@ -24,7 +26,7 @@ const __dirname = path.dirname(__filename);
 
 // Initialize DB schema & seed data
 initDatabase();
-bootstrapDev();
+bootstrapOperador();
 
 const app = express();
 app.disable('x-powered-by');
@@ -40,7 +42,9 @@ app.use(cookieParser());
 app.use('/api', requireJsonMutation);
 registerAuthRoutes(app);
 app.use('/api', requireAuth);
-// Administração: somente perfil dev (gestão de usuários, sessões, auditoria).
+// Permissões por perfil (src/domain/permissoes.ts); mutações sem regra são negadas.
+app.use('/api', guardaPermissoes);
+// Administração: somente Operador (gestão de usuários, sessões, auditoria).
 registerAdminRoutes(app);
 registerDadosRoutes(app);
 
@@ -167,6 +171,9 @@ app.put('/api/competencias/:id/status', (req, res) => {
 
   if (comp.estado === 'encerrada' && novo_estado !== 'encerrada') {
     // Reabertura de competência encerrada exige justificativa formal obrigatória registrada em auditoria
+    if (!pode(req.user!.perfil, 'competencia.reabrir')) {
+      return res.status(403).json({ error: 'Somente o Operador pode reabrir uma competência encerrada.' });
+    }
     if (!justificativa || justificativa.trim().length < 5) {
       return res.status(400).json({ error: 'É obrigatório informar a justificativa formal para reabrir a competência.' });
     }

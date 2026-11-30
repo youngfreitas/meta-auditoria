@@ -1,5 +1,6 @@
 export type CompetenciaEstado = 'em_preparacao' | 'aberta' | 'encerrada';
-export type UserPerfil = 'dev' | 'padrao';
+import type { Perfil } from '../domain/permissoes';
+export type UserPerfil = Perfil;
 
 export interface User {
   id: string;

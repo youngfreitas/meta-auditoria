@@ -4,7 +4,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { calculateMonthlyTarget } from '../domain/redistribution';
-import { executarMigracoes } from './migracoes';
+import { executarMigracoes, USERS_DDL } from './migracoes';
 import { aplicarContratoReal } from './seeds/aplicarContratoReal';
 
 // Ensure data folder exists
@@ -834,26 +834,11 @@ function seedInitialData() {
 
 const DEMO_USER_ID = /^usr-(admin|gestor|auditor|med-.+|enf-.+|dent-.+|acs-.+)$/;
 
-const USERS_DDL = (name: string) => `
-  CREATE TABLE ${name} (
-    id TEXT PRIMARY KEY,
-    nome TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE, -- login
-    cargo TEXT NOT NULL DEFAULT 'Operador do Sistema',
-    perfil TEXT NOT NULL DEFAULT 'padrao' CHECK (perfil IN ('dev', 'padrao')),
-    senha_hash TEXT NOT NULL,
-    ativo INTEGER NOT NULL DEFAULT 1,
-    trocar_senha INTEGER NOT NULL DEFAULT 0,
-    tentativas_falhas INTEGER NOT NULL DEFAULT 0,
-    bloqueado_ate TEXT,
-    ultimo_login TEXT,
-    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    unidades_autorizadas TEXT -- JSON array of unit_ids
-  )`;
+
 
 /**
  * Migração idempotente da tabela users: senha em texto puro -> senha_hash (bcrypt),
- * perfis dev|padrao. Usuários demo são removidos; usuários reais antigos viram "padrao"
+ * perfis operador|auditor|acompanhamento. Usuários demo são removidos; usuários reais antigos viram "acompanhamento"
  * com troca de senha obrigatória.
  */
 function migrateUsers() {
@@ -871,7 +856,7 @@ function migrateUsers() {
       db.exec(USERS_DDL('users_novo'));
       const ins = db.prepare(`
         INSERT OR IGNORE INTO users_novo (id, nome, email, cargo, perfil, senha_hash, trocar_senha, unidades_autorizadas)
-        VALUES (?, ?, ?, ?, 'padrao', ?, 1, ?)
+        VALUES (?, ?, ?, ?, 'acompanhamento', ?, 1, ?)
       `);
       for (const u of old) {
         if (DEMO_USER_ID.test(u.id)) continue;

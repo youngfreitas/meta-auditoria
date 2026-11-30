@@ -45,7 +45,7 @@ function AuthGate() {
 }
 
 function Shell() {
-  const { user: currentUser, isDev } = useAuth();
+  const { user: currentUser, pode } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('acompanhamento');
   const [activeSubtab, setActiveSubtab] = useState<string | undefined>(undefined);
   const [activeFiltro, setActiveFiltro] = useState<string | undefined>(undefined);
@@ -189,7 +189,7 @@ function Shell() {
       {showTrocarSenha && !currentUser?.trocar_senha ? <TrocarSenhaModal onClose={() => setShowTrocarSenha(false)} /> : null}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-6">
-        {activeTab === 'administracao' && isDev ? (
+        {activeTab === 'administracao' && pode('admin.usuarios') ? (
           <AdminView />
         ) : loading ? (
           <div className="flex flex-col items-center justify-center p-16 text-ink-muted" role="status">

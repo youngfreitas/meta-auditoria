@@ -11,7 +11,50 @@ export interface Migracao {
 }
 
 /** Lista numerada de migrações da reestruturação. Cada etapa do plano acrescenta a sua. */
-export const MIGRACOES: Migracao[] = [];
+/** Tabela de usuários (perfis da reestruturação). */
+export const USERS_DDL = (name: string) => `
+  CREATE TABLE ${name} (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE, -- login
+    cargo TEXT NOT NULL DEFAULT 'Operador do Sistema',
+    perfil TEXT NOT NULL DEFAULT 'acompanhamento' CHECK (perfil IN ('operador', 'auditor', 'acompanhamento')),
+    senha_hash TEXT NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1,
+    trocar_senha INTEGER NOT NULL DEFAULT 0,
+    tentativas_falhas INTEGER NOT NULL DEFAULT 0,
+    bloqueado_ate TEXT,
+    ultimo_login TEXT,
+    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    unidades_autorizadas TEXT -- JSON array of unit_ids
+  )`;
+
+/** 004: users.perfil dev→operador, padrao→acompanhamento; revoga sessões dos rebaixados. */
+const m004Perfis: Migracao = {
+  id: '004_perfis',
+  up: (db) => {
+    const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get() as { sql: string } | undefined;
+    if (!row || !row.sql.includes("'dev'")) return; // banco novo já nasce no formato atual
+    const rebaixados = (db.prepare("SELECT id FROM users WHERE perfil = 'padrao'").all() as { id: string }[]).map((r) => r.id);
+    const cols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name);
+    const lista = cols.join(', ');
+    const sel = cols.map((c) => (c === 'perfil' ? "CASE perfil WHEN 'dev' THEN 'operador' ELSE 'acompanhamento' END" : c)).join(', ');
+    db.exec(USERS_DDL('users_novo'));
+    db.exec(`INSERT INTO users_novo (${lista}) SELECT ${sel} FROM users`);
+    db.exec('DROP TABLE users; ALTER TABLE users_novo RENAME TO users;');
+    for (const id of rebaixados) {
+      db.prepare('UPDATE sessoes SET revogada_em = CURRENT_TIMESTAMP WHERE user_id = ? AND revogada_em IS NULL').run(id);
+    }
+    db.prepare(
+      `INSERT INTO audit_logs (id, user_id, user_nome, acao, entidade, entidade_id, valor_anterior, valor_novo, justificativa)
+       VALUES (?, 'sistema', 'Sistema', 'MIGRACAO_PERFIS', 'USER', 'todos', ?, ?, ?)`
+    ).run(`audit-${Date.now()}-mig004`, JSON.stringify({ perfis: ['dev', 'padrao'] }),
+      JSON.stringify({ perfis: ['operador', 'acompanhamento'], sessoes_encerradas: rebaixados.length }),
+      'dev→operador; padrao→acompanhamento (menor privilégio). Sessões dos rebaixados encerradas.');
+  },
+};
+
+export const MIGRACOES: Migracao[] = [m004Perfis];
 
 /** Cópia consistente do banco (VACUUM INTO) antes da primeira migração pendente. */
 function backup(db: Db, dbPath: string): string | null {

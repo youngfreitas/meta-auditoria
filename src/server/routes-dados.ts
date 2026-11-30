@@ -30,7 +30,7 @@ function celula(v: unknown): string {
 }
 
 export function registerDadosRoutes(app: Express) {
-  // Já protegido por requireDev (app.use('/api/admin', requireDev) em registerAdminRoutes).
+  // Já protegido por requirePerm('admin.usuarios') (app.use('/api/admin', ...) em registerAdminRoutes).
   app.get('/api/admin/dados/tabelas', (_req, res) => {
     res.json(tabelasExportaveis().map((nome) => ({
       nome,
