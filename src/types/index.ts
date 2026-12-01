@@ -201,6 +201,7 @@ export interface Contract {
   cnpj?: string;
   cnes_entidade?: string | null;
   gestor_responsavel?: string | null;
+  logo_url?: string | null;
   /** Vazio quando ainda não informado (ver campos_pendentes). */
   vigencia_inicio: string;
   vigencia_fim: string;

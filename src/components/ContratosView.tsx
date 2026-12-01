@@ -651,6 +651,9 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     <span className="text-[11px] uppercase font-bold text-ink-muted tracking-wider">
                       Entidade & Gestor Responsável
                     </span>
+                    {selectedContract.logo_url && (
+                      <img src={selectedContract.logo_url} alt={`Logo ${selectedContract.entidade || 'da entidade'}`} className="h-16 w-auto object-contain rounded bg-white p-1" />
+                    )}
                     <div>
                       <span className="text-xs text-ink-muted block">Contratada / Parceira:</span>
                       <span className="text-sm font-bold text-ink">

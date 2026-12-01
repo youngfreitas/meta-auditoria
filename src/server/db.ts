@@ -350,6 +350,7 @@ export function initDatabase() {
   try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
   try { db.exec(`ALTER TABLE meta_modelo_itens ADD COLUMN contrato_id TEXT DEFAULT 'contrato-69-2025'`); } catch {}
   try { db.exec(`ALTER TABLE contracts ADD COLUMN cnes_entidade TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE contracts ADD COLUMN logo_url TEXT`); } catch {}
   try { db.exec(`ALTER TABLE contracts ADD COLUMN campos_pendentes TEXT`); } catch {} // JSON: campos a confirmar
   try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN aditivo_id TEXT`); } catch {} // NULL = plano original
   try { db.exec(`ALTER TABLE meta_modelos ADD COLUMN fonte_documento TEXT`); } catch {}
@@ -472,6 +473,7 @@ function popularDadosContrato69() {
         valor_global = 71309394.43,
         valor_mensal = NULL
       WHERE id = 'contrato-69-2025' AND (cnpj IS NULL OR cnpj <> '72.747.967/0001-42')`).run();
+    db.prepare(`UPDATE contracts SET logo_url = '/brand/santa-casa-ubatuba.jpg' WHERE id = 'contrato-69-2025' AND logo_url IS NULL`).run();
     db.prepare(`DELETE FROM contract_termo_referencia WHERE id = 'tr-contrato-69-2025' AND numero_tr = 'TR nº 14/2024 - SMS Ubatuba'`).run();
     db.prepare(`DELETE FROM contract_aditivos WHERE id = 'ta-01-contrato-69-2025'`).run();
     db.prepare(`DELETE FROM contract_apostilamentos WHERE id = 'ap-01-contrato-69-2025'`).run();
