@@ -27,7 +27,7 @@ export function Modal({ open = true, title, subtitle, onClose, children, footer,
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && dismissible) onCloseRef.current();
       if (e.key === 'Tab' && ref.current) {

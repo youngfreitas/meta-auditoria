@@ -1,4 +1,6 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { IconButton } from './Button';
 import { Icon, type IconLike } from './Icon';
 import { cx } from './cx';
 
@@ -22,14 +24,20 @@ function Field({ id, label, hint, error, className, children }: FieldExtras & { 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldExtras { icon?: IconLike; fieldClassName?: string; inputRef?: Ref<HTMLInputElement> }
 
 /** Campo de texto com rótulo, ícone, dica e erro. */
-export function Input({ label, hint, error, icon, className, fieldClassName, id, inputRef, ...rest }: InputProps) {
+export function Input({ label, hint, error, icon, className, fieldClassName, id, inputRef, type, ...rest }: InputProps) {
   const auto = useId();
+  const [visivel, setVisivel] = useState(false);
+  const senha = type === 'password';
   const fid = id || auto;
   return (
     <Field id={fid} label={label} hint={hint} error={error} className={fieldClassName}>
       <div className={cx('ma-input', className)}>
         {icon ? <Icon name={icon} size={18} /> : null}
-        <input ref={inputRef} id={fid} aria-invalid={!!error} {...rest} />
+        <input ref={inputRef} id={fid} aria-invalid={!!error} {...rest} type={senha && visivel ? 'text' : type} />
+        {senha ? (
+          <IconButton size="sm" className="ma-input__olho" icon={visivel ? EyeOff : Eye} label={visivel ? 'Ocultar senha' : 'Mostrar senha'}
+            aria-controls={fid} disabled={rest.disabled} onClick={() => setVisivel((v) => !v)} />
+        ) : null}
       </div>
     </Field>
   );

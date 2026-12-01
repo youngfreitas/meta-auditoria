@@ -73,7 +73,9 @@ Na primeira subida do servidor, `src/server/seeds/cargasIniciais.ts` aplica (uma
 
 ### Importação e Exportação
 - Importação XLSX/CSV com prévia, mapeamento e validação linha a linha (colunas de produção `S1..Sn`, conforme as semanas da competência).
-- Operação idempotente (reimportar o mesmo arquivo não duplica vínculos nem produção).
+- Revisão por meta antes de gravar (lançado × arquivo × resultado), com apontamentos automáticos, aprovação item a item, comparativo em XLSX e quatro ações: manter, preencher só vazias, somar ou substituir.
+- Nada é gravado sem aprovação. Reimportar o mesmo arquivo não duplica produção, **exceto na ação "Somar"**.
+- Cada importação gravada guarda uma impressão digital do conteúdo; enviar o mesmo arquivo de novo (mesmo renomeado) gera um alerta crítico. Só são reconhecidas importações feitas a partir desta versão.
 - Exportação oficial em XLSX e download de modelo padronizado.
 - **Exportar produção** (botão no Acompanhamento): filtra por competências, semanas, unidades e profissionais e gera **PDF** com a identidade visual do sistema ou **CSV**. Com semanas escolhidas, metas e totais valem só para elas. Fontes TTF e logos PNG ficam em `src/server/assets/` (o pdfkit não lê woff2/SVG).
 
@@ -106,7 +108,7 @@ Na primeira subida do servidor, `src/server/seeds/cargasIniciais.ts` aplica (uma
 │   │   ├── ProfissionalModal.tsx  # Inclusão/edição de profissional no lote
 │   │   ├── MetasDoCargoModal.tsx  # Metas do cargo e metas fora do contrato
 │   │   ├── ExportarProducaoModal.tsx # Exportação filtrada em PDF/CSV
-│   │   ├── ImportExportView.tsx   # Importador com preview e exportador XLSX
+│   │   ├── ImportacaoView.tsx     # Importador (CSV do PEC e planilha) com prévia
 │   │   ├── AuditoriaView.tsx      # Trilha de auditoria completa
 │   │   └── AjusteMetaModal.tsx    # Modal de ajuste autorizado de metas com justificativa
 │   ├── services/

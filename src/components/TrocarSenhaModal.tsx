@@ -2,13 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Input, Modal } from '../ui';
 
-interface Props {
-  /** Troca obrigatória (primeiro acesso ou senha redefinida): não pode ser fechada. */
-  obrigatoria?: boolean;
-  onClose?: () => void;
-}
-
-export function TrocarSenhaModal({ obrigatoria = false, onClose }: Props) {
+/** Troca obrigatória (primeiro acesso ou senha temporária): não pode ser fechada. */
+export function TrocarSenhaModal() {
   const { trocarSenha, logout } = useAuth();
   const [atual, setAtual] = useState('');
   const [nova, setNova] = useState('');
@@ -28,7 +23,6 @@ export function TrocarSenhaModal({ obrigatoria = false, onClose }: Props) {
     try {
       await trocarSenha(atual, nova);
       setOk(true);
-      if (!obrigatoria) setTimeout(() => onClose?.(), 1200);
     } catch (err: any) {
       setErro(err?.message || 'Não foi possível alterar a senha.');
     } finally {
@@ -38,20 +32,20 @@ export function TrocarSenhaModal({ obrigatoria = false, onClose }: Props) {
 
   return (
     <Modal
-      title={obrigatoria ? 'Defina uma nova senha' : 'Alterar senha'}
-      subtitle={obrigatoria ? 'Por segurança, troque a senha temporária antes de continuar.' : 'Suas outras sessões serão encerradas.'}
-      onClose={() => onClose?.()}
-      dismissible={!obrigatoria}
+      title="Defina uma nova senha"
+      subtitle="Informe a senha temporária e escolha a sua nova senha."
+      onClose={() => {}}
+      dismissible={false}
       size="sm"
       footer={
         <>
-          {obrigatoria ? <Button variant="ghost" onClick={() => logout()}>Sair</Button> : <Button variant="secondary" onClick={() => onClose?.()}>Cancelar</Button>}
+          <Button variant="ghost" onClick={() => logout()}>Sair</Button>
           <Button type="submit" form="form-trocar-senha" disabled={invalido || enviando || ok}>{enviando ? 'Salvando…' : 'Salvar senha'}</Button>
         </>
       }
     >
       <form id="form-trocar-senha" onSubmit={enviar} className="flex flex-col gap-4" noValidate>
-        <Input label="Senha atual" type="password" autoComplete="current-password" value={atual} onChange={(e) => setAtual(e.target.value)} autoFocus />
+        <Input label="Senha temporária" type="password" autoComplete="current-password" value={atual} onChange={(e) => setAtual(e.target.value)} autoFocus />
         <Input label="Nova senha" type="password" autoComplete="new-password" value={nova} onChange={(e) => setNova(e.target.value)}
           hint="Mínimo de 8 caracteres." />
         <Input label="Confirmar nova senha" type="password" autoComplete="new-password" value={confirma}

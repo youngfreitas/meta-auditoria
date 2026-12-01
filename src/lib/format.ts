@@ -11,6 +11,11 @@ export function fmtDataHora(s?: string | null): string {
   return d ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
 }
 
+export function fmtTamanho(bytes: number): string {
+  const mb = bytes / 1048576;
+  return mb >= 1 ? `${mb.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export function navegadorResumido(ua?: string | null): string {
   if (!ua) return '—';
   const nav = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Navegador';

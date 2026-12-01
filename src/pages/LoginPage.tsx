@@ -10,6 +10,7 @@ export function LoginPage() {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [google, setGoogle] = useState(false);
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
@@ -47,6 +48,8 @@ export function LoginPage() {
             <Button type="submit" size="lg" disabled={enviando || !usuario || !senha}>
               {enviando ? 'Entrando…' : 'Entrar'}
             </Button>
+            <Button type="button" variant="secondary" size="lg" onClick={() => setGoogle(true)}>Entrar com o Google</Button>
+            {google ? <p role="status" className="text-caption text-ink-muted text-center">O acesso com Google ainda não foi configurado.</p> : null}
           </form>
         <p className="text-caption text-ink-muted text-center">Prefeitura de Ubatuba · Secretaria Municipal de Saúde</p>
       </main>

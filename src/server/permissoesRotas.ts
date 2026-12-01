@@ -13,6 +13,7 @@ export const REGRAS: Regra[] = [
   ['PUT', /^\/api\/competencias\/[^/]+\/status$/, 'competencia.gerir'],
   ['*', /^\/api\/contratos(\/|$)/, 'contrato.editar'],
   ['POST', /^\/api\/export\/producao$/, null], // exportação é leitura: qualquer perfil
+  ['*', /^\/api\/importacoes(\/|$)/, 'producao.importar'],
   ['POST', /^\/api\/producao\/batch$/, 'producao.lancar'],
   ['POST', /^\/api\/acs\/populacao$/, 'producao.lancar'],
   ['PUT', /^\/api\/vinculos\/meta$/, 'meta.ajustar'],
@@ -26,14 +27,14 @@ export function permissaoExigida(metodo: string, caminho: string): Permissao | n
   return undefined;
 }
 
-/** Guarda central: GET/HEAD/OPTIONS só exigem login (já checado); o resto exige a permissão da rota. */
+/** Guarda central: leituras só exigem login (exceto Admin e importações); o resto exige a permissão da rota. */
 export function guardaPermissoes(req: Request, res: Response, next: NextFunction) {
   const metodo = req.method.toUpperCase();
   const leitura = ['GET', 'HEAD', 'OPTIONS'].includes(metodo);
   const caminho = req.originalUrl.split('?')[0];
   const exigida = permissaoExigida(metodo, caminho);
   // Rotas admin (inclusive leitura) e mutações; as demais leituras passam.
-  if (leitura && !(exigida && /^\/api\/admin(\/|$)/.test(caminho))) return next();
+  if (leitura && !(exigida && /^\/api\/(admin|importacoes)(\/|$)/.test(caminho))) return next();
   if (exigida === undefined) return res.status(403).json({ error: 'Operação não permitida para o seu perfil.' });
   if (exigida && !pode(req.user?.perfil, exigida)) {
     return res.status(403).json({ error: 'Seu perfil não tem permissão para esta ação.' });

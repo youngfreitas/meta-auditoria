@@ -37,7 +37,12 @@ const ACOES: Record<string, string> = {
   EXCLUSAO_ENQUADRAMENTO: 'Removeu o enquadramento de um profissional',
   EXPORTACAO_PLANILHA: 'Baixou a planilha de produção',
   EXPORTACAO_CSV: 'Baixou o arquivo CSV de produção',
-  EXPORTACAO_BANCO: 'Exportou uma tabela do banco de dados (CSV)',
+  EXPORTACAO_BANCO: 'Exportou dados do banco (CSV)',
+  ALTERACAO_PRODUCAO: 'Alterou um valor de produção já preenchido',
+  REDEFINICAO_SENHA_PROPRIA: 'Gerou uma senha temporária para si',
+  ATUALIZACAO_CONTA: 'Atualizou os próprios dados de conta',
+  IMPORTACAO_PRODUCAO: 'Importou um arquivo de produção',
+  BACKUP_BANCO: 'Gerou uma cópia de segurança do banco',
   EXPORTACAO_PDF: 'Baixou o relatório em PDF',
 };
 
@@ -54,7 +59,7 @@ const CAMPOS: Record<string, string> = {
   profissional: 'Profissional', competencia: 'Competência', login: 'Login', motivo: 'Motivo', origem: 'Copiado de', vinculos_copiados: 'Vínculos copiados',
   is_acs: 'Agente comunitário', populacao: 'População', linhas: 'Linhas', contrato_id: 'Contrato', data_inicio: 'Início', data_fim: 'Fim',
   plano_trabalho_ref: 'Item do plano', observacao: 'Observação', sessoes_encerradas: 'Acessos encerrados', ativo: 'Ativo', equipes: 'Equipes',
-  vinculos: 'Vínculos', metas: 'Metas', producoes: 'Lançamentos', bloqueou: 'Conta bloqueada', numero: 'Número', perfil: 'Perfil',
+  vinculos: 'Vínculos', metas: 'Metas', atividade: 'Atividade', semana: 'Semana', producao: 'Produção', email_contato: 'E-mail', telefone: 'Telefone', producoes: 'Lançamentos', bloqueou: 'Conta bloqueada', numero: 'Número', perfil: 'Perfil',
 };
 
 const OCULTOS = new Set(['id', 'timestamp', 'professional_id', 'contract_id', 'termo_referencia_id', 'aditivo_id', 'apostilamento_id', 'competencias_encerradas', 'bloqueado', 'motivo_bloqueio', 'vinculos_sem_equipe', 'itens_plano', 'enquadramentos', 'producoes', 'populacoes']);

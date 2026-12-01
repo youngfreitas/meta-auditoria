@@ -48,6 +48,7 @@ import {
   ApostilamentoTipo,
 } from '../types';
 import { api } from '../services/api';
+import { useAuth } from '../auth/AuthContext';
 
 interface ContratosViewProps {
   contracts: Contract[];
@@ -64,6 +65,16 @@ const instrumentTypes: Record<string, string> = {
   termo_parceria: 'Termo de parceria',
 };
 
+/** Logo da entidade parceira (arquivo em public/brand). Some se o arquivo não existir. */
+function LogoEntidade({ entidade, className }: { entidade?: string | null; className: string }) {
+  const [falhou, setFalhou] = useState(false);
+  if (falhou || !/santa casa/i.test(entidade ?? '')) return null;
+  return <img src="/brand/santa-casa.png" alt="Santa Casa de Ubatuba" onError={() => setFalhou(true)} className={`rounded-md bg-white object-contain p-1 ${className}`} />;
+}
+
+/** Mostra o controle só para quem tem a permissão (o servidor também bloqueia). */
+const Se = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => (ok ? <>{children}</> : null);
+
 export const ContratosView: React.FC<ContratosViewProps> = ({
   contracts,
   competencias,
@@ -71,6 +82,10 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   onRefresh,
   onSelectCompetencia,
 }) => {
+  const { pode } = useAuth();
+  const podeEditar = pode('contrato.editar');
+  const podeCriarComp = pode('competencia.criar');
+  const podeGerirComp = pode('competencia.gerir');
   const [selectedContractId, setSelectedContractId] = useState<string>('');
   const [activeSubTab, setActiveSubTab] = useState<
     | 'visao_geral'
@@ -183,12 +198,12 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
   );
 
   const formatCurrency = (val?: number | null) => {
-    if (!val && val !== 0) return 'R$ 0,00';
+    if (val === null || val === undefined) return 'A confirmar';
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
   };
 
   const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-';
+    if (!dateStr) return 'A confirmar';
     try {
       const [year, month, day] = dateStr.split('-');
       if (day && month && year) return `${day}/${month}/${year}`;
@@ -533,7 +548,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
       {/* Indicadores dos instrumentos */}
       <section className="ma-card ma-card--dark ma-herostats" aria-label="Resumo dos instrumentos">
         <dl>
-          <div className="ma-herostats__main"><dt>Valor global ativo</dt><dd>{formatCurrency(contracts.reduce((acc, c) => acc + (c.valor_global || 0), 0))}</dd></div>
+          <div className="ma-herostats__main"><dt>Valor global ativo</dt><dd>{formatCurrency(contracts.some((c) => c.valor_global != null) ? contracts.reduce((acc, c) => acc + (c.valor_global || 0), 0) : null)}</dd></div>
           <div><dt>Contratos e convênios</dt><dd>{contracts.length}</dd></div>
           <div><dt>Termos de referência</dt><dd>{contracts.filter((c) => !!c.termo_referencia).length}</dd></div>
           <div><dt>Termos aditivos</dt><dd>{contracts.reduce((acc, c) => acc + (c.aditivos?.length || 0), 0)}</dd></div>
@@ -568,7 +583,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <Button variant={selectedContract ? 'secondary' : 'primary'} icon={Plus} onClick={() => {
+            <Se ok={podeEditar}><Button variant={selectedContract ? 'secondary' : 'primary'} icon={Plus} onClick={() => {
                 setContractForm({
                   tipo: 'contrato_gestao',
                   status_vigencia: 'vigente',
@@ -580,7 +595,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   gestor_responsavel: '',
                 });
                 setShowContractModal(true);
-              }}>Novo Contrato ou Convênio</Button>
+              }}>Novo Contrato ou Convênio</Button></Se>
           </div>
         </div>
 
@@ -592,6 +607,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
               }}>
               Voltar aos instrumentos
             </Button>
+            <LogoEntidade entidade={selectedContract.entidade} className="h-14 max-w-44 shrink-0" />
             <span className="min-w-0 break-words text-sm font-semibold text-ink">{selectedContract.titulo}</span>
           </div>
         )}
@@ -613,12 +629,12 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 py-1">
-                <Button variant="secondary" size="sm" icon={Edit3} onClick={() => {
+                <Se ok={podeEditar}><Button variant="secondary" size="sm" icon={Edit3} onClick={() => {
                     setContractForm(selectedContract);
                     setShowContractModal(true);
-                  }}>Editar Contrato</Button>
+                  }}>Editar Contrato</Button></Se>
                 {contracts.length > 1 && (
-                  <IconButton size="sm" icon={Trash2} label="Excluir contrato" className="!text-danger" onClick={() => handleDeleteContract(selectedContract.id)} />
+                  <Se ok={podeEditar}><IconButton size="sm" icon={Trash2} label="Excluir contrato" className="!text-danger" onClick={() => handleDeleteContract(selectedContract.id)} /></Se>
                 )}
               </div>
             </div>
@@ -665,7 +681,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     <div className="pt-1">
                       <span className="text-xs text-ink-muted block">Fiscal / Gestor SMS:</span>
                       <span className="text-xs font-semibold text-ink">
-                        {selectedContract.gestor_responsavel || 'Coordenação Técnica SMS Ubatuba'}
+                        {selectedContract.gestor_responsavel || 'A confirmar'}
                       </span>
                     </div>
                   </div>
@@ -689,6 +705,12 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                   </div>
                 </div>
 
+                {selectedContract.campos_pendentes?.length ? (
+                  <p className="p-3 rounded-md bg-warning-soft text-warning text-xs font-semibold" role="note">
+                    Há dados deste instrumento ainda não cadastrados. Use “Editar Contrato” para completar o que aparece como “A confirmar”.
+                  </p>
+                ) : null}
+
                 {/* Vigência & Timeline */}
                 <div className="p-5 rounded-lg bg-accent-soft border border-accent-ink/70 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -699,9 +721,11 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       </h4>
                     </div>
                     <div className="text-xs font-semibold text-ink">
-                      {daysLeft !== null && daysLeft > 0 ? (
+                      {daysLeft === null ? (
+                        <span className="text-ink-muted">Vigência a confirmar</span>
+                      ) : daysLeft > 0 ? (
                         <span>Restam <strong>{daysLeft} dias</strong> de vigência</span>
-                      ) : daysLeft !== null && daysLeft === 0 ? (
+                      ) : daysLeft === 0 ? (
                         <span>Vigência encerra hoje</span>
                       ) : (
                         <span className="text-danger">Vigência expirada</span>
@@ -755,14 +779,14 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     </p>
                   </div>
 
-                  <Button size="sm" icon={Edit3} className="shrink-0" onClick={() => {
+                  <Se ok={podeEditar}><Button size="sm" icon={Edit3} className="shrink-0" onClick={() => {
                       setTrForm(tr || {
                         numero_tr: `TR nº ${new Date().getFullYear()}`,
                         responsavel_elaboracao: 'Comissão Especial de Planejamento da SMS',
                         data_aprovacao: new Date().toISOString().split('T')[0],
                       });
                       setShowTrModal(true);
-                    }}>{tr ? 'Editar Termo de Referência' : 'Cadastrar Termo de Referência'}</Button>
+                    }}>{tr ? 'Editar Termo de Referência' : 'Cadastrar Termo de Referência'}</Button></Se>
                 </div>
 
                 {tr ? (
@@ -865,7 +889,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     <p className="text-xs text-ink-muted max-w-md mx-auto mt-1 mb-4">
                       O Termo de Referência documenta o planejamento da contratação, objeto, diretrizes e matriz de riscos.
                     </p>
-                    <Button onClick={() => {
+                    <Se ok={podeEditar}><Button onClick={() => {
                         setTrForm({
                           numero_tr: `TR nº 14/2024 - SMS Ubatuba`,
                           responsavel_elaboracao: 'Comissão Especial de Planejamento da SMS',
@@ -874,7 +898,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         setShowTrModal(true);
                       }}>
                       Cadastrar Termo de Referência
-                    </Button>
+                    </Button></Se>
                   </div>
                 )}
               </div>
@@ -899,7 +923,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     </p>
                   </div>
 
-                  <Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
+                  <Se ok={podeEditar}><Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
                       setAditivoForm({
                         numero: `${aditivos.length + 1}º Termo Aditivo`,
                         tipo: 'prorrogacao_vigencia',
@@ -911,7 +935,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         novo_valor_mensal: selectedContract.valor_mensal ?? undefined,
                       });
                       setShowAditivoModal(true);
-                    }}>Novo Termo Aditivo</Button>
+                    }}>Novo Termo Aditivo</Button></Se>
                 </div>
 
                 {aditivos.length > 0 ? (
@@ -932,7 +956,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                           </div>
                           <div className="flex items-center gap-3 text-xs text-ink-muted">
                             <span>Assinado em: <strong>{formatDate(aditivo.data_assinatura)}</strong></span>
-                            <IconButton size="sm" icon={Trash2} label="Excluir Aditivo" className="!text-danger" onClick={() => handleDeleteAditivo(aditivo.id)} />
+                            <Se ok={podeEditar}><IconButton size="sm" icon={Trash2} label="Excluir Aditivo" className="!text-danger" onClick={() => handleDeleteAditivo(aditivo.id)} /></Se>
                           </div>
                         </div>
 
@@ -1019,7 +1043,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                     </p>
                   </div>
 
-                  <Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
+                  <Se ok={podeEditar}><Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
                       setApostilamentoForm({
                         numero: `Apostilamento nº 0${apostilamentos.length + 1}/${new Date().getFullYear()}`,
                         tipo: 'reajuste_indice',
@@ -1029,7 +1053,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         impacto_financeiro_mensal: 0,
                       });
                       setShowApostilamentoModal(true);
-                    }}>Novo Termo de Apostilamento</Button>
+                    }}>Novo Termo de Apostilamento</Button></Se>
                 </div>
 
                 {apostilamentos.length > 0 ? (
@@ -1050,7 +1074,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                           </div>
                           <div className="flex items-center gap-3 text-xs text-ink-muted">
                             <span>Registrado em: <strong>{formatDate(ap.data_emissao)}</strong></span>
-                            <IconButton size="sm" icon={Trash2} label="Excluir Apostilamento" className="!text-danger" onClick={() => handleDeleteApostilamento(ap.id)} />
+                            <Se ok={podeEditar}><IconButton size="sm" icon={Trash2} label="Excluir Apostilamento" className="!text-danger" onClick={() => handleDeleteApostilamento(ap.id)} /></Se>
                           </div>
                         </div>
 
@@ -1141,7 +1165,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       </p>
                     </div>
                     {!editingPlanoText ? (
-                      <Button variant="ghost" size="sm" icon={Edit3} onClick={() => setEditingPlanoText(true)}>Editar Diretrizes</Button>
+                      <Se ok={podeEditar}><Button variant="ghost" size="sm" icon={Edit3} onClick={() => setEditingPlanoText(true)}>Editar Diretrizes</Button></Se>
                     ) : (
                       <div className="flex items-center gap-2">
                         <Button variant="ghost" size="sm" onClick={() => setEditingPlanoText(false)}>
@@ -1180,7 +1204,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       Atividades e quotas de referência por Cargo aplicadas automaticamente aos vínculos do contrato.
                     </p>
                   </div>
-                  <Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
+                  <Se ok={podeEditar}><Button size="sm" icon={Plus} className="shrink-0" onClick={() => {
                       setEditandoMetaId(null);
                       setMetaForm({
                         codigo_atividade: '',
@@ -1192,7 +1216,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         cargo_id: cargos[0]?.id,
                       });
                       setShowMetaModal(true);
-                    }}>Adicionar Meta ao Plano</Button>
+                    }}>Adicionar Meta ao Plano</Button></Se>
                 </div>
 
                 <div className="border border-line rounded-md">
@@ -1240,7 +1264,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                               {meta.quantidade_referencia !== null ? meta.quantidade_referencia : 'Sem quota'}
                             </td>
                             <td className="p-3 text-center whitespace-nowrap">
-                              <IconButton size="sm" icon={Edit3} label="Editar meta do plano" onClick={() => {
+                              <Se ok={podeEditar}><IconButton size="sm" icon={Edit3} label="Editar meta do plano" onClick={() => {
                                   setEditandoMetaId(meta.id);
                                   setMetaForm({
                                     cargo_id: meta.cargo_id || undefined,
@@ -1252,8 +1276,8 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                                     ordem: meta.ordem || 1,
                                   });
                                   setShowMetaModal(true);
-                                }} />
-                              <IconButton size="sm" icon={Trash2} label="Excluir meta do plano" className="!text-danger" onClick={() => handleDeleteMetaItem(meta.id)} />
+                                }} /></Se>
+                              <Se ok={podeEditar}><IconButton size="sm" icon={Trash2} label="Excluir meta do plano" className="!text-danger" onClick={() => handleDeleteMetaItem(meta.id)} /></Se>
                             </td>
                           </tr>
                         ))
@@ -1282,7 +1306,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                       Crie meses para este contrato para gerenciar profissionais e registrar a produção semanal.
                     </p>
                   </div>
-                  <Button size="sm" icon={Plus} className="shrink-0" onClick={() => setShowCompModal(true)}>Nova Competência para este Contrato</Button>
+                  <Se ok={podeCriarComp}><Button size="sm" icon={Plus} className="shrink-0" onClick={() => setShowCompModal(true)}>Nova Competência para este Contrato</Button></Se>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1337,17 +1361,17 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                           <Button variant="dark" iconRight={ArrowRight} className="w-full" onClick={() => onSelectCompetencia(comp.id)}>Abrir no Acompanhamento</Button>
 
                           <div className="flex items-center justify-between gap-2 pt-1">
-                            <Button variant="secondary" size="sm" icon={Copy} className="flex-1" onClick={() => {
+                            <Se ok={podeCriarComp}><Button variant="secondary" size="sm" icon={Copy} className="flex-1" onClick={() => {
                                 setCopyTargetId(comp.id);
                                 const otherComps = competencias.filter((c) => c.id !== comp.id);
                                 if (otherComps.length > 0) setCopySourceId(otherComps[0].id);
                                 setShowCopyModal(true);
-                              }} title="Copiar vínculos do mês anterior">Copiar Vínculos</Button>
+                              }} title="Copiar vínculos do mês anterior">Copiar Vínculos</Button></Se>
 
-                            <Button variant="secondary" size="sm" className="flex-1" onClick={() => {
+                            <Se ok={podeGerirComp}><Button variant="secondary" size="sm" className="flex-1" onClick={() => {
                                 setStatusModalComp(comp);
                                 setTargetStatus(isAberta ? 'encerrada' : 'aberta');
-                              }}>{isAberta ? <Lock className="w-3 h-3 text-warning" /> : <Unlock className="w-3 h-3 text-success" />} <span>{isAberta ? 'Encerrar' : isEncerrada ? 'Reabrir' : 'Abrir Mês'}</span></Button>
+                              }}>{isAberta ? <Lock className="w-3 h-3 text-warning" /> : <Unlock className="w-3 h-3 text-success" />} <span>{isAberta ? 'Encerrar' : isEncerrada ? 'Reabrir' : 'Abrir Mês'}</span></Button></Se>
                           </div>
                         </div>
                       </div>
@@ -1386,6 +1410,7 @@ export const ContratosView: React.FC<ContratosViewProps> = ({
                         </span>
                         {instrumentTypes[contract.tipo || 'contrato_gestao'] || 'Instrumento'}
                       </span>
+                      <LogoEntidade entidade={contract.entidade} className="mt-3 h-16 max-w-full" />
                       <span className="my-3 block break-words text-base font-bold leading-snug text-ink">{contract.titulo}</span>
                       {contract.numero_processo && (
                         <span className="break-words text-xs text-ink-muted">{/^processo\b/i.test(contract.numero_processo) ? contract.numero_processo : `Processo ${contract.numero_processo}`}</span>

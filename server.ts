@@ -8,6 +8,7 @@ import { db, initDatabase } from './src/server/db';
 import { aplicarCargasIniciais } from './src/server/seeds/cargasIniciais';
 import { calculateRedistribution, calculateMonthlyTarget } from './src/domain/redistribution';
 import { diagnoseInconsistencies } from './src/domain/inconsistencies';
+import { randomUUID } from 'crypto';
 import { registerAuthRoutes, registerAdminRoutes, recordAudit } from './src/server/routes-auth';
 import { gerarMetasDoVinculo, limparPopulacao } from './src/server/vinculos';
 import { validarEquipeDoVinculo } from './src/server/equipes';
@@ -363,8 +364,8 @@ app.post('/api/contratos', (req, res) => {
       JSON.stringify(pendentes)
     );
 
-    if (Array.isArray(lots) && lots.length > 0) {
-      db.prepare('DELETE FROM contract_lots WHERE contract_id = ?').run(contractId);
+    // Lotes só são criados quando o contrato ainda não tem nenhum: unidades e metas apontam para os ids existentes.
+    if (Array.isArray(lots) && lots.length > 0 && !db.prepare('SELECT 1 FROM contract_lots WHERE contract_id = ?').get(contractId)) {
       for (let i = 0; i < lots.length; i++) {
         const lot = lots[i];
         db.prepare(`
@@ -1044,7 +1045,15 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
 
       // Query metas for this vinculo
       const metas = db.prepare(`
-        SELECT vm.* FROM vinculo_metas vm
+        SELECT vm.*,
+          i.codigo_atividade AS origem_codigo, i.unidade_medida AS origem_unidade, i.observacao AS origem_observacao,
+          i.carga_horaria_ref AS origem_carga_horaria, i.fonte_pagina AS origem_pagina,
+          m.fonte_documento AS origem_documento, m.descricao AS origem_modelo,
+          a.criado_em AS origem_criada_em
+        FROM vinculo_metas vm
+        LEFT JOIN meta_modelo_itens i ON i.id = vm.meta_modelo_item_id
+        LEFT JOIN meta_modelos m ON m.id = i.modelo_id
+        LEFT JOIN metas_avulsas a ON a.id = vm.meta_avulsa_id
         WHERE vm.vinculo_id = ? AND vm.arquivada_em IS NULL
         ORDER BY vm.ordem, vm.id
       `).all(v.id) as any[];
@@ -1082,11 +1091,21 @@ app.get('/api/competencias/:id/quadro', (req, res) => {
   });
 });
 
+// Importações já feitas: as deste arquivo (em qualquer competência) e as desta competência.
+app.get('/api/importacoes', (req, res) => {
+  const linhas = db.prepare(`
+    SELECT i.*, c.nome AS competencia_nome FROM importacoes i LEFT JOIN competencias c ON c.id = i.competencia_id
+    WHERE i.competencia_id = ? OR i.impressao = ? ORDER BY i.criada_em DESC, i.rowid DESC LIMIT 100
+  `).all(String(req.query.competencia_id ?? ''), String(req.query.impressao ?? '')) as any[];
+  res.json(linhas.map((l) => ({ ...l, metas: JSON.parse(l.metas) })));
+});
+
 // 5. Batch Production Save / Update (with optimistic concurrency check)
 app.post('/api/producao/batch', (req, res) => {
-  const { competencia_id, updates } = req.body;
+  const { competencia_id, updates, importacao } = req.body;
 
-  if (!competencia_id || !Array.isArray(updates) || updates.length === 0) {
+  // Importação só de população não tem valores semanais, mas precisa ficar registrada.
+  if (!competencia_id || !Array.isArray(updates) || (updates.length === 0 && !importacao)) {
     return res.status(400).json({ error: 'Parâmetros inválidos' });
   }
 
@@ -1094,6 +1113,11 @@ app.post('/api/producao/batch', (req, res) => {
   if (!comp) return res.status(404).json({ error: 'Competência não encontrada' });
   if (comp.estado === 'encerrada') {
     return res.status(403).json({ error: 'A competência está encerrada. Lançamentos bloqueados para alteração.' });
+  }
+
+  // A rota também grava lançamentos manuais; o registro de importação exige a permissão própria.
+  if (importacao && !pode(req.user?.perfil, 'producao.importar')) {
+    return res.status(403).json({ error: 'Seu perfil não tem permissão para importar produção.' });
   }
 
   const semanasValidas = new Set(semanasDaCompetencia(db, competencia_id).map((w) => w.numero));
@@ -1138,7 +1162,15 @@ app.post('/api/producao/batch', (req, res) => {
         `).run(prodId, competencia_id, vinculo_meta_id, semana, cleanQtd, req.user!.nome);
       }
 
-      if (existing?.quantidade !== cleanQtd) {
+      if (existing && existing.quantidade > 0 && existing.quantidade !== cleanQtd) {
+        // Mudança em valor já preenchido: evento próprio, com quem é e qual atividade.
+        const info = db.prepare(`SELECT p.nome_completo AS profissional, vm.descricao_atividade AS atividade
+          FROM vinculo_metas vm JOIN vinculos_mensais v ON v.id = vm.vinculo_id JOIN professionals p ON p.id = v.professional_id
+          WHERE vm.id = ?`).get(vinculo_meta_id) as any;
+        const registro = (producao: number | null) => ({ ...info, competencia: competencia_id, semana: Number(semana), producao: producao ?? 'vazio' });
+        recordAudit(req, 'ALTERACAO_PRODUCAO', 'PRODUCAO_SEMANAL', `${vinculo_meta_id}_S${semana}`,
+          registro(existing.quantidade), registro(cleanQtd));
+      } else if (existing?.quantidade !== cleanQtd) {
         recordAudit(req,
           'LANCAMENTO_PRODUCAO',
           'PRODUCAO_SEMANAL',
@@ -1148,6 +1180,16 @@ app.post('/api/producao/batch', (req, res) => {
         );
       }
       results.push({ vinculo_meta_id, semana, quantidade: cleanQtd });
+    }
+    // Registrada na mesma transação: ou entram a produção e o registro, ou nada.
+    if (importacao?.impressao) {
+      const id = `imp-${randomUUID()}`;
+      const nome = String(importacao.arquivo_nome ?? '').slice(0, 200);
+      const metas = Array.isArray(importacao.metas) ? importacao.metas : [];
+      db.prepare(`INSERT INTO importacoes (id, competencia_id, arquivo_nome, impressao, usuario_nome, valores, populacoes, metas)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, competencia_id, nome, String(importacao.impressao), req.user!.nome,
+        results.length, Number(importacao.populacoes) || 0, JSON.stringify(metas));
+      recordAudit(req, 'IMPORTACAO_PRODUCAO', 'COMPETENCIA', competencia_id, null, { arquivo: nome, valores: results.length });
     }
     return results;
   });
@@ -1308,7 +1350,7 @@ registerVisaoGeralRoutes(app);
 // STATIC ASSETS & VITE DEV SERVER INTEGRATION
 // ==========================================
 const isProduction = process.env.NODE_ENV === 'production';
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 async function startServer() {
   if (!isProduction) {

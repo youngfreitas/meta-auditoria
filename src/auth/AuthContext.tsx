@@ -12,6 +12,7 @@ interface AuthValue {
   login: (login: string, senha: string) => Promise<User>;
   logout: () => Promise<void>;
   trocarSenha: (atual: string, nova: string) => Promise<void>;
+  atualizarConta: (dados: { nome: string; email_contato: string; telefone: string }) => Promise<void>;
 }
 
 const Ctx = createContext<AuthValue | null>(null);
@@ -43,9 +44,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser((u) => (u ? { ...u, trocar_senha: 0 } : u));
   }, []);
 
+  const atualizarConta = useCallback(async (dados: { nome: string; email_contato: string; telefone: string }) => {
+    const { user: atualizado } = await auth.atualizarConta(dados);
+    setUser(atualizado);
+  }, []);
+
   const value = useMemo<AuthValue>(
-    () => ({ user, loading, pode: (p: Permissao) => pode(user?.perfil, p), login, logout, trocarSenha }),
-    [user, loading, login, logout, trocarSenha]
+    () => ({ user, loading, pode: (p: Permissao) => pode(user?.perfil, p), login, logout, trocarSenha, atualizarConta }),
+    [user, loading, login, logout, trocarSenha, atualizarConta]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

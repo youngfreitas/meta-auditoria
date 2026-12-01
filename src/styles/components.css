@@ -115,6 +115,8 @@
 }
 .ma-input:focus-within { border-color: var(--ma-focus-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ma-primary) 35%, transparent); }
 .ma-input input, .ma-select select, .ma-textarea textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ma-ink); }
+.ma-input .ma-input__olho { flex: none; margin-inline-end: -10px; }
+.ma-input input::-ms-reveal { display: none; }
 .ma-input input::placeholder, .ma-textarea textarea::placeholder { color: var(--ma-ink-subtle); }
 .ma-input input:disabled, .ma-select select:disabled, .ma-textarea textarea:disabled { opacity: 0.55; cursor: not-allowed; }
 .ma-select { position: relative; }

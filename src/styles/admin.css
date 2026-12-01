@@ -1,0 +1,26 @@
+/* Admin: indicadores, listas compactas, permissões e seleção de exportação */
+.ma-adm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.ma-adm-kpi { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border: 1px solid var(--ma-line); border-radius: 12px; background: var(--ma-surface); cursor: pointer; }
+.ma-adm-kpi:hover { border-color: var(--ma-accent-ink); }
+.ma-adm-kpi strong { font: 700 24px/1.2 var(--ma-font-display); font-variant-numeric: tabular-nums; }
+.ma-adm-kpi span { font-size: 12px; color: var(--ma-ink-muted); }
+.ma-adm-kpi.is-alerta strong { color: var(--ma-warning); }
+.ma-adm-colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+.ma-adm-lista { display: grid; margin: 0; padding: 0; list-style: none; }
+.ma-adm-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 0; border-top: 1px solid var(--ma-line); font-size: 13px; line-height: 18px; }
+.ma-adm-linha:first-child { border-top: 0; }
+.ma-adm-linha small { font-size: 12px; color: var(--ma-ink-muted); }
+.ma-adm-linha__texto { flex: 1 1 180px; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.ma-adm-linha__selos { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 1 230px; }
+.ma-adm-linha__acoes { display: flex; flex-wrap: wrap; gap: 2px; margin-inline-start: auto; }
+.ma-adm-matriz { width: 100%; min-width: 460px; border-collapse: collapse; font-size: 13px; }
+.ma-adm-matriz th, .ma-adm-matriz td { padding: 8px; text-align: center; border-bottom: 1px solid var(--ma-line); }
+.ma-adm-matriz tr > th:first-child { text-align: left; font-weight: 500; }
+.ma-adm-matriz td { color: var(--ma-ink-muted); }
+.ma-adm-matriz td.is-sim { color: var(--ma-success); font-weight: 700; }
+.ma-adm-escolhas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.ma-adm-escolhas label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--ma-line); border-radius: 10px; cursor: pointer; }
+.ma-adm-escolhas label:has(input:checked) { border-color: var(--ma-accent-ink); background: var(--ma-accent-soft); }
+.ma-adm-escolhas input { width: 18px; height: 18px; flex: none; accent-color: var(--ma-primary); }
+.ma-adm-escolhas span { display: grid; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.ma-adm-escolhas small { font-size: 11px; color: var(--ma-ink-muted); }

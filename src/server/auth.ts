@@ -52,6 +52,17 @@ export function gerarSenhaTemporaria(): string {
   return out;
 }
 
+/** 16 caracteres com maiúscula, minúscula, número e símbolo, sem caracteres ambíguos. */
+export function gerarSenhaForte(): string {
+  const grupos = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%&*?+-='];
+  const todos = grupos.join('');
+  const sorteio = (t: string) => t[crypto.randomInt(t.length)];
+  const chars = grupos.map(sorteio);
+  while (chars.length < 16) chars.push(sorteio(todos));
+  for (let i = chars.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
+  return chars.join('');
+}
+
 export function validarNovaSenha(senha: unknown): string | null {
   if (typeof senha !== 'string' || senha.length < SENHA_MIN) {
     return `A nova senha deve ter pelo menos ${SENHA_MIN} caracteres.`;

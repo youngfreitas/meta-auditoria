@@ -12,6 +12,8 @@ export interface User {
   trocar_senha: number; // 1 = precisa definir nova senha antes de usar o sistema
   ultimo_login?: string | null;
   unidades_autorizadas?: string; // JSON array
+  email_contato?: string;
+  telefone?: string;
 }
 
 /** Usuário na listagem administrativa (/api/admin/usuarios). */
@@ -366,6 +368,15 @@ export interface AtividadeCalculada {
   meta_mensal_ajustada_motivo?: string | null;
   is_total_resumo: number;
   ordem: number;
+  // Origem da meta (plano de trabalho ou meta fora do contrato), enviada pelo quadro:
+  origem_codigo?: string | null;
+  origem_unidade?: string | null;
+  origem_observacao?: string | null;
+  origem_carga_horaria?: number | string | null;
+  origem_pagina?: number | string | null;
+  origem_documento?: string | null;
+  origem_modelo?: string | null;
+  origem_criada_em?: string | null;
   // Projeção por semana da competência (N semanas):
   semanas: SemanaProjetada[];
   producaoMensal: number;
