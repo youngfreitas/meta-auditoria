@@ -10,7 +10,8 @@ export type Permissao =
   | 'competencia.criar'
   | 'competencia.gerir' // abrir/encerrar competência
   | 'competencia.reabrir' // reabrir competência encerrada
-  | 'producao.lancar' // lançar produção, população ACS, importar produção
+  | 'producao.lancar' // lançar produção e população ACS, um a um
+  | 'producao.importar' // importar arquivo de produção
   | 'meta.ajustar';
 
 const MATRIZ: Record<Permissao, readonly Perfil[]> = {
@@ -21,7 +22,20 @@ const MATRIZ: Record<Permissao, readonly Perfil[]> = {
   'competencia.gerir': ['operador', 'auditor'],
   'competencia.reabrir': ['operador'],
   'producao.lancar': ['operador', 'auditor', 'acompanhamento'],
+  'producao.importar': ['operador', 'auditor'],
   'meta.ajustar': ['operador', 'auditor'],
+};
+
+export const ROTULO_PERMISSAO: Record<Permissao, string> = {
+  'producao.lancar': 'Lançar produção nas telas',
+  'producao.importar': 'Importar arquivo de produção',
+  'meta.ajustar': 'Ajustar metas',
+  'cadastro.rede': 'Cadastrar unidades, equipes, cargos e profissionais',
+  'competencia.criar': 'Criar competências',
+  'competencia.gerir': 'Abrir e encerrar competências',
+  'competencia.reabrir': 'Reabrir competências encerradas',
+  'contrato.editar': 'Editar contratos, aditivos e plano de trabalho',
+  'admin.usuarios': 'Acessar o Admin (usuários, dados e histórico)',
 };
 
 export const ROTULO_PERFIL: Record<Perfil, string> = {
@@ -33,7 +47,7 @@ export const ROTULO_PERFIL: Record<Perfil, string> = {
 export const DESCRICAO_PERFIL: Record<Perfil, string> = {
   operador: 'Acesso total, incluindo contratos e a aba Administração.',
   auditor: 'Cadastros da rede, competências e ajuste de metas; não edita contratos nem administra usuários.',
-  acompanhamento: 'Consulta, lançamento de produção, importação e exportação.',
+  acompanhamento: 'Consulta, lançamento de produção e relatórios; não importa arquivos.',
 };
 
 export function ehPerfil(v: unknown): v is Perfil {

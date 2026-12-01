@@ -9,6 +9,7 @@ import {
   COOKIE_NAME,
   criarSessao,
   estaBloqueado,
+  gerarSenhaForte,
   gerarSenhaTemporaria,
   hashSenha,
   ipDoRequest,
@@ -81,7 +82,7 @@ export function recordAudit(
   );
 }
 
-const USER_PUBLICO = `id, nome, email, cargo, perfil, ativo, trocar_senha, ultimo_login, unidades_autorizadas`;
+const USER_PUBLICO = `id, nome, email, cargo, perfil, ativo, trocar_senha, ultimo_login, unidades_autorizadas, email_contato, telefone`;
 
 function userDto(u: any) {
   return {
@@ -94,6 +95,8 @@ function userDto(u: any) {
     trocar_senha: u.trocar_senha ?? 0,
     ultimo_login: u.ultimo_login ?? null,
     unidades_autorizadas: u.unidades_autorizadas ?? '[]',
+    email_contato: u.email_contato ?? '',
+    telefone: u.telefone ?? '',
   };
 }
 
@@ -151,6 +154,29 @@ export function registerAuthRoutes(app: Express) {
   app.get('/api/auth/me', requireAuth, (req, res) => {
     const u = db.prepare(`SELECT ${USER_PUBLICO} FROM users WHERE id = ?`).get(req.user!.id);
     res.json({ user: userDto(u) });
+  });
+
+  // Dados da própria conta: sempre o usuário da sessão.
+  app.put('/api/auth/conta', requireAuth, (req, res) => {
+    const nome = String(req.body?.nome ?? '').trim();
+    const email = String(req.body?.email_contato ?? '').trim();
+    const telefone = String(req.body?.telefone ?? '').trim();
+    if (!nome || nome.length > 120) return res.status(400).json({ error: 'Informe o seu nome (até 120 caracteres).' });
+    if (email && (email.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return res.status(400).json({ error: 'Informe um e-mail válido.' });
+    if (telefone.length > 30) return res.status(400).json({ error: 'Telefone muito longo.' });
+    const antes = db.prepare('SELECT nome, email_contato, telefone FROM users WHERE id = ?').get(req.user!.id);
+    db.prepare('UPDATE users SET nome = ?, email_contato = ?, telefone = ? WHERE id = ?').run(nome, email || null, telefone || null, req.user!.id);
+    recordAudit(req, 'ATUALIZACAO_CONTA', 'USER', req.user!.id, antes, { nome, email_contato: email, telefone });
+    res.json({ user: userDto(db.prepare(`SELECT ${USER_PUBLICO} FROM users WHERE id = ?`).get(req.user!.id)) });
+  });
+
+  // Troca a própria senha por uma temporária; a nova é definida no próximo acesso.
+  app.post('/api/auth/gerar-senha', requireAuth, (req, res) => {
+    const senha = gerarSenhaForte();
+    db.prepare('UPDATE users SET senha_hash = ?, trocar_senha = 1, tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(hashSenha(senha), req.user!.id);
+    const n = revogarSessoesDoUsuario(req.user!.id, req.user!.sessaoId);
+    recordAudit(req, 'REDEFINICAO_SENHA_PROPRIA', 'USER', req.user!.id, null, { sessoes_encerradas: n });
+    res.json({ senha_temporaria: senha });
   });
 
   app.post('/api/auth/trocar-senha', requireAuth, (req, res) => {
@@ -326,6 +352,12 @@ export function registerAdminRoutes(app: Express) {
       )
       .all(new Date().toISOString()) as any[];
     res.json(rows.map((r) => ({ ...r, atual: r.id === req.user!.sessaoId })));
+  });
+
+  app.post('/api/admin/sessoes/encerrar-outras', (req, res) => {
+    const n = db.prepare('UPDATE sessoes SET revogada_em = CURRENT_TIMESTAMP WHERE revogada_em IS NULL AND id != ?').run(req.user!.sessaoId).changes;
+    recordAudit(req, 'REVOGACAO_SESSAO', 'SESSAO', 'todas as outras', null, { sessoes_encerradas: n });
+    res.json({ success: true, encerradas: n });
   });
 
   app.delete('/api/admin/sessoes/:id', (req, res) => {

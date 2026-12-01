@@ -10,20 +10,22 @@ import { NovaCompetenciaModal } from './components/NovaCompetenciaModal';
 import { EditarSemanasModal } from './components/EditarSemanasModal';
 import { Header } from './components/Header';
 import { Sidebar, type SidebarItem } from './ui/Sidebar';
-import { ClipboardCheck, LayoutDashboard, FileText, TriangleAlert, FileSpreadsheet, ShieldCheck, Bell, Calendar, ChevronDown } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, TriangleAlert, FileSpreadsheet, ShieldCheck, Calendar, ChevronDown } from 'lucide-react';
 import { AcompanhamentoView } from './components/AcompanhamentoView';
 import { VisaoGeralView } from './components/VisaoGeralView';
 import { ContratosView } from './components/ContratosView';
 import { CompetenciaBar } from './components/CompetenciaBar';
 import { SelecionarLote } from './components/SelecionarLote';
 import { SelecionarContrato } from './components/SelecionarContrato';
-import { ImportExportView } from './components/ImportExportView';
+import { ImportacaoView } from './components/ImportacaoView';
 import { InconsistenciasView } from './components/InconsistenciasView';
 import { Competencia, Contract, InconsistenciasResumo } from './types';
 import { api } from './services/api';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { TrocarSenhaModal } from './components/TrocarSenhaModal';
+import { GerarSenhaModal } from './components/GerarSenhaModal';
+import { ContaView } from './components/ContaView';
 import { AdminView } from './components/admin/AdminView';
 
 // Tema aplicado antes do primeiro render (login também respeita o tema salvo).
@@ -181,23 +183,22 @@ function Shell() {
     { id: 'contratos', label: 'Contratos e convênios', icon: FileText },
     { id: 'inconsistencias', label: 'Inconsistências e alertas', icon: TriangleAlert,
       badge: inconsistenciasResumo?.total || 0, badgeTone: (inconsistenciasResumo?.criticas || 0) > 0 ? 'danger' : 'warning' },
-    { id: 'import_export', label: 'Importação e exportação', icon: FileSpreadsheet, group: 'Gestão' },
-    ...(pode('admin.usuarios') ? [{ id: 'administracao', label: 'Administração', icon: ShieldCheck, group: 'Gestão' as const }] : []),
+    ...(pode('producao.importar') ? [{ id: 'import_export', label: 'Importação', icon: FileSpreadsheet }] : []),
+    ...(pode('admin.usuarios') ? [{ id: 'administracao', label: 'Admin', icon: ShieldCheck }] : []),
   ];
 
   const paginaAtual = itensMenu.find((item) => item.id === activeTab);
   const descricoes: Record<string, string> = {
     acompanhamento: 'Consulte as metas e registre a produção semanal da rede.',
-    dashboard: 'Acompanhe o cumprimento das metas e a produção dos instrumentos ativos.',
+    dashboard: 'Veja quem cumpriu as metas, quem não cumpriu e quanto falta.',
     contratos: 'Consulte os instrumentos de gestão, os planos de trabalho e as competências.',
     inconsistencias: 'Revise as pendências da competência e identifique o que precisa de correção.',
-    import_export: 'Importe produção de uma planilha ou baixe relatórios da competência.',
-    administracao: 'Gerencie usuários, sessões e registros de auditoria.',
+    import_export: 'Importe a produção do CSV do PEC ou da planilha de lançamento.',
+    conta: 'Seus dados, senha e formas de acesso.',
+    administracao: 'Usuários, acessos, dados, segurança e histórico de alterações.',
   };
 
-  const usaCompetencia = ['dashboard', 'inconsistencias', 'import_export'].includes(activeTab);
-  const alertas = inconsistenciasResumo?.total || 0;
-  const tomAlertas = (inconsistenciasResumo?.criticas || 0) > 0 ? 'is-danger' : '';
+  const usaCompetencia = ['inconsistencias', 'import_export'].includes(activeTab);
 
   // Contratos não dependem de competência: ficam acessíveis mesmo com o sistema sem nenhuma
   // (é por eles que se cria a primeira competência).
@@ -224,8 +225,8 @@ function Shell() {
       {editarSemanas && selectedCompetencia ? (
         <EditarSemanasModal competencia={selectedCompetencia} onClose={() => setEditarSemanas(false)} onSaved={() => { atualizarDados(); setQuadroKey((k) => k + 1); }} />
       ) : null}
-      {currentUser?.trocar_senha ? <TrocarSenhaModal obrigatoria /> : null}
-      {showTrocarSenha && !currentUser?.trocar_senha ? <TrocarSenhaModal onClose={() => setShowTrocarSenha(false)} /> : null}
+      {currentUser?.trocar_senha ? <TrocarSenhaModal /> : null}
+      {showTrocarSenha && !currentUser?.trocar_senha ? <GerarSenhaModal onClose={() => setShowTrocarSenha(false)} /> : null}
 
       <div className="ma-app">
       <Sidebar items={itensMenu} value={activeTab} onChange={(id) => handleNavigateTab(id)}
@@ -237,7 +238,7 @@ function Shell() {
       <main className="ma-panel__main">
         <header className="ma-pagehead">
           <div className="ma-pagehead__text">
-            <h1>{paginaAtual?.label}</h1>
+            <h1>{activeTab === 'conta' ? 'Configurações da conta' : paginaAtual?.label}</h1>
             <p>{descricoes[activeTab]}</p>
           </div>
           <div className="ma-pagehead__actions">
@@ -256,19 +257,11 @@ function Shell() {
                 <Icon name={ChevronDown} size={16} />
               </label>
             ) : null}
-            <span className="ma-bell">
-              <IconButton icon={Bell} variant="secondary" label={alertas ? `Inconsistências: ${alertas}` : 'Sem inconsistências'} onClick={() => handleNavigateTab('inconsistencias')} />
-              {alertas ? <span className={`ma-count ${tomAlertas}`} aria-hidden="true">{alertas > 99 ? '99+' : alertas}</span> : null}
-            </span>
-            {activeTab === 'dashboard' && selectedCompetencia ? (
-              <Button icon="clipboard-check" onClick={() => {
-                setSelectedContratoId(selectedCompetencia.contrato_id);
-                handleNavigateTab('acompanhamento');
-              }}>Abrir acompanhamento</Button>
-            ) : null}
           </div>
         </header>
-        {activeTab === 'administracao' && pode('admin.usuarios') ? (
+        {activeTab === 'conta' ? (
+          <ContaView onAlterarSenha={() => setShowTrocarSenha(true)} />
+        ) : activeTab === 'administracao' && pode('admin.usuarios') ? (
           <AdminView />
         ) : loading ? (
           <div className="flex flex-col items-center justify-center p-16 text-ink-muted" role="status">
@@ -319,13 +312,10 @@ function Shell() {
                 competenciaId={selectedCompetencia.id}
                 onSelectContrato={(id) => { const c = contracts.find((x) => x.id === id); if (c) escolherContrato(c); }}
                 onSelectCompetencia={setSelectedCompetenciaId}
-                resumo={inconsistenciasResumo}
-                resumoCarregando={inconsistenciasLoading}
                 onNavigateTab={handleNavigateTab}
-                onAbrirAcompanhamento={(contratoId, competenciaId, loteId) => {
+                onAbrirAcompanhamento={(contratoId, competenciaId) => {
                   setSelectedCompetenciaId(competenciaId);
                   setSelectedContratoId(contratoId);
-                  if (loteId) setSelectedLoteId(loteId);
                   handleNavigateTab('acompanhamento');
                 }}
               />
@@ -345,9 +335,9 @@ function Shell() {
               </div>
             )}
 
-            {activeTab === 'import_export' && (
+            {activeTab === 'import_export' && pode('producao.importar') && (
               <div className="flex flex-col gap-6">
-                <ImportExportView
+                <ImportacaoView
                   competencia={selectedCompetencia}
                   currentUser={currentUser}
                   onRefreshQuadro={atualizarDados}

@@ -8,6 +8,8 @@ test('matriz de permissões', () => {
   assert.ok(pode('auditor', 'cadastro.rede'));
   assert.ok(!pode('acompanhamento', 'cadastro.rede'));
   assert.ok(pode('acompanhamento', 'producao.lancar'));
+  assert.ok(!pode('acompanhamento', 'producao.importar'));
+  assert.ok(pode('auditor', 'producao.importar'));
   assert.ok(!pode('auditor', 'competencia.reabrir'));
   assert.ok(!pode('auditor', 'contrato.editar'));
   assert.ok(!pode('dev', 'admin.usuarios'), 'perfil legado não vale');

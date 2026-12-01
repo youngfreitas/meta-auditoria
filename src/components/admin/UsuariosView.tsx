@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { admin } from '../../services/api';
 import { useAuth } from '../../auth/AuthContext';
 import type { UsuarioAdmin } from '../../types';
-import { Badge, Button, ConfirmDialog, Input, Modal, Select, Table, Td, Th } from '../../ui';
+import { Avatar, Badge, Button, ConfirmDialog, Input, Modal, Select } from '../../ui';
 import { fmtDataHora } from '../../lib/format';
 import { PERFIS as PERFIS_LISTA, ROTULO_PERFIL, DESCRICAO_PERFIL, rotuloPerfil, type Perfil } from '../../domain/permissoes';
 
@@ -41,6 +41,10 @@ export function UsuariosView() {
   const [acao, setAcao] = useState<Acao | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [senhaTemp, setSenhaTemp] = useState<{ nome: string; senha: string; novo: boolean } | null>(null);
+
+  const [busca, setBusca] = useState('');
+  const [fPerfil, setFPerfil] = useState('');
+  const [fSituacao, setFSituacao] = useState('');
 
   const carregar = useCallback(async () => {
     try {
@@ -106,6 +110,11 @@ export function UsuariosView() {
     : u.trocar_senha ? <Badge tone="warning">Troca de senha pendente</Badge>
     : <Badge tone="success">Ativo</Badge>;
 
+  const termo = busca.trim().toLocaleLowerCase('pt-BR');
+  const visiveis = lista.filter((u) => (!termo || `${u.nome} ${u.email}`.toLocaleLowerCase('pt-BR').includes(termo))
+    && (!fPerfil || u.perfil === fPerfil)
+    && (!fSituacao || (fSituacao === 'troca' ? !!u.trocar_senha : fSituacao === 'bloqueado' ? !u.ativo || u.bloqueado : !!u.ativo && !u.bloqueado)));
+
   const textos: Record<Acao['tipo'], { titulo: string; msg: (n: string) => string; botao: string }> = {
     excluir: { titulo: 'Excluir usuário', msg: (n) => `${n} perderá o acesso e as sessões serão encerradas. O histórico de auditoria é mantido.`, botao: 'Excluir' },
     bloquear: { titulo: 'Bloquear usuário', msg: (n) => `${n} será desconectado e não poderá entrar até ser desbloqueado.`, botao: 'Bloquear' },
@@ -121,40 +130,52 @@ export function UsuariosView() {
 
       {erro ? <p role="alert" className="text-body text-danger">{erro}</p> : null}
 
-      {carregando ? <p className="text-body text-ink-muted">Carregando usuários…</p> : (
-        <Table>
-          <thead>
-            <tr><Th>Usuário</Th><Th>Perfil</Th><Th>Situação</Th><Th numeric>Sessões</Th><Th>Último acesso</Th><Th><span className="sr-only">Ações</span></Th></tr>
-          </thead>
-          <tbody>
-            {lista.map((u) => {
-              const souEu = u.id === eu?.id;
-              const isOperador = u.perfil === 'operador';
-              return (
-                <tr key={u.id}>
-                  <Td>
-                    <div className="text-body-strong text-ink">{u.nome}{souEu ? <span className="text-caption text-ink-muted"> (você)</span> : null}</div>
-                    <div className="text-caption text-ink-muted">{u.cargo} · <span className="font-mono">{u.email}</span></div>
-                  </Td>
-                  <Td><Badge tone={isOperador ? 'brand' : 'neutral'} icon={false}>{rotuloPerfil(u.perfil)}</Badge></Td>
-                  <Td>{status(u)}</Td>
-                  <Td numeric>{u.sessoes_ativas}</Td>
-                  <Td className="text-caption text-ink-muted whitespace-nowrap">{fmtDataHora(u.ultimo_login)}</Td>
-                  <Td>
-                    <div className="flex flex-wrap justify-end gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => { setErroForm(''); setEdicao({ id: u.id, nome: u.nome, email: u.email, cargo: u.cargo, perfil: u.perfil, perfilOriginal: u.perfil, senha: '' }); }}>Editar</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'redefinir', usuario: u })}>Redefinir senha</Button>
-                      {!u.ativo || u.bloqueado
-                        ? <Button size="sm" variant="ghost" onClick={() => desbloquear(u)}>Desbloquear</Button>
-                        : <Button size="sm" variant="ghost" disabled={souEu} onClick={() => setAcao({ tipo: 'bloquear', usuario: u })}>Bloquear</Button>}
-                      {!isOperador ? <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'excluir', usuario: u })}>Excluir</Button> : null}
-                    </div>
-                  </Td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
+      <div className="ma-filter-panel__fields">
+        <Input label="Buscar por nome ou login" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <Select label="Perfil" value={fPerfil} onChange={(e) => setFPerfil(e.target.value)}>
+          <option value="">Todos os perfis</option>
+          {PERFIS.map((p) => <option key={p.valor} value={p.valor}>{p.rotulo}</option>)}
+        </Select>
+        <Select label="Situação" value={fSituacao} onChange={(e) => setFSituacao(e.target.value)}>
+          <option value="">Todas</option>
+          <option value="ativo">Ativos</option>
+          <option value="bloqueado">Bloqueados</option>
+          <option value="troca">Troca de senha pendente</option>
+        </Select>
+      </div>
+
+      {carregando ? <p className="text-body text-ink-muted">Carregando usuários…</p> : visiveis.length === 0 ? <p className="text-body text-ink-muted">Nenhum usuário neste filtro.</p> : (
+        <ul className="ma-adm-lista">
+          {visiveis.map((u) => {
+            const souEu = u.id === eu?.id;
+            const isOperador = u.perfil === 'operador';
+            return (
+              <li key={u.id} className="ma-adm-linha">
+                <Avatar name={u.nome} size={32} />
+                <div className="ma-adm-linha__texto">
+                  <strong>{u.nome}{souEu ? ' (você)' : ''}</strong>
+                  <small>{u.cargo} · {u.email}</small>
+                </div>
+                <div className="ma-adm-linha__selos">
+                  <Badge tone={isOperador ? 'brand' : 'neutral'} icon={false}>{rotuloPerfil(u.perfil)}</Badge>
+                  {status(u)}
+                </div>
+                <div className="ma-adm-linha__texto">
+                  <span>{u.ultimo_login ? `Último acesso ${fmtDataHora(u.ultimo_login)}` : 'Nunca acessou'}</span>
+                  <small>{u.sessoes_ativas} sessão(ões) · criado em {fmtDataHora(u.criado_em)}</small>
+                </div>
+                <div className="ma-adm-linha__acoes">
+                  <Button size="sm" variant="ghost" onClick={() => { setErroForm(''); setEdicao({ id: u.id, nome: u.nome, email: u.email, cargo: u.cargo, perfil: u.perfil, perfilOriginal: u.perfil, senha: '' }); }}>Editar</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'redefinir', usuario: u })}>Redefinir senha</Button>
+                  {!u.ativo || u.bloqueado
+                    ? <Button size="sm" variant="ghost" onClick={() => desbloquear(u)}>Desbloquear</Button>
+                    : <Button size="sm" variant="ghost" disabled={souEu} onClick={() => setAcao({ tipo: 'bloquear', usuario: u })}>Bloquear</Button>}
+                  {!isOperador ? <Button size="sm" variant="ghost" onClick={() => setAcao({ tipo: 'excluir', usuario: u })}>Excluir</Button> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {edicao ? (

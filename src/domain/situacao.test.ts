@@ -1,22 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { situacaoAtividade } from './situacao';
+import { periodoEncerrado, situacaoAtividade } from './situacao';
 
-const e = (o: Partial<Parameters<typeof situacaoAtividade>[0]>) => ({ metaMensal: 160, quantidadeReferencia: 40, producoes: [null, null, null, null], producaoMensal: 0, ...o });
+const e = (o: Partial<Parameters<typeof situacaoAtividade>[0]>) => ({ metaMensal: 160, quantidadeReferencia: 40, producaoMensal: 0, encerrado: false, ...o });
 
 test('sem quantidade de referência ou meta zero: sem meta numérica', () => {
   assert.equal(situacaoAtividade(e({ quantidadeReferencia: null, metaMensal: 0 })), 'sem_meta');
-  assert.equal(situacaoAtividade(e({ metaMensal: 0 })), 'sem_meta');
+  assert.equal(situacaoAtividade(e({ metaMensal: 0, encerrado: true })), 'sem_meta');
 });
-test('nenhuma semana lançada: sem lançamento', () => {
-  assert.equal(situacaoAtividade(e({})), 'sem_lancamento');
+test('período aberto e abaixo da meta: em andamento', () => {
+  assert.equal(situacaoAtividade(e({})), 'em_andamento');
+  assert.equal(situacaoAtividade(e({ producaoMensal: 40 })), 'em_andamento');
 });
-test('zero lançado em todas as semanas: não atingida', () => {
-  assert.equal(situacaoAtividade(e({ producoes: [0, 0, 0, 0] })), 'nao_atingida');
+test('período encerrado e abaixo da meta: não atingida (mesmo sem lançamento)', () => {
+  assert.equal(situacaoAtividade(e({ encerrado: true })), 'nao_atingida');
+  assert.equal(situacaoAtividade(e({ producaoMensal: 40, encerrado: true })), 'nao_atingida');
 });
-test('parte das semanas lançada e abaixo da meta: em andamento', () => {
-  assert.equal(situacaoAtividade(e({ producoes: [40, null, null, null], producaoMensal: 40 })), 'em_andamento');
+test('produção >= meta: atingida', () => {
+  assert.equal(situacaoAtividade(e({ producaoMensal: 160 })), 'atingida');
+  assert.equal(situacaoAtividade(e({ producaoMensal: 200, encerrado: true })), 'atingida');
 });
-test('produção >= meta: atingida (mesmo sem todas as semanas)', () => {
-  assert.equal(situacaoAtividade(e({ producoes: [160, null, null, null], producaoMensal: 160 })), 'atingida');
+test('período só encerra depois da data final', () => {
+  assert.equal(periodoEncerrado('2026-11-30', '2026-12-01'), true);
+  assert.equal(periodoEncerrado('2026-12-01', '2026-12-01'), false);
+  assert.equal(periodoEncerrado(undefined, '2026-12-01'), false);
 });

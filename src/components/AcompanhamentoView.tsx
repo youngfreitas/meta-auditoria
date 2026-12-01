@@ -1,10 +1,11 @@
+import { exigeConfirmacao, normalizarProducao } from '../domain/lancamento';
+import { Modal } from '../ui/Modal';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Building2,
   ChevronDown,
   Download,
   Info,
-  Search,
   AlertTriangle,
   Lock,
   Edit2,
@@ -50,6 +51,8 @@ type Lancamento = { vinculo_meta_id: string; semana: number; quantidade: number 
 
 const valorLancamento = (value: string) => value.trim() === '' ? null : Math.max(0, parseInt(value, 10));
 
+type Alteracao = { id: string; semana: number; de: number | null; para: number | null };
+
 export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   competencia,
   competencias = [],
@@ -92,7 +95,9 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   const [opcoesUnidades, setOpcoesUnidades] = useState<{ id: string; nome: string; cnes?: string | null }[]>([]);
   const [opcoesCargos, setOpcoesCargos] = useState<{ id: string; nome: string }[]>([]);
   const [selectedCargo, setSelectedCargo] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [selectedEquipe, setSelectedEquipe] = useState<string>('');
+  const [selectedProfissional, setSelectedProfissional] = useState<string>('');
+  const [equipes, setEquipes] = useState<Equipe[]>([]);
 
   // Datas da competência exibidas em cada atividade
   const [semanas, setSemanas] = useState<{ numero: number; data_inicio: string; data_fim: string }[]>([]);
@@ -116,8 +121,8 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
 
-  const filtros = useRef({ lote_id: selectedLote, unidade_id: selectedUnidade, cargo_id: selectedCargo, search: searchTerm });
-  filtros.current = { lote_id: selectedLote, unidade_id: selectedUnidade, cargo_id: selectedCargo, search: searchTerm };
+  const filtros = useRef({ lote_id: selectedLote, unidade_id: selectedUnidade, cargo_id: selectedCargo });
+  filtros.current = { lote_id: selectedLote, unidade_id: selectedUnidade, cargo_id: selectedCargo };
   const ultimaConsulta = useRef(0);
 
   const fetchQuadro = async (mostrarCarregamento = true) => {
@@ -129,8 +134,8 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
       if (consulta !== ultimaConsulta.current) return;
       setUnidades(res.unidades);
       setSemanas(res.semanas);
-      if (!filtros.current.unidade_id && !filtros.current.cargo_id && !filtros.current.search) setOpcoesUnidades(res.unidades);
-      if (!filtros.current.cargo_id && !filtros.current.search) {
+      if (!filtros.current.unidade_id && !filtros.current.cargo_id) setOpcoesUnidades(res.unidades);
+      if (!filtros.current.cargo_id) {
         setOpcoesCargos([...new Map(res.unidades.flatMap((u) => u.cargos.map((c) =>
           [c.cargo_id, { id: c.cargo_id, nome: c.cargo_nome }] as const))).values()]);
       }
@@ -143,7 +148,13 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
 
   useEffect(() => {
     fetchQuadro();
-  }, [competencia.id, selectedLote, selectedUnidade, selectedCargo, searchTerm]);
+  }, [competencia.id, selectedLote, selectedUnidade, selectedCargo]);
+
+  // Recarrega as equipes ao fechar o cadastro de equipes.
+  useEffect(() => {
+    if (showEquipes) return;
+    api.getEquipes().then(setEquipes).catch((err) => console.error(err));
+  }, [showEquipes]);
 
   // Compute multi-vinculo mapping across all units so doctors/professionals with 2+ roles are highlighted
   const allVinculosForProf = useMemo(() => {
@@ -164,9 +175,9 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
     return map;
   }, [unidades]);
 
+  const [confirmacao, setConfirmacao] = useState<Alteracao[] | null>(null);
   const pendentes = useRef(new Map<string, Lancamento>());
   const gravando = useRef(false);
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   async function gravarProducao() {
     if (gravando.current || !pendentes.current.size) return;
@@ -206,33 +217,65 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
     }
   }
 
-  const atualizarRascunho = (vinculoMetaId: string, valores: { semana: number; value: string }[]) => {
-    if (isReadOnly) return;
-    const draft: Record<string, string> = {};
-    for (const { semana, value } of valores) {
-      const key = `${vinculoMetaId}_s${semana}`;
-      draft[key] = value;
-      pendentes.current.set(key, { vinculo_meta_id: vinculoMetaId, semana, quantidade: valorLancamento(value) });
+  const valorSalvo = (id: string, semana: number): number | null => {
+    const pendente = pendentes.current.get(`${id}_s${semana}`);
+    if (pendente) return pendente.quantidade;
+    for (const u of unidades) for (const c of u.cargos) for (const p of c.profissionais) {
+      const atividade = p.atividades.find((x) => x.id === id);
+      if (atividade) return atividade.semanas.find((w) => w.numero === semana)?.producao ?? null;
     }
-    setDraftProduction((prev) => ({ ...prev, ...draft }));
+    return null;
+  };
+
+  const rotuloCampo = (id: string) => {
+    for (const u of unidades) for (const c of u.cargos) for (const p of c.profissionais) {
+      const atividade = p.atividades.find((x) => x.id === id);
+      if (atividade) return `${p.nome_completo} · ${atividade.descricao_atividade}`;
+    }
+    return '';
+  };
+
+  const descartarRascunho = (chaves: string[]) => setDraftProduction((prev) => {
+    const novos = { ...prev };
+    for (const k of chaves) delete novos[k];
+    return novos;
+  });
+
+  const enfileirar = (itens: Alteracao[]) => {
+    if (!itens.length) return;
+    for (const { id, semana, para } of itens) pendentes.current.set(`${id}_s${semana}`, { vinculo_meta_id: id, semana, quantidade: para });
     setSavingStatus('Alterações pendentes…');
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => { void gravarProducao(); }, 450);
+    void gravarProducao();
+  };
+
+  /** Valores novos são gravados direto; mudar um valor já preenchido pede confirmação. */
+  const conferir = (id: string, valores: { semana: number; value: string }[]) => {
+    const mudancas = valores.map(({ semana, value }) => ({ id, semana, de: valorSalvo(id, semana), para: valorLancamento(value) }));
+    descartarRascunho(mudancas.filter((m) => m.de === m.para).map((m) => `${m.id}_s${m.semana}`));
+    const reais = mudancas.filter((m) => m.de !== m.para);
+    if (reais.some((m) => exigeConfirmacao(m.de, m.para))) setConfirmacao(reais);
+    else enfileirar(reais);
   };
 
   const handleProductionChange = (id: string, semana: number, value: string) => {
-    atualizarRascunho(id, [{ semana, value }]);
+    if (isReadOnly) return;
+    setDraftProduction((prev) => ({ ...prev, [`${id}_s${semana}`]: value }));
+  };
+
+  const handleProductionCommit = (id: string, semana: number) => {
+    const value = draftProduction[`${id}_s${semana}`];
+    if (isReadOnly || value === undefined) return;
+    conferir(id, [{ semana, value }]);
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>, id: string, numeros: number[]) => {
     const clipboard = e.clipboardData.getData('text');
-    if (!clipboard.includes('\t')) return;
+    if (isReadOnly || !clipboard.includes('\t')) return;
     e.preventDefault();
-    const valores = clipboard.trimEnd().split(/\t|\r?\n/).slice(0, numeros.length);
-    atualizarRascunho(id, valores.map((value, index) => ({
-      semana: numeros[index],
-      value: /^\d+$/.test(value.trim()) ? value.trim() : '',
-    })));
+    const valores = clipboard.trimEnd().split(/\t|\r?\n/).slice(0, numeros.length)
+      .map((value, index) => ({ semana: numeros[index], value: /^\d+$/.test(value.trim()) ? normalizarProducao(value) : '' }));
+    setDraftProduction((prev) => ({ ...prev, ...Object.fromEntries(valores.map((v) => [`${id}_s${v.semana}`, v.value])) }));
+    conferir(id, valores);
   };
 
   // ACS Population save handler
@@ -281,8 +324,26 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
     }
   };
 
-  const temFiltro = Boolean(selectedUnidade || selectedCargo || searchTerm);
-  const vinculos = unidades.reduce((quantidade, unidade) =>
+  // Equipe e profissional são filtrados aqui: o quadro já traz todos os vínculos da unidade/cargo.
+  const idsUnidades = new Set(opcoesUnidades.map((u) => u.id));
+  const opcoesEquipes = equipes
+    .filter((e) => (selectedUnidade ? e.unit_id === selectedUnidade : idsUnidades.has(e.unit_id)))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const opcoesProfissionais = [...new Map(unidades.flatMap((u) => u.cargos.flatMap((c) => c.profissionais
+    .filter((p) => !selectedEquipe || p.team_id === selectedEquipe)
+    .map((p) => [p.professional_id, p.nome_completo] as const))))]
+    .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  // Uma escolha que deixou de existir (outra competência, por exemplo) não filtra a tela.
+  const profissionalAtivo = opcoesProfissionais.some(([id]) => id === selectedProfissional) ? selectedProfissional : '';
+  const unidadesVisiveis = !selectedEquipe && !profissionalAtivo ? unidades : unidades
+    .map((u) => ({ ...u, cargos: u.cargos
+      .map((c) => ({ ...c, profissionais: c.profissionais.filter((p) =>
+        (!selectedEquipe || p.team_id === selectedEquipe) && (!profissionalAtivo || p.professional_id === profissionalAtivo)) }))
+      .filter((c) => c.profissionais.length > 0) }))
+    .filter((u) => u.cargos.length > 0);
+
+  const temFiltro = Boolean(selectedUnidade || selectedEquipe || selectedCargo || profissionalAtivo);
+  const vinculos = unidadesVisiveis.reduce((quantidade, unidade) =>
     quantidade + unidade.cargos.reduce((total, cargo) => total + cargo.profissionais.length, 0), 0);
 
   return (
@@ -311,18 +372,25 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
         <div className="ma-filter-panel__head">
           <h2>Localizar produção</h2>
           {temFiltro ? (
-            <Button size="sm" variant="ghost" onClick={() => { setSelectedUnidade(''); setSelectedCargo(''); setSearchTerm(''); }}>Limpar filtros</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setSelectedUnidade(''); setSelectedEquipe(''); setSelectedCargo(''); setSelectedProfissional(''); }}>Limpar filtros</Button>
           ) : null}
         </div>
         <div className="ma-filter-panel__fields">
-          <Input label="Profissional ou cargo" icon={Search} type="search" value={searchTerm} placeholder="Digite um nome ou cargo" onChange={(e) => setSearchTerm(e.target.value)} />
-          <Select label="Unidade de saúde" value={selectedUnidade} onChange={(e) => { setSelectedUnidade(e.target.value); setSelectedCargo(''); }}>
+          <Select label="Unidade de saúde" value={selectedUnidade} onChange={(e) => { setSelectedUnidade(e.target.value); setSelectedEquipe(''); setSelectedCargo(''); setSelectedProfissional(''); }}>
             <option value="">Todas as unidades</option>
             {opcoesUnidades.map((u) => <option key={u.id} value={u.id}>{u.nome}{u.cnes ? ` (CNES ${u.cnes})` : ''}</option>)}
           </Select>
-          <Select label="Cargo ou CBO" value={selectedCargo} onChange={(e) => setSelectedCargo(e.target.value)}>
+          <Select label="Equipe" value={selectedEquipe} onChange={(e) => { setSelectedEquipe(e.target.value); setSelectedProfissional(''); }}>
+            <option value="">Todas as equipes</option>
+            {opcoesEquipes.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+          </Select>
+          <Select label="Cargo ou CBO" value={selectedCargo} onChange={(e) => { setSelectedCargo(e.target.value); setSelectedProfissional(''); }}>
             <option value="">Todos os cargos</option>
             {opcoesCargos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </Select>
+          <Select label="Profissional" value={profissionalAtivo} onChange={(e) => setSelectedProfissional(e.target.value)}>
+            <option value="">Todos os profissionais</option>
+            {opcoesProfissionais.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
           </Select>
         </div>
 
@@ -339,7 +407,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
       <div className="ma-results">
         <div>
           <h2>Produção por unidade</h2>
-          {!loading && !loadError ? <p>{unidades.length} {unidades.length === 1 ? 'unidade' : 'unidades'} · {vinculos} {vinculos === 1 ? 'vínculo' : 'vínculos'}</p> : null}
+          {!loading && !loadError ? <p>{unidadesVisiveis.length} {unidadesVisiveis.length === 1 ? 'unidade' : 'unidades'} · {vinculos} {vinculos === 1 ? 'vínculo' : 'vínculos'}</p> : null}
         </div>
       </div>
 
@@ -353,7 +421,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           <p>{loadError}</p>
           <Button variant="secondary" onClick={() => fetchQuadro()}>Tentar novamente</Button>
         </div>
-      ) : unidades.length === 0 ? (
+      ) : unidadesVisiveis.length === 0 ? (
         <div className="text-center p-12 bg-surface rounded-lg border border-line">
           <Users className="w-10 h-10 text-ink-subtle mx-auto mb-2" />
           <h3 className="text-sm font-bold text-ink">Nenhum registro encontrado</h3>
@@ -362,7 +430,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           </p>
         </div>
       ) : (
-        unidades.map((unidade, index) => {
+        unidadesVisiveis.map((unidade, index) => {
           const aberta = unidadesAbertas[unidade.id] ?? (index === 0 || temFiltro);
           const total = unidade.cargos.reduce((soma, cargo) => soma + cargo.profissionais.length, 0);
           return (
@@ -459,7 +527,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                     {otherVinculos.map((ov, idx) => (
                                       <button
                                         key={idx}
-                                        onClick={() => setSelectedUnidade(ov.unitId)}
+                                        onClick={() => { setSelectedUnidade(ov.unitId); setSelectedEquipe(''); setSelectedCargo(''); }}
                                         className="font-bold underline text-accent-ink hover:text-accent-ink mr-1"
                                         title="Filtrar por esta unidade"
                                       >
@@ -499,6 +567,7 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
                                 draft={draftProduction}
                                 somenteLeitura={isReadOnly}
                                 onChange={handleProductionChange}
+                                onCommit={handleProductionCommit}
                                 onPaste={handlePaste}
                                 onAjustar={!isReadOnly && atividade.is_total_resumo !== 1 && pode('meta.ajustar')
                                   ? () => setAjusteModalAtividade({ atividade, profissionalNome: prof.nome_completo })
@@ -527,6 +596,23 @@ export const AcompanhamentoView: React.FC<AcompanhamentoViewProps> = ({
           onConfirm={handleAjustarMetaConfirm}
         />
       )}
+
+      {confirmacao ? (
+        <Modal title="Confirmar alteração de produção" size="sm"
+          onClose={() => { descartarRascunho(confirmacao.map((m) => `${m.id}_s${m.semana}`)); setConfirmacao(null); }}
+          footer={<>
+            <Button variant="secondary" onClick={() => { descartarRascunho(confirmacao.map((m) => `${m.id}_s${m.semana}`)); setConfirmacao(null); }}>Cancelar</Button>
+            <Button onClick={() => { enfileirar(confirmacao); setConfirmacao(null); }}>Confirmar alteração</Button>
+          </>}>
+          <p className="text-body text-ink-muted">{rotuloCampo(confirmacao[0].id)}</p>
+          <ul className="flex flex-col gap-1 my-3">
+            {confirmacao.map((m) => (
+              <li key={m.semana} className="text-body">Semana {m.semana}: você está alterando o dado <strong>{m.de ?? 'vazio'}</strong> para <strong>{m.para ?? 'vazio'}</strong>.</li>
+            ))}
+          </ul>
+          <p className="text-caption text-ink-muted">Você confirma? A alteração fica registrada no histórico.</p>
+        </Modal>
+      ) : null}
 
       {/* Vincular Profissional Modal */}
       {profModal && contratoAtual && (

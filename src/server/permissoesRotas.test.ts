@@ -26,6 +26,7 @@ const casos: [string, string, Record<string, number>][] = [
   ['PUT', '/api/admin/usuarios/u1/perfil', { operador: 200, auditor: 403, acompanhamento: 403 }],
   ['POST', '/api/producao/batch', { operador: 200, auditor: 200, acompanhamento: 200 }],
   ['POST', '/api/acs/populacao', { operador: 200, auditor: 200, acompanhamento: 200 }],
+  ['GET', '/api/importacoes?competencia_id=1', { operador: 200, auditor: 200, acompanhamento: 403 }],
   ['GET', '/api/contratos', { operador: 200, auditor: 200, acompanhamento: 200 }],
   ['GET', '/api/export/csv?competencia=1', { operador: 200, auditor: 200, acompanhamento: 200 }],
   ['POST', '/api/rota-desconhecida', { operador: 403, auditor: 403, acompanhamento: 403 }],

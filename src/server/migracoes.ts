@@ -282,7 +282,36 @@ const m010Equipes: Migracao = {
   },
 };
 
-export const MIGRACOES: Migracao[] = [m004Perfis, m005Semanas, m006Arquivamento, m007CargoMetas, m008RemoverEquipes, m009Ordem, m010Equipes];
+/** 011: registro das importações, para reconhecer um arquivo já importado. */
+const m011Importacoes: Migracao = {
+  id: '011_importacoes',
+  up: (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS importacoes (
+      id TEXT PRIMARY KEY,
+      criada_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      competencia_id TEXT NOT NULL,
+      arquivo_nome TEXT NOT NULL,
+      impressao TEXT NOT NULL,
+      usuario_nome TEXT NOT NULL,
+      valores INTEGER NOT NULL DEFAULT 0,
+      populacoes INTEGER NOT NULL DEFAULT 0,
+      metas TEXT NOT NULL DEFAULT '[]'
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_importacoes_impressao ON importacoes(impressao)');
+  },
+};
+
+/** 012: dados de contato da conta (o login continua em users.email). */
+const m012Contato: Migracao = {
+  id: '012_contato_usuario',
+  up: (db) => {
+    for (const coluna of ['email_contato', 'telefone']) {
+      if (!temColuna(db, 'users', coluna)) db.exec(`ALTER TABLE users ADD COLUMN ${coluna} TEXT`);
+    }
+  },
+};
+
+export const MIGRACOES: Migracao[] = [m012Contato, m011Importacoes, m004Perfis, m005Semanas, m006Arquivamento, m007CargoMetas, m008RemoverEquipes, m009Ordem, m010Equipes];
 
 /** Cópia consistente do banco (VACUUM INTO) antes da primeira migração pendente. */
 function backup(db: Db, dbPath: string): string | null {

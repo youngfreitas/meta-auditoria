@@ -1,0 +1,45 @@
+/* Importação: envio, resumo, apontamentos e revisão por meta */
+.ma-drop { display: flex; align-items: center; gap: 14px; padding: 16px; border: 2px dashed var(--ma-control-border); border-radius: 14px; cursor: pointer; background: var(--ma-surface-sunken); }
+.ma-drop:hover, .ma-drop:focus-within { border-color: var(--ma-accent-ink); }
+.ma-drop.is-disabled { opacity: 0.6; cursor: not-allowed; }
+.ma-drop span { min-width: 0; display: grid; overflow-wrap: anywhere; }
+.ma-drop small { color: var(--ma-ink-muted); font-size: 12px; }
+.ma-imp-historico { display: grid; margin-top: 6px; }
+.ma-imp-historico li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--ma-line); overflow-wrap: anywhere; }
+.ma-imp-historico span { font-size: 12px; color: var(--ma-ink-muted); }
+.ma-imp-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; }
+.ma-imp-resumo__item { display: grid; text-align: left; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--ma-line); background: var(--ma-surface); cursor: pointer; }
+.ma-imp-resumo__item strong { font: 700 24px/1.2 var(--ma-font-display); font-variant-numeric: tabular-nums; }
+.ma-imp-resumo__item span { font-size: 12px; color: var(--ma-ink-muted); }
+.ma-imp-resumo__item.is-atencao strong { color: var(--ma-warning); }
+.ma-imp-resumo__item.is-critico strong { color: var(--ma-danger); }
+.ma-imp-resumo__item.is-ok strong { color: var(--ma-success); }
+.ma-imp-resumo__item.is-active { background: var(--ma-accent-soft); border-color: var(--ma-accent-ink); }
+.ma-imp-avisos { display: grid; gap: 4px; }
+.ma-imp-avisos li { padding: 6px 10px; border-radius: 8px; font-size: 12px; line-height: 17px; }
+.ma-imp-avisos li.is-critico { background: var(--ma-danger-soft); color: var(--ma-danger); font-weight: 600; }
+.ma-imp-avisos li.is-atencao { background: var(--ma-warning-soft); color: var(--ma-warning); }
+.ma-imp-avisos li.is-info { background: var(--ma-surface); border: 1px solid var(--ma-line); color: var(--ma-ink-muted); }
+.ma-imp-meta { min-width: 0; display: grid; gap: 8px; padding: 12px; background: var(--ma-surface); border: 1px solid var(--ma-line); border-radius: 12px; }
+.ma-imp-meta.is-critico { border-color: var(--ma-danger); }
+.ma-imp-meta.is-aprovada { border-color: var(--ma-success); background: var(--ma-success-soft); }
+.ma-imp-meta__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px; }
+.ma-imp-meta__head h4 { font-size: 14px; font-weight: 700; }
+.ma-imp-meta__head p { font-size: 12px; color: var(--ma-ink-muted); overflow-wrap: anywhere; }
+.ma-imp-grade { overflow-x: auto; }
+.ma-imp-grade table { width: 100%; min-width: 320px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ma-imp-grade th, .ma-imp-grade td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--ma-line); }
+.ma-imp-grade th:first-child { text-align: left; font-size: 12px; color: var(--ma-ink-muted); }
+.ma-imp-grade thead th small { display: block; font-size: 10px; font-weight: 400; color: var(--ma-ink-muted); white-space: nowrap; }
+.ma-imp-grade td.is-diferente { background: var(--ma-warning-soft); color: var(--ma-warning); font-weight: 700; }
+.ma-imp-grade__final { background: var(--ma-surface-sunken); font-weight: 600; }
+.ma-imp-grade td.is-muda { background: var(--ma-accent-soft); font-weight: 800; }
+.ma-imp-meta__foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 16px; }
+.ma-imp-check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; cursor: pointer; }
+.ma-imp-check input { width: 18px; height: 18px; accent-color: var(--ma-primary); }
+.ma-imp-rodape { position: sticky; bottom: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: 14px; background: var(--ma-surface); border: 1px solid var(--ma-accent-ink); box-shadow: var(--ma-lift); }
+@media (max-width: 580px) {
+  .ma-imp-grade table { min-width: 0; font-size: 12px; }
+  .ma-imp-grade th, .ma-imp-grade td { padding: 4px 2px; }
+  .ma-imp-grade thead th small { display: none; }
+}

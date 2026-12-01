@@ -125,13 +125,35 @@ export const auth = {
     return data.user;
   },
   logout: () => request('/api/auth/logout', { method: 'POST', semAvisoDeSessao: true }),
+  atualizarConta: (dados: { nome: string; email_contato: string; telefone: string }) =>
+    request<{ user: User }>('/api/auth/conta', { method: 'PUT', body: dados }),
+  gerarSenha: () => request<{ senha_temporaria: string }>('/api/auth/gerar-senha', { method: 'POST' }),
   trocarSenha: (senha_atual: string, nova_senha: string) =>
     request('/api/auth/trocar-senha', { method: 'POST', body: { senha_atual, nova_senha } }),
 };
 
 export interface NovoUsuario { nome: string; email: string; cargo: string; perfil?: UserPerfil; senha?: string; unidades_autorizadas?: string }
 
+export interface MetaImportada { meta_id: string; modo: string }
+export interface RegistroImportacao {
+  id: string; criada_em: string; competencia_id: string; competencia_nome: string | null; arquivo_nome: string;
+  impressao: string; usuario_nome: string; valores: number; populacoes: number; metas: MetaImportada[];
+}
+
+export interface EventoAdmin { id: string; created_at: string; user_nome: string; acao: string; entidade?: string; ip?: string | null }
+export interface ResumoAdmin {
+  usuarios: { total: number; ativos: number; bloqueados: number; troca_pendente: number; sem_acesso: number };
+  sessoes_ativas: number; falhas_login_7d: number; alteracoes_7d: number;
+  banco: { bytes: number; tabelas: number; copias: { nome: string; bytes: number; criada_em: string }[] };
+  por_usuario: { nome: string; acoes: number }[];
+  recentes: EventoAdmin[]; seguranca: EventoAdmin[];
+}
+
 export const admin = {
+  getResumo: () => request<ResumoAdmin>('/api/admin/resumo'),
+  criarCopia: () => request<{ nome: string }>('/api/admin/dados/copia', { method: 'POST' }),
+  verificarIntegridade: () => request<{ problemas: string[]; orfaos: number }>('/api/admin/dados/integridade'),
+  encerrarOutrasSessoes: () => request<{ encerradas: number }>('/api/admin/sessoes/encerrar-outras', { method: 'POST' }),
   getUsuarios: () => request<UsuarioAdmin[]>('/api/admin/usuarios'),
   criarUsuario: (u: NovoUsuario) =>
     request<{ user: User; senha_temporaria: string }>('/api/admin/usuarios', { method: 'POST', body: u }),
@@ -311,6 +333,13 @@ export const api = {
     updates: { vinculo_meta_id: string; semana: number; quantidade: number | null }[],
     _user?: Autor
   ) => request('/api/producao/batch', { method: 'POST', body: { competencia_id: competenciaId, updates }, erro: 'Erro ao salvar produção' }),
+
+  /** Grava a produção aprovada na importação e registra o arquivo (mesma transação). */
+  gravarImportacao: (competenciaId: string, updates: unknown[], importacao: { impressao: string; arquivo_nome: string; populacoes: number; metas: MetaImportada[] }) =>
+    request('/api/producao/batch', { method: 'POST', body: { competencia_id: competenciaId, updates, importacao }, erro: 'Erro ao gravar a importação' }),
+
+  getImportacoes: (competenciaId: string, impressao = '') =>
+    request<RegistroImportacao[]>(`/api/importacoes${qs({ competencia_id: competenciaId, impressao })}`),
 
   // Save ACS População vinculada
   saveAcsPopulacao: (vinculoId: string, competenciaId: string, populacao: number | null, _user?: Autor) =>

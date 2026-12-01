@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { casarLinhas, lerLinha, normalizarCnes, MOTIVO_UNIDADE, MOTIVO_PROFISSIONAL, MOTIVO_ATIVIDADE, MOTIVO_AMBIGUA, type AlvoMeta } from './importacao';
+import { casarLinhas, compararComAtual, lerLinha, MOTIVO_EMULTI, normalizarCnes, MOTIVO_UNIDADE, MOTIVO_PROFISSIONAL, MOTIVO_ATIVIDADE, MOTIVO_AMBIGUA, type AlvoMeta } from './importacao';
 
 const alvos: AlvoMeta[] = [
   { meta_id: 'm1', vinculo_id: 'v1', profissional: 'Ana Souza', unidade: 'UBS Centro', atividade: 'Visita domiciliar', is_acs: true },
@@ -72,4 +72,46 @@ test('CNES é normalizado e colunas informativas são lidas', () => {
   assert.equal(pec({}).cnes, '0123456');
   const l = pec({ de_cid_z760_z01: '4', de_ciap_a98: '2' });
   assert.equal(l.deCidZ760Z01, 4); assert.equal(l.deCiapA98, 2);
+});
+
+const alvosRegras: AlvoMeta[] = [
+  { meta_id: 'e1', vinculo_id: 'x1', profissional: 'Bia Lima', unidade: 'eMulti Sul', atividade: 'Atuação eMulti', is_acs: false, emulti: true },
+  { meta_id: 'u1', vinculo_id: 'x2', profissional: 'Caio Reis', unidade: 'UBS A', atividade: 'Consulta demanda espontânea', is_acs: false },
+  { meta_id: 'u2', vinculo_id: 'x2', profissional: 'Caio Reis', unidade: 'UBS A', atividade: 'Procedimento de enfermagem', is_acs: false },
+  { meta_id: 'u3', vinculo_id: 'x3', profissional: 'Duda Paz', unidade: 'UBS B', atividade: 'Auxílio em consultas agendadas', is_acs: false },
+];
+const linhaPec = (unidade: string, profissional: string, atividade: string, s1 = '2', idx = 0) => lerLinha({ unidade, profissional, atividade, semana_1: s1, total_mes: s1 }, idx);
+
+test('PEC: traduz nomes de atividade', () => {
+  const r = casarLinhas([linhaPec('UBS A', 'Caio Reis', 'Demanda espontânea'), linhaPec('UBS A', 'Caio Reis', 'Procedimentos de enfermagem')], alvosRegras);
+  assert.deepEqual(r.updates.map((u) => u.vinculo_meta_id), ['u1', 'u2']);
+});
+
+test('PEC: eMulti soma as UBS e atividades na meta da equipe', () => {
+  const r = casarLinhas([linhaPec('UBS A', 'Bia Lima', 'Atendimento individual', '3'), linhaPec('UBS B', 'Bia Lima', 'Ação intersetorial', '4')], alvosRegras);
+  assert.deepEqual(r.updates, [{ vinculo_meta_id: 'e1', semana: 1, quantidade: 7 }]);
+});
+
+test('PEC: eMulti ignora unidade fora do sistema e quem não é da equipe', () => {
+  const r = casarLinhas([linhaPec('CAPS', 'Bia Lima', 'Atendimento individual'), linhaPec('UBS A', 'Caio Reis', 'Atendimento individual', '2', 1)], alvosRegras);
+  assert.equal(r.updates.length, 0);
+  assert.deepEqual(Object.values(r.motivos), [MOTIVO_UNIDADE, MOTIVO_EMULTI]);
+});
+
+test('PEC: não casa atividade por aproximação', () => {
+  const r = casarLinhas([linhaPec('UBS B', 'Duda Paz', 'Consultas agendadas')], alvosRegras);
+  assert.deepEqual(Object.values(r.motivos), [MOTIVO_ATIVIDADE]);
+});
+
+test('compara com o lançado: novo, igual e diferente (zero conta como lançado)', () => {
+  const u = [1, 2, 3].map((semana) => ({ vinculo_meta_id: 'm', semana, quantidade: 5 }));
+  const c = compararComAtual(u, new Map([['m|2', 5], ['m|3', 0]]));
+  assert.deepEqual([c.novos.length, c.iguais.length, c.diferentes.length], [0, 1, 2]);
+});
+
+test('meta divergente não recebe semanas soltas (evita contar em dobro)', () => {
+  const u = [1, 4].map((semana) => ({ vinculo_meta_id: 'm', semana, quantidade: 5 })).concat({ vinculo_meta_id: 'n', semana: 1, quantidade: 2 });
+  const c = compararComAtual(u, new Map([['m|4', 20]]));
+  assert.deepEqual(c.novos.map((x) => x.vinculo_meta_id), ['n']);
+  assert.deepEqual(c.diferentes.map((x) => [x.semana, x.atual]), [[1, undefined], [4, 20]]);
 });

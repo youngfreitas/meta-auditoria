@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronsUpDown, KeyRound, LogOut, Moon, Search, Sun, X } from 'lucide-react';
+import { ChevronsUpDown, KeyRound, LogOut, Moon, Search, Settings, Sun, X } from 'lucide-react';
 import { rotuloPerfil } from '../domain/permissoes';
 import { useAuth } from '../auth/AuthContext';
 import type { Contract } from '../types';
@@ -14,7 +14,6 @@ export interface SidebarItem {
   id: string;
   label: string;
   icon: IconLike;
-  group?: 'Gestão';
   badge?: number;
   badgeTone?: 'warning' | 'danger';
 }
@@ -76,7 +75,7 @@ function Busca({ items, contracts, ir, onContexto, inputRef }: Pick<SidebarProps
   );
 }
 
-function Conta({ onChangePassword }: { onChangePassword: () => void }) {
+function Conta({ onChangePassword, onSettings }: { onChangePassword: () => void; onSettings: () => void }) {
   const { user, logout } = useAuth();
   const { aberto, setAberto, ref } = useDismiss();
   if (!user) return null;
@@ -89,8 +88,8 @@ function Conta({ onChangePassword }: { onChangePassword: () => void }) {
       </button>
       {aberto ? (
         <div className="ma-popover">
-          <p className="ma-popover__caption" style={{ textTransform: 'none', letterSpacing: 0 }}>{user.cargo} · {user.email}</p>
           <button type="button" className="ma-menuitem" onClick={() => { setAberto(false); onChangePassword(); }}><Icon name={KeyRound} size={18} /> Alterar senha</button>
+          <button type="button" className="ma-menuitem" onClick={() => { setAberto(false); onSettings(); }}><Icon name={Settings} size={18} /> Configurações da conta</button>
           <button type="button" className="ma-menuitem" onClick={() => { setAberto(false); logout(); }}><Icon name={LogOut} size={18} /> Sair</button>
         </div>
       ) : null}
@@ -145,31 +144,26 @@ export function Sidebar(props: SidebarProps) {
         </div>
         <Busca {...props} ir={ir} inputRef={busca} />
         <div>
-          {['Rede de saúde', 'Gestão'].map((group) => (
-            <div className="ma-sidebar__group" key={group}>
-              <p className="ma-sidebar__caption">{group}</p>
-              <ul className="ma-sidebar__list">
-                {items.filter((item) => (item.group ?? 'Rede de saúde') === group).map((it) => (
-                  <li key={it.id}>
-                    <button type="button" className={cx('ma-sidebar__item', it.id === value && 'is-active')}
-                      aria-current={it.id === value ? 'page' : undefined} onClick={() => ir(it.id)}>
-                      <Icon name={it.icon} size={18} strokeWidth={2} />
-                      <span className="ma-sidebar__label">{it.label}</span>
-                      {it.badge ? (
-                        <span className={cx('ma-count', it.badgeTone === 'danger' && 'is-danger')} aria-label={`${it.badge} pendência(s)`}>
-                          {it.badge > 99 ? '99+' : it.badge}
-                        </span>
-                      ) : null}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <ul className="ma-sidebar__list">
+            {items.map((it) => (
+              <li key={it.id}>
+                <button type="button" className={cx('ma-sidebar__item', it.id === value && 'is-active')}
+                  aria-current={it.id === value ? 'page' : undefined} onClick={() => ir(it.id)}>
+                  <Icon name={it.icon} size={18} strokeWidth={2} />
+                  <span className="ma-sidebar__label">{it.label}</span>
+                  {it.badge ? (
+                    <span className={cx('ma-count', it.badgeTone === 'danger' && 'is-danger')} aria-label={`${it.badge} pendência(s)`}>
+                      {it.badge > 99 ? '99+' : it.badge}
+                    </span>
+                  ) : null}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="ma-sidebar__foot">
           <div className="ma-sidebar__conta">
-            <Conta onChangePassword={props.onChangePassword} />
+            <Conta onChangePassword={props.onChangePassword} onSettings={() => ir('conta')} />
             <IconButton icon={darkMode ? Sun : Moon} label={darkMode ? 'Ativar tema claro' : 'Ativar tema escuro'} onClick={onToggleDarkMode} />
           </div>
         </div>
