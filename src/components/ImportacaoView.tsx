@@ -85,6 +85,8 @@ function apontamentosGerais(a: Analise, competencia: string): { nivel: Nivel; te
   if (total && iguais / total >= 0.5) res.push({ nivel: 'atencao', texto: `${iguais} de ${total} metas já estão iguais ao arquivo: ele pode ter sido importado antes. Somar duplicaria a produção.` });
   if (total && divergentes / total >= 0.3) res.push({ nivel: 'atencao', texto: `${divergentes} de ${total} metas divergem do lançado. Confira se o mês é o correto antes de substituir.` });
   if (criticas) res.push({ nivel: 'critico', texto: `${criticas} meta(s) com apontamento crítico. Revise uma a uma.` });
+  const semCnes = a.resultado.unidadesSemCnes;
+  if (semCnes.length) res.push({ nivel: 'atencao', texto: `${semCnes.length} unidade(s) sem CNES cadastrado foram reconhecidas só pelo nome: ${semCnes.join(', ')}. Cadastre o CNES em Cadastros › Unidades para casar com segurança.` });
   if (fora) res.push({ nivel: 'atencao', texto: `${fora} de ${a.linhas.length} linha(s) ficarão de fora (erro ou sem correspondência). Veja a aba "Fora da importação".` });
   return res;
 }

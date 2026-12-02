@@ -115,3 +115,18 @@ test('meta divergente não recebe semanas soltas (evita contar em dobro)', () =>
   assert.deepEqual(c.novos.map((x) => x.vinculo_meta_id), ['n']);
   assert.deepEqual(c.diferentes.map((x) => [x.semana, x.atual]), [[1, undefined], [4, 20]]);
 });
+
+test('CNES nos dois lados: casa só pelo CNES, sem aviso', () => {
+  const comCnes: AlvoMeta[] = [{ ...alvos[0], cnes: '2080130' }, { ...alvos[1], cnes: '2080148' }];
+  const l = lerLinha({ Profissional: 'Ana Souza', Unidade: 'UBS Centro', CNES: '2080148', Atividade: 'Visita domiciliar', S1: 3 }, 0);
+  const r = casarLinhas([l], comCnes);
+  assert.deepEqual(r.updates, [{ vinculo_meta_id: 'm2', semana: 1, quantidade: 3 }]);
+  assert.deepEqual(r.unidadesSemCnes, []);
+});
+
+test('unidade do sistema sem CNES: casa pelo nome e avisa', () => {
+  const l = lerLinha({ Profissional: 'Ana Souza', Unidade: 'UBS Norte', CNES: '2080148', Atividade: 'Visita domiciliar', S1: 2 }, 0);
+  const r = casarLinhas([l], alvos);
+  assert.deepEqual(r.updates, [{ vinculo_meta_id: 'm2', semana: 1, quantidade: 2 }]);
+  assert.deepEqual(r.unidadesSemCnes, ['UBS Norte']);
+});
