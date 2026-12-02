@@ -25,6 +25,7 @@ import { pode } from './src/domain/permissoes';
 import { copiarConfiguracao, registerCompetenciaRoutes } from './src/server/competencias';
 import { guardaPermissoes } from './src/server/permissoesRotas';
 import { bootstrapOperador, requireAuth, requireJsonMutation } from './src/server/auth';
+import { validarCnes } from './src/domain/cnes';
 
 dotenv.config();
 
@@ -767,8 +768,13 @@ app.post('/api/unidades', (req, res) => {
     return res.status(400).json({ error: 'Lote contratual não encontrado' });
   }
 
-  const cleanCnes = cnes ? String(cnes).trim().padStart(7, '0').slice(-7) : null;
+  const vCnes = validarCnes(cnes);
+  if (vCnes.erro !== null) return res.status(400).json({ error: vCnes.erro });
+  const cleanCnes = vCnes.cnes;
   const unitId = id || `unit-${Date.now()}`;
+  const repetida = db.prepare(`SELECT nome FROM units WHERE cnes = ? AND id <> ? AND situacao = 'ativo'`).get(cleanCnes, unitId) as { nome: string } | undefined;
+  if (repetida) return res.status(409).json({ error: `O CNES ${cleanCnes} já está cadastrado na unidade ${repetida.nome}.` });
+  const anterior = id ? db.prepare('SELECT nome, cnes FROM units WHERE id = ?').get(id) : null;
 
   db.prepare(`
     INSERT INTO units (id, nome, cnes, tipo_servico, situacao, lote_id, servico_plano)
@@ -782,7 +788,7 @@ app.post('/api/unidades', (req, res) => {
       servico_plano = excluded.servico_plano
   `).run(unitId, nome, cleanCnes, tipo_servico || 'Atenção Básica', situacao || 'ativo', lote_id, servico_plano || null);
 
-  recordAudit(req, id ? 'EDICAO' : 'CRIACAO', 'UNIDADE', unitId, null, { nome, cnes: cleanCnes });
+  recordAudit(req, anterior ? 'EDICAO' : 'CRIACAO', 'UNIDADE', unitId, anterior ?? null, { nome, cnes: cleanCnes });
   res.json({ success: true, id: unitId });
 });
 

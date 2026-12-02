@@ -30,6 +30,8 @@ export interface ResultadoImportacao {
   motivos: Record<number, string>;
   /** Números das linhas do arquivo que alimentam cada meta. */
   origens: Record<string, number[]>;
+  /** Unidades do sistema sem CNES que foram casadas pelo nome (cadastre o CNES para casar com segurança). */
+  unidadesSemCnes: string[];
 }
 
 export const MOTIVO_UNIDADE = 'unidade (CNES) não está na competência';
@@ -98,7 +100,8 @@ export function lerLinha(row: Record<string, any>, idx: number, totalSemanas = 4
 /** Liga cada linha à meta correta: pelo código (exato) ou, na falta dele, por unidade (CNES/nome) + profissional + atividade. */
 export function casarLinhas(linhas: LinhaImportacao[], alvos: AlvoMeta[]): ResultadoImportacao {
   const porId = new Map(alvos.map((a) => [a.meta_id, a]));
-  const res: ResultadoImportacao = { updates: [], populacoes: [], casadas: 0, semCorrespondencia: [], motivos: {}, origens: {} };
+  const res: ResultadoImportacao = { updates: [], populacoes: [], casadas: 0, semCorrespondencia: [], motivos: {}, origens: {}, unidadesSemCnes: [] };
+  const semCnes = new Set<string>();
   const popVistas = new Set<string>();
   const soma = new Map<string, { vinculo_meta_id: string; semana: number; quantidade: number }>();
   const falha = (l: LinhaImportacao, motivo: string) => { res.semCorrespondencia.push(l); res.motivos[l.linha] = motivo; };
@@ -112,6 +115,7 @@ export function casarLinhas(linhas: LinhaImportacao[], alvos: AlvoMeta[]): Resul
     } else {
       const unidadeOk = (a: AlvoMeta) => (l.cnes && a.cnes ? normalizarCnes(a.cnes) === l.cnes : !l.unidade || norm(a.unidade) === norm(l.unidade));
       const naUnidade = alvos.filter(unidadeOk);
+      for (const a of naUnidade) if (!a.cnes && l.unidade) semCnes.add(a.unidade);
       if (!naUnidade.length) { falha(l, MOTIVO_UNIDADE); continue; }
       const original = norm(l.atividade);
       const emulti = l.pec ? ATIVIDADES_EMULTI[original] : undefined;
@@ -145,6 +149,7 @@ export function casarLinhas(linhas: LinhaImportacao[], alvos: AlvoMeta[]): Resul
     }
   }
   res.updates = [...soma.values()];
+  res.unidadesSemCnes = [...semCnes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return res;
 }
 
