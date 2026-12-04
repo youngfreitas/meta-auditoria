@@ -31,7 +31,7 @@ Este pacote serve para pedir ao TI um arquivo mensal com a produção de cada pr
 | Enfermeiro da ESF | Procedimento de enfermagem | Ficha de Procedimentos (sem escuta inicial) + procedimentos registrados no atendimento individual (sem códigos de consulta 030101…) |
 | Técnico de Enfermagem (3222xx) | Atribuição da função | Ficha de Procedimentos (inclui escuta inicial: PA, glicemia, antropometria) + vacinas aplicadas |
 | | Visita domiciliar, Grupo educativo, Reunião de equipe | como acima |
-| ACS (5151xx) | Visita domiciliar | Ficha de Visita Domiciliar, desfecho "realizada" |
+| ACS (515105 e técnico em ACS 322255) | Visita domiciliar | Ficha de Visita Domiciliar, desfecho "realizada" |
 | | Grupo educativo, Reunião de equipe | como acima |
 | | População vinculada (ACS) | Pessoas cuja ficha de cadastro individual mais recente foi feita pelo ACS, ativa e sem saída do território |
 | Cirurgião-dentista (2232xx) | Consultas agendadas / Consultas de urgência | Atendimento odontológico, tipo agendada / espontânea ou urgência |
@@ -53,7 +53,7 @@ Este pacote serve para pedir ao TI um arquivo mensal com a produção de cada pr
 ### O que alterar na consulta
 
 1. Linha `SELECT DATE '2026-11-01' AS inicio`: trocar pelo primeiro dia do mês desejado.
-2. Opcional: em `unidades_filtro`, colocar a lista de CNES das UBS do contrato, para não vir produção de outras unidades (CAPS, especialidades etc.). Vazio = todas.
+2. `unidades_filtro` já traz os CNES das 21 UBS do Lote I (assim não vem produção de CAPS, SAMU, CEM etc.). Se uma UBS entrar ou sair do contrato, ajustar a lista.
 
 ### Como rodar (psql 12 ou mais novo, PowerShell)
 
@@ -122,4 +122,5 @@ Os dados do Data Warehouse do PEC são atualizados no processamento noturno: o a
 ## 5. Como foi validado
 
 - **Sintaxe e colunas:** a consulta foi lida pelo parser oficial do PostgreSQL (libpg_query) e cada tabela e coluna foi conferida contra o mapa do PEC 5.6.1 do repositório [weesrnp/esus-mapeamento-sql](https://github.com/weesrnp/esus-mapeamento-sql). Ela **ainda não rodou num banco do PEC real**: o primeiro mês deve ser comparado com o que já foi lançado à mão.
+- **Primeiro teste no PEC real (Novembro/2026, arquivo de 03/12/2026):** a consulta rodou e o arquivo (3.428 linhas) foi lido sem erro. As 21 UBS casaram pelo nome. Ajustes feitos depois do teste: filtro com os CNES das 21 UBS (640 linhas eram de CAPS, CEM, SAMU etc.), CBO 322255 tratado como ACS e 515140 (endemias) fora, e reunião/grupo registrado por várias pessoas da equipe contado uma vez por dia e turno (o teste dava 4 reuniões de equipe por semana para quem tinha lançado 1). Pendências do teste: profissionais do PEC que não estão no sistema ou estão em outra UBS, e as regras 1 e 4 da seção anterior, que deram números diferentes dos lançados à mão.
 - **Formato:** um CSV com o mesmo layout, montado com a produção já lançada no sistema (Jul/2025, Jan/2026 e Nov/2026), passou pelo mesmo leitor e casamento da tela de Importação: 2.515 de 2.516 valores caíram na meta e semana certas. O único que não casou é o caso do profissional em duas equipes eMulti.

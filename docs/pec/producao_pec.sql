@@ -20,9 +20,11 @@ WITH params AS (
     SELECT DATE '2026-11-01' AS inicio                       -- <<< ALTERE: primeiro dia da competência
 ),
 unidades_filtro AS (
-    -- Opcional: CNES (7 dígitos) das unidades do contrato. Lista vazia = todas as unidades do município.
-    -- Ex.: SELECT unnest(ARRAY['2081234', '2085678']::text[]) AS cnes
-    SELECT unnest(ARRAY[]::text[]) AS cnes
+    -- CNES (7 dígitos) das 21 UBS do Lote I (as equipes eMulti atendem nelas). Lista vazia = todas as unidades.
+    -- Conferidos no teste de Novembro/2026: nomes iguais aos do sistema.
+    SELECT unnest(ARRAY['2069911', '2069954', '2069962', '2069970', '2069997', '2070014', '2070022',
+                        '2070030', '2070049', '2070057', '2070065', '2702568', '2702584', '2702819',
+                        '4050754', '6825478', '6825494', '6825508', '6825516', '6825532', '6825540']::text[]) AS cnes
 ),
 periodo AS (
     SELECT inicio,
@@ -37,10 +39,11 @@ periodo AS (
 cbo AS (
     SELECT co_seq_dim_cbo AS id, nu_cbo,
            CASE
+               WHEN nu_cbo IN ('515105', '322255')                                   THEN 'ACS'    -- ACS e técnico em ACS (antes de 3222%)
                WHEN nu_cbo LIKE '2251%' OR nu_cbo LIKE '2252%' OR nu_cbo LIKE '2253%' THEN 'MED'    -- médicos
                WHEN nu_cbo LIKE '2235%'                                              THEN 'ENF'    -- enfermeiros
                WHEN nu_cbo LIKE '3222%'                                              THEN 'TEC'    -- técnicos/aux. de enfermagem
-               WHEN nu_cbo LIKE '5151%'                                              THEN 'ACS'    -- agentes comunitários
+               -- 515140 (agente de combate às endemias) fica de fora: não tem meta no sistema
                WHEN nu_cbo LIKE '2232%'                                              THEN 'DENT'   -- cirurgiões-dentistas
                WHEN nu_cbo LIKE '3224%'                                              THEN 'ASB'    -- auxiliar/técnico de saúde bucal
                WHEN nu_cbo LIKE '2516%' OR nu_cbo LIKE '2236%' OR nu_cbo LIKE '2238%'
@@ -208,7 +211,9 @@ ev AS (
     WHERE a.co_dim_tempo BETWEEN (SELECT ini FROM periodo) AND (SELECT fim FROM periodo)
 
     UNION ALL
-    -- 11) Ficha de Atividade Coletiva: conta para o responsável e para cada profissional participante (uma vez cada)
+    -- 11) Ficha de Atividade Coletiva: conta para o responsável e para cada profissional participante.
+    --     A mesma reunião costuma ser registrada por várias pessoas da equipe, cada uma listando as outras como
+    --     participantes; por isso conta 1 por profissional + unidade + dia + turno + tipo de atividade.
     SELECT r.prof, r.cbo, r.und, r.co_dim_tempo,
            CASE WHEN c.cat = 'EMULTI' AND ta.cod IN ('1', '2')      THEN 'Reunião por equipe (mensal)'
                 WHEN c.cat = 'EMULTI' AND ta.cod = '3'             THEN 'Ação intersetorial'
@@ -217,13 +222,13 @@ ev AS (
                 WHEN c.cat <> 'EMULTI' AND ta.cod IN ('4', '5', '6') THEN 'Grupo educativo'
            END, 1
     FROM (
-        SELECT ac.co_seq_fat_atividade_coletiva AS atv, ac.co_dim_profissional AS prof, ac.co_dim_cbo AS cbo,
-               ac.co_dim_unidade_saude AS und, ac.co_dim_tempo, ac.co_dim_tipo_atividade
+        SELECT ac.co_dim_profissional AS prof, ac.co_dim_cbo AS cbo, ac.co_dim_unidade_saude AS und, ac.co_dim_tempo,
+               ac.co_dim_turno, ac.co_dim_tipo_atividade
         FROM tb_fat_atividade_coletiva ac
         WHERE ac.co_dim_tempo BETWEEN (SELECT ini FROM periodo) AND (SELECT fim FROM periodo)
-        UNION                                   -- UNION (e não UNION ALL): responsável listado também como participante conta 1 vez
-        SELECT ac.co_seq_fat_atividade_coletiva, pp.co_dim_profssinal_participante, pp.co_dim_cbo_participante,
-               ac.co_dim_unidade_saude, ac.co_dim_tempo, ac.co_dim_tipo_atividade
+        UNION                                   -- UNION (e não UNION ALL): o mesmo encontro registrado várias vezes conta 1
+        SELECT pp.co_dim_profssinal_participante, pp.co_dim_cbo_participante, ac.co_dim_unidade_saude, ac.co_dim_tempo,
+               ac.co_dim_turno, ac.co_dim_tipo_atividade
         FROM tb_fat_atvdd_coletiva_propart pp
         JOIN tb_fat_atividade_coletiva ac ON ac.co_seq_fat_atividade_coletiva = pp.co_fat_atividade_coletiva
         WHERE ac.co_dim_tempo BETWEEN (SELECT ini FROM periodo) AND (SELECT fim FROM periodo)
