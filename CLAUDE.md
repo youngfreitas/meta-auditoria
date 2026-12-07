@@ -10,8 +10,7 @@ leia antes de mexer em cálculo, metas, importação ou competências.
 - Frontend: React + Vite + Tailwind (`src/components`, `src/pages`, `src/ui`).
 - Backend: Express em `server.ts`, rodando com `tsx`. Banco **SQLite** (better-sqlite3, WAL) em `data/producao_saude.db`.
 - Regras puras e testáveis em `src/domain/` (ex.: `redistribution.ts`, `planoTrabalho.ts`). Servidor em `src/server/`.
-- Migrações numeradas em `src/server/migracoes.ts` (fazem backup automático antes da primeira pendente);
-  `migrations/*.sql` são espelhos PostgreSQL, não rodam em produção.
+- Migrações numeradas em `src/server/migracoes.ts` (fazem backup automático antes da primeira pendente).
 - Comandos: `npm run dev` (porta 3000), `npm test`, `npm run lint` (tsc). Se `npm ci` falhar por peer deps, use `--legacy-peer-deps`.
 
 ## Produção
@@ -30,12 +29,16 @@ leia antes de mexer em cálculo, metas, importação ou competências.
 - Agendado como Scheduled Task do Coolify "Backup do banco no Drive", cron `0 3 * * *` (= 00:00 de Brasília).
 - Variáveis de ambiente no Coolify: `GDRIVE_FOLDER_ID`, `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`
   (OAuth do usuário, app publicado em Produção para o refresh token não expirar). Guia completo: `docs/BACKUP-DRIVE.md`.
-- Existe também um backup manual do usuário (`backup.ps1`, por SSH) na máquina dele; ver `docs/ALTERACOES-2026-12-01.md`.
+- O usuário também tem um backup manual (`backup.ps1`, por SSH) na máquina dele, fora do repositório.
+
+## Documentação
+- `README.md` (visão geral, prints em `docs/screenshots/`), `docs/BACKUP-DRIVE.md`, `docs/pec/` (exportação do e-SUS PEC).
 
 ## Convenções e cuidados
 - Interface e documentação em **português do Brasil**. Mensagens de commit também.
+- **O repositório é público.** `src/server/seeds/planilhas/lote1_jul2025_nov2026.json` traz nomes reais de profissionais: não ampliar esse tipo de dado, e usar nomes fictícios em prints e exemplos.
 - Dados sensíveis de saúde pública: nunca colocar senhas, tokens ou dados reais de profissionais em commits ou no chat.
 - Metas que deixam de valer são **arquivadas, nunca apagadas**; produção lançada nunca é copiada entre competências.
-- Mudanças de esquema entram como nova migração numerada (e espelho em `migrations/`), nunca editando migrações já aplicadas.
+- Mudanças de esquema entram como nova migração numerada, nunca editando migrações já aplicadas.
 - Não faça push na `main` sem o usuário pedir: desenvolva na branch indicada pela sessão.
 - Não crie pull request sem pedido explícito.
