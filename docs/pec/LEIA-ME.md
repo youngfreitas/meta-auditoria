@@ -7,7 +7,7 @@ Este pacote serve para pedir ao TI um arquivo mensal com a produção de cada pr
 | [`producao_pec.sql`](producao_pec.sql) | Consulta que o TI roda no banco do PEC (só leitura). Muda só a data da competência. |
 | [`modelo_producao_pec.csv`](modelo_producao_pec.csv) | Exemplo do arquivo que deve voltar (dados fictícios). |
 | Este LEIA-ME | O que o sistema usa, de onde sai cada número e o que conferir. |
-| [`producao_pec_relatorios.sql`](producao_pec_relatorios.sql) | Variante que calcula **exatamente como o Mapa de relatórios do PEC** (mesmos relatórios, somas e subtrações da planilha). Mesmo formato de saída; ver seção 6. |
+| [`producao_pec_relatorios.sql`](producao_pec_relatorios.sql) | Consulta independente, feita só a partir do **Mapa de relatórios do PEC** (passo a passo da planilha): cada item do mapa, por profissional e unidade, com a conta feita na coluna `detalhe`. Não é o formato do importador. |
 
 ---
 
@@ -125,32 +125,3 @@ Os dados do Data Warehouse do PEC são atualizados no processamento noturno: o a
 - **Sintaxe e colunas:** a consulta foi lida pelo parser oficial do PostgreSQL (libpg_query) e cada tabela e coluna foi conferida contra o mapa do PEC 5.6.1 do repositório [weesrnp/esus-mapeamento-sql](https://github.com/weesrnp/esus-mapeamento-sql). Ela **ainda não rodou num banco do PEC real**: o primeiro mês deve ser comparado com o que já foi lançado à mão.
 - **Primeiro teste no PEC real (Novembro/2026, arquivo de 03/12/2026):** a consulta rodou e o arquivo (3.428 linhas) foi lido sem erro. As 21 UBS casaram pelo nome. Ajustes feitos depois do teste: filtro com os CNES das 21 UBS (640 linhas eram de CAPS, CEM, SAMU etc.), CBO 322255 tratado como ACS e 515140 (endemias) fora, e reunião/grupo registrado por várias pessoas da equipe contado uma vez por dia e turno (o teste dava 4 reuniões de equipe por semana para quem tinha lançado 1). Pendências do teste: profissionais do PEC que não estão no sistema ou estão em outra UBS, e as regras 1 e 4 da seção anterior, que deram números diferentes dos lançados à mão.
 - **Formato:** um CSV com o mesmo layout, montado com a produção já lançada no sistema (Jul/2025, Jan/2026 e Nov/2026), passou pelo mesmo leitor e casamento da tela de Importação: 2.515 de 2.516 valores caíram na meta e semana certas. O único que não casou é o caso do profissional em duas equipes eMulti.
-
----
-
-## 6. Variante "igual ao Mapa de relatórios" (`producao_pec_relatorios.sql`)
-
-Mesma forma de rodar e mesmo formato de CSV de `producao_pec.sql`, mas cada número segue o **Mapa de relatórios do PEC** (o passo a passo usado para preencher a planilha à mão). O cabeçalho da consulta lista item por item. O que muda em relação à consulta padrão:
-
-| Profissional | Atividade | Consulta padrão | Variante do Mapa |
-|---|---|---|---|
-| Médico | Consultas agendadas / demanda espontânea | Pelo tipo, fora do domicílio | Pelo tipo (qualquer local); **CID Z76.0 e Z01 saem da espontânea e entram na agendada** |
-| Médico | Visita domiciliar | Atendimento no domicílio + Ficha de Visita + Atendimento Domiciliar | Só atendimento individual com local "Domicílio" |
-| Enfermeiro | Consultas | Pelo tipo, fora do domicílio | Pelo tipo; **CIAP A98 sai da espontânea e entra na agendada** |
-| Enfermeiro | Procedimento de enfermagem | Ficha de Procedimentos (sem escuta inicial) + procedimentos do atendimento | Ficha de Procedimentos, tudo menos o que tem "atendimento" ou "consulta" no nome |
-| Enfermeiro | Visita, grupo, reunião | Sim | Não estão no Mapa: não saem |
-| Técnico | Atribuição da função | Procedimentos + vacinas | **Todos** os procedimentos + vacinas |
-| Técnico | Visita domiciliar | Fichas de visita e atendimento domiciliar | Procedimentos com "visita" no nome (também contam na Atribuição) |
-| ACS | Visita domiciliar | Só desfecho "realizada" | Todos os registros (qualquer desfecho) |
-| ACS, médico, técnico, dentista | Reunião de equipe | Tipo 01 | Tipos 01 + 02 + 03 |
-| ACS, médico, técnico, dentista | Grupo educativo | Tipos 04 a 06 | Tipos 04 a 07 |
-| Dentista | Procedimentos | Odonto + Ficha de Procedimentos, sem códigos 030101… | Só odonto, menos os que têm "consulta" ou "atendimento" no nome |
-| eMulti | Educação em saúde + atendimento em grupo | Tipos 04 a 06 | Tipos 04 + 05 |
-| ASB | todas | Sim | Não está no Mapa: não sai |
-| ACS | População vinculada | Sim | Não está no Mapa: não sai (use a consulta padrão) |
-
-Colunas a mais, só para conferência (o importador não grava): `de_cid_z760_z01` e `de_ciap_a98` (quanto foi tirado da demanda espontânea e posto na agendada, no mês), `relatorio_pec` (qual relatório do PEC abrir) e `item_mapa` (o item do Mapa).
-
-**CID/CIAP que mudam de lado.** Em `params`, `cid_como_planilha = true` (padrão) faz como a planilha: todo atendimento com o código, de qualquer tipo, soma na agendada e subtrai na espontânea. Se um atendimento **já agendado** tiver o código, ele conta duas vezes na agendada e a espontânea pode ficar **negativa**; o importador recusa a linha com valor negativo. Com `false`, só os atendimentos de demanda espontânea com o código mudam de lado (o total de consultas fica igual ao número de atendimentos).
-
-Validada num PostgreSQL 16 com as tabelas do PEC 5.6.1 e dados fictícios (cada regra acima conferida à mão) e lida pelo mesmo leitor da tela Importação. Ainda não rodou num banco do PEC real.
